@@ -55,7 +55,7 @@ class RecipeCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
-                        if (recipe.lastRating != null)
+                        if ((recipe.lastRating ?? 0) > 0)
                           Row(
                             children: [
                               Icon(Icons.star_rounded, size: 16, color: scheme.primary),

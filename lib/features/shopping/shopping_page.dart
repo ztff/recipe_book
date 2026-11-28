@@ -15,6 +15,10 @@ class ShoppingPage extends StatefulWidget {
 class _ShoppingPageState extends State<ShoppingPage> {
   final Set<int> _selected = {};
 
+  /// 同上：流只建一次，避免每次重建都重新订阅 + 重跑查询。
+  late final Stream<List<RecipeRow>> _recipes = appDb.watchRecipes();
+  late final Stream<List<ShoppingRow>> _shopping = appDb.watchShopping();
+
   void _generate() {
     if (_selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -53,11 +57,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
         ],
       ),
       body: StreamBuilder<List<RecipeRow>>(
-        stream: appDb.watchRecipes(),
+        stream: _recipes,
         builder: (context, recSnap) {
           final recipes = recSnap.data ?? const <RecipeRow>[];
           return StreamBuilder<List<ShoppingRow>>(
-            stream: appDb.watchShopping(),
+            stream: _shopping,
             builder: (context, shopSnap) {
               final shop = shopSnap.data ?? const <ShoppingRow>[];
               final done = shop.where((s) => s.checked).length;

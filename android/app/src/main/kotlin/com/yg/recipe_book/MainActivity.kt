@@ -10,7 +10,13 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
 
     private val channelName = "yg/ocr"
-    private val worker = Executors.newSingleThreadExecutor()
+
+    // OCR 单独一条线程：一张长截图要认十几秒，和备份/缩图挤在一条队列上时，
+    // 用户点「备份」会像卡死一样没反应。ONNX session 本来也只能串行用。
+    private val ocrWorker = Executors.newSingleThreadExecutor()
+
+    // 备份、缩图互不阻塞，也不挡 OCR。
+    private val ioWorker = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
     private var engine: OcrEngine? = null
 
@@ -25,7 +31,7 @@ class MainActivity : FlutterActivity() {
                             result.error("bad_args", "缺少图片路径", null)
                             return@setMethodCallHandler
                         }
-                        worker.execute {
+                        ocrWorker.execute {
                             try {
                                 val ocr = engine ?: OcrEngine(applicationContext) { done, total ->
                                     main.post {
@@ -66,9 +72,9 @@ class MainActivity : FlutterActivity() {
                                         )
                                     },
                                 )
-                                main.post { result.success(payload) }
+                                main.post { runCatching { result.success(payload) } }
                             } catch (t: Throwable) {
-                                main.post { result.error("ocr_failed", t.message ?: t.toString(), null) }
+                                main.post { runCatching { result.error("ocr_failed", t.message ?: t.toString(), null) } }
                             }
                         }
                     }
@@ -86,21 +92,21 @@ class MainActivity : FlutterActivity() {
                     if (src == null || name == null) {
                         result.error("bad_args", "缺少路径或文件名", null)
                     } else {
-                        worker.execute {
+                        ioWorker.execute {
                             val where = BackupSaver.save(applicationContext, java.io.File(src), name)
-                            main.post { result.success(where) }
+                            main.post { runCatching { result.success(where) } }
                         }
                     }
                 }
-                "list" -> worker.execute {
+                "list" -> ioWorker.execute {
                     val names = BackupSaver.list(applicationContext)
-                    main.post { result.success(names) }
+                    main.post { runCatching { result.success(names) } }
                 }
                 "delete" -> {
                     val names = call.argument<List<String>>("names") ?: emptyList()
-                    worker.execute {
+                    ioWorker.execute {
                         val n = BackupSaver.delete(applicationContext, names)
-                        main.post { result.success(n) }
+                        main.post { runCatching { result.success(n) } }
                     }
                 }
                 else -> result.notImplemented()
@@ -117,23 +123,23 @@ class MainActivity : FlutterActivity() {
                 return@setMethodCallHandler
             }
             when (call.method) {
-                "toJpeg" -> worker.execute {
+                "toJpeg" -> ioWorker.execute {
                     val ok = ImageTool.toJpeg(
                         java.io.File(src),
                         java.io.File(dst),
                         call.argument<Int>("quality") ?: 85,
                         call.argument<Int>("maxSide") ?: 1600,
                     )
-                    main.post { result.success(ok) }
+                    main.post { runCatching { result.success(ok) } }
                 }
-                "thumbnail" -> worker.execute {
+                "thumbnail" -> ioWorker.execute {
                     val ok = ImageTool.thumbnail(
                         java.io.File(src),
                         java.io.File(dst),
                         call.argument<Int>("side") ?: 400,
                         call.argument<Int>("quality") ?: 85,
                     )
-                    main.post { result.success(ok) }
+                    main.post { runCatching { result.success(ok) } }
                 }
                 else -> result.notImplemented()
             }
@@ -141,9 +147,22 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        engine?.close()
+        // 不能直接 engine.close()：worker 上可能正在 session.run，
+        // 释放 ONNX session 时并发跑推理属于未定义行为，真机上会崩。
+        // 把 close 排进 OCR 队列尾部，前面的识别跑完才释放；
+        // shutdown() 允许队列里的任务继续执行完。
+        val e = engine
         engine = null
-        worker.shutdown()
+        if (e != null) {
+            ocrWorker.execute {
+                try {
+                    e.close()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        ocrWorker.shutdown()
+        ioWorker.shutdown()
         super.onDestroy()
     }
 }

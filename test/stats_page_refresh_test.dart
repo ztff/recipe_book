@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/features/stats/stats_page.dart';
+import 'package:recipe_book/main.dart' as app;
+
+RecipeDraft _draft() => RecipeDraft(
+      name: '红烧排骨',
+      ingredients: [DraftIngredient(name: '排骨', qty: 800, unit: '克')],
+      steps: [DraftStep(text: '焯水')],
+    );
+
+void main() {
+  testWidgets('做完菜后统计页当场刷新，不用重启', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    app.appDb = AppDb.memory();
+    final id = app.appDb.saveRecipe(_draft(), 'hongshaopaigu');
+
+    // 用 IndexedStack 复刻首页的真实结构：页面常驻，不会因为切 tab 重建。
+    Widget home() => MaterialApp(
+          home: IndexedStack(index: 0, children: const [StatsPage()]),
+        );
+
+    await tester.pumpWidget(home());
+    await tester.pump();
+    expect(find.text('0 次'), findsWidgets);
+    expect(find.text('还没有做过的菜'), findsOneWidget);
+    expect(find.text('还没有记录'), findsOneWidget);
+
+    app.appDb.markCooked(id, 5, null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('1 次'), findsWidgets, reason: '做过次数要立刻变成 1');
+    expect(find.text('5.0'), findsOneWidget, reason: '平均分要立刻出现');
+    expect(find.text('红烧排骨'), findsWidgets);
+    expect(find.text('还没有做过的菜'), findsNothing);
+    expect(find.text('还没有记录'), findsNothing);
+  });
+}

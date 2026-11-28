@@ -249,7 +249,7 @@ class _CookModePageState extends State<CookModePage> {
   Future<void> _finish() async {
     _ticker?.cancel();
     _ticker = null;
-    final result = await showDialog<({int rating, String? note})>(
+    final result = await showDialog<({int? rating, String? note})>(
       context: context,
       builder: (c) => _RateDialog(recipeName: widget.detail.recipe.name),
     );
@@ -269,6 +269,32 @@ class _CookModePageState extends State<CookModePage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // 没有步骤时不能直接 _steps[_index]：详情页的按钮已经禁用了，但导入的
+    // 空菜谱、或者进行中把步骤删光，都可能走到这里。给一个可读的退路。
+    if (_steps.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.detail.recipe.name)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.menu_book_outlined,
+                    size: 48, color: scheme.outline),
+                const SizedBox(height: 12),
+                const Text('这道菜还没有步骤'),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('返回'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final step = _steps[_index];
     final hasTimer = step.timerSeconds != null && step.timerSeconds! > 0;
     final running = _ticker != null;
@@ -491,14 +517,19 @@ class _RateDialogState extends State<_RateDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context, (rating: 0, note: null)),
+          // 跳过 = 这次不评价：记一次「做过」，但不写分数，
+          // 否则 0 分会被当成有效评分算进平均分。
+          onPressed: () => Navigator.pop<({int? rating, String? note})>(
+            context,
+            (rating: null, note: null),
+          ),
           child: const Text('跳过'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(
+          onPressed: () => Navigator.pop<({int? rating, String? note})>(
             context,
             (
-              rating: _rating,
+              rating: _rating == 0 ? null : _rating,
               note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim()
             ),
           ),

@@ -22,10 +22,37 @@ class _RecipeListPageState extends State<RecipeListPage> {
   int? _maxMinutes;
   String _sort = appSettings.value.defaultSort;
 
+  /// 上一次看到的「默认排序」。用户改了设置里的默认排序时，本页要跟着换——
+  /// 本页常驻在 IndexedStack 里不会重建，只在 initState 读一次会一直用旧值。
+  /// 注意别写成 late：late 是惰性求值，第一次读它发生在回调里，那时设置已经
+  /// 是新值了，比较永远相等，监听就白加了。
+  String _lastDefaultSort = appSettings.value.defaultSort;
+
+  /// stream 存字段里，不要写在 build 里：写在 build 里每次输入一个字都会
+  /// 新建一条流、重新订阅并重跑一次全表查询。
+  late final Stream<List<RecipeRow>> _stream = appDb.watchRecipes();
+
+  @override
+  void initState() {
+    super.initState();
+    appSettings.addListener(_onSettingsChanged);
+  }
+
   @override
   void dispose() {
+    appSettings.removeListener(_onSettingsChanged);
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  /// 只有「默认排序」真的变了才覆盖当前排序，免得用户手动选过的排序
+  /// 因为改了个字号就被重置。
+  void _onSettingsChanged() {
+    final next = appSettings.value.defaultSort;
+    if (next == _lastDefaultSort) return;
+    _lastDefaultSort = next;
+    if (!mounted) return;
+    setState(() => _sort = next);
   }
 
   List<RecipeRow> _filter(List<RecipeRow> rows) {
@@ -153,7 +180,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
           ),
           Expanded(
             child: StreamBuilder<List<RecipeRow>>(
-              stream: appDb.watchRecipes(),
+              stream: _stream,
               builder: (context, snap) {
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());

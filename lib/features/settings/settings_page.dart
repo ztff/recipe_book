@@ -131,9 +131,15 @@ Future<void> _refreshBackup() async {
 
 Future<void> _backupNow() async {
   setState(() => _backupBusy = true);
+  // 引用的图片名在进 BackupService 之前就要算好，这中间也可能撞上导入
+  // 关连接的瞬间；查不到就按「不带图」备份，别让整个动作抛出去。
+  Set<String> images = const {};
+  try {
+    images = appDb.referencedImages();
+  } catch (_) {}
   final r = await BackupService.run(
     snapshot: (path) => appDb.snapshotTo(path),
-    onlyImages: appDb.referencedImages(),
+    onlyImages: images,
   );
   if (!mounted) return;
   setState(() => _backupBusy = false);
@@ -236,19 +242,48 @@ Future<void> _exportOcrRaw() async {
     final picked = res.first.path;
     if (picked == null) return;
     setState(() => _busy = true);
+    // 导入过程中连接会短暂关闭再重开，这期间任何一次 rebuild 都可能读到
+    // 「Database has been closed」。用一层不可关闭的遮罩把这几百毫秒挡在
+    // UI 之外，别让用户在这个空窗里点出别的页面。
+    final nav = Navigator.of(context, rootNavigator: true);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 16),
+              Expanded(child: Text('正在导入备份，请不要离开…')),
+            ],
+          ),
+        ),
+      ),
+    ).ignore();
     try {
-      await importBackup(File(picked), appDb);
+      final result = await importBackup(File(picked), appDb);
       if (!mounted) return;
       // 库已经重开，设置也换成备份里的那份，页面按新数据重画
       loadSettings();
       await _refreshBackup();
       if (!mounted) return;
       setState(() => _busy = false);
-      _snack('导入完成，已换成备份里的数据');
+      final missing = result.missingImages.length;
+      _snack(missing == 0
+          ? '导入完成，已换成备份里的数据'
+          : '导入完成，但有 ' + missing.toString() + ' 张配图在备份里缺失，对应封面会是空白');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
       _snack('导入失败：' + e.toString());
+    } finally {
+      if (mounted) nav.pop();
     }
   }
 
@@ -310,14 +345,17 @@ Future<void> _exportOcrRaw() async {
     final s = appSettings.value;
     int recipeCount = 0;
     int cookCount = 0;
+    // 按数据库引用数算，不是目录文件数：备份里只打被引用的，
+    // 两个数字要能对得上，不然看到「图片 30」而备份只有 28 会把人搞糊涂。
+    // 两次查询放在同一个 try 里：导入时连接会被短暂关掉，这期间一旦重建
+    // 页面，没包住的那次查询会直接把 build 抛崩（红屏）。
+    var images = 0;
     try {
       final recipes = appDb.allRecipes();
       recipeCount = recipes.length;
       cookCount = recipes.fold<int>(0, (s, r) => s + r.cookCount);
+      images = appDb.referencedImages().length;
     } catch (_) {}
-    // 按数据库引用数算，不是目录文件数：备份里只打被引用的，
-    // 两个数字要能对得上，不然看到「图片 30」而备份只有 28 会把人搞糊涂。
-    final images = appDb.referencedImages().length;
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(

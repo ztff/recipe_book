@@ -281,8 +281,9 @@ class AppDb {
 
   /// 导出一份一致的库快照到 [path]。
   ///
-  /// 直接复制 .sqlite 在 WAL 模式下可能拿到半截事务，VACUUM INTO 会先
-  /// 整理成单文件再写，备份才靠得住。
+  /// 现在库用的是默认的 rollback journal，单纯复制文件其实也拿不到坏数据；
+  /// 但一旦以后开了 WAL，或者正好有并发写在跑，裸拷就可能拿到半截事务。
+  /// 统一用 VACUUM INTO 先把库整理成单文件再写，备份才长期靠得住。
   void snapshotTo(String path) {
     final f = File(path);
     if (f.existsSync()) f.deleteSync();
@@ -306,21 +307,50 @@ class AppDb {
   /// 导入备份要先关连接才能覆盖库文件，但页面上还挂着这些流，
   /// 所以不能走 [close]（那会把流也关掉）。
   void closeConnection() {
-    _db.close();
+    try {
+      _db.close();
+    } catch (_) {
+      // 已经关过就别再抛：导入流程里可能重复调用，
+      // 这里抛错会盖掉真正的失败原因。
+    }
   }
 
   /// 用磁盘上的库文件重新建连接，并让所有 [watch] 流重新查一次。
   ///
   /// 导入备份后调用，页面不用重启就换成新数据。
-  void reopen() {
+  /// 失败时不会把半开的连接留在 [_db] 上（会把文件锁住，连回滚都做不了）。
+  ///
+  /// [afterImport] 为 true 时（刚换上备份库）不往库里补内置规则：
+  /// 备份是用户的完整快照，导入后再被塞进几十行内置数据、还改写
+  /// `ingredient_rule_version`，就打破了「导入=完全还原」的预期。
+  /// 只有备份里一条规则都没有（很老的库）才补，否则识别用料会没有规则可用。
+  void reopen({bool afterImport = false}) {
     final path = dbFilePath;
     if (path == null) {
       throw StateError('数据库路径未知，无法重开');
     }
-    _db = sqlite3.open(path);
-    _db.execute('PRAGMA foreign_keys = ON');
-    _migrate();
-    _ping();
+    final next = sqlite3.open(path);
+    try {
+      next.execute('PRAGMA foreign_keys = ON');
+      _db = next;
+      _migrate(seedRules: !afterImport || _ingredientRulesEmpty());
+      _ping();
+    } catch (_) {
+      try {
+        next.close();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// 规则表里是不是空的。表还不存在（很老的库）也当成空。
+  bool _ingredientRulesEmpty() {
+    try {
+      final rows = _db.select('SELECT COUNT(*) AS c FROM ingredient_rules');
+      return ((rows.first['c'] as int?) ?? 0) == 0;
+    } catch (_) {
+      return true;
+    }
   }
 
   /// 把内置规则补进数据库。只插不存在的，用户改过的一律不碰。
@@ -474,7 +504,7 @@ class AppDb {
     return changed;
   }
 
-  void _migrate() {
+  void _migrate({bool seedRules = true}) {
     _db.execute('''
       CREATE TABLE IF NOT EXISTS recipes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -545,7 +575,7 @@ class AppDb {
     ''');
     _ensureColumn('steps', 'image_path', 'TEXT');
     _ensureColumn('recipes', 'tips', 'TEXT');
-    syncBuiltinIngredientRules();
+    if (seedRules) syncBuiltinIngredientRules();
     _db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
       CREATE INDEX IF NOT EXISTS idx_log_recipe ON cook_logs(recipe_id);
@@ -578,14 +608,43 @@ class AppDb {
     if (!_changes.isClosed) _changes.add(null);
   }
 
-  Stream<List<T>> _watch<T>(List<T> Function() query) async* {
-    yield query();
-    await for (final _ in _changes.stream) {
-      yield query();
+  /// 和 [_watch] 一样，只是查询结果是单个对象（统计汇总这种）。
+  ///
+  /// 用 controller + 手动订阅，不用 `async*`：导入备份时连接会先关再开，
+  /// 这期间查询会抛错。`async*` 里一旦抛错整条流就带着错误结束，订阅死了，
+  /// 页面永远等不到新数据（列表页会一直转圈）；而且它挂在 `await for` 上时
+  /// `cancel()` 也收不了尾。这里改成查不到就先跳过，等下一次 _ping 再试。
+  Stream<T> _watchValue<T>(T Function() query) {
+    late final StreamController<T> ctrl;
+    StreamSubscription<void>? feed;
+
+    void emit() {
+      if (ctrl.isClosed || !ctrl.hasListener) return;
+      try {
+        ctrl.add(query());
+      } catch (_) {
+        // 库正处在关闭→重开之间：这一次先不报，reopen 成功后一定会 _ping
+      }
     }
+
+    ctrl = StreamController<T>(
+      onListen: () {
+        emit();
+        feed = _changes.stream.listen((_) => emit());
+      },
+      onCancel: () {
+        feed?.cancel();
+        feed = null;
+      },
+    );
+    return ctrl.stream;
   }
 
+  Stream<List<T>> _watch<T>(List<T> Function() query) => _watchValue(query);
+
   Stream<List<RecipeRow>> watchRecipes() => _watch(queryRecipes);
+
+  Stream<StatsSummary> watchStats() => _watchValue(queryStats);
 
   List<RecipeRow> queryRecipes({
     String search = '',
@@ -633,8 +692,10 @@ class AppDb {
     final cooked = _db
         .select('SELECT COALESCE(SUM(cook_count), 0) AS c FROM recipes')
         .first['c'] as int;
+    // 跳过评分的老数据存的是 0，不能当成「打了 0 分」算进平均分。
     final avg = _db
-        .select('SELECT AVG(last_rating) AS r FROM recipes WHERE last_rating IS NOT NULL')
+        .select('SELECT AVG(last_rating) AS r FROM recipes '
+            'WHERE last_rating IS NOT NULL AND last_rating > 0')
         .first['r'];
     final doneLast30 = _db.select(
       'SELECT COUNT(*) AS c FROM cook_logs WHERE cooked_at >= ?',
@@ -802,8 +863,11 @@ class AppDb {
       [id, now, rating, note],
     );
     final r = recipeById(id);
+    // rating 为 null 表示「跳过评分」：次数照常累加，但保留上一次的评分，
+    // 不能把它清掉，否则做完菜反而把分数弄丢了。
     _db.execute(
-      'UPDATE recipes SET cook_count = ?, last_cooked_at = ?, last_rating = ? WHERE id = ?',
+      'UPDATE recipes SET cook_count = ?, last_cooked_at = ?, '
+      'last_rating = COALESCE(?, last_rating) WHERE id = ?',
       [(r?.cookCount ?? 0) + 1, now, rating, id],
     );
     _ping();

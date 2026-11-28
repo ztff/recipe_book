@@ -121,4 +121,51 @@ void main() {
     expect(r.ingredients, isEmpty);
     expect(r.steps, isEmpty);
   });
+
+  test('名称与数量合成一行后仍保留低置信度标记', () {
+    OcrLine scored(String text, double top, {double left = 40, double? score}) =>
+        OcrLine(
+          text: text,
+          top: top,
+          bottom: top + 34,
+          left: left,
+          right: left + 260,
+          score: score,
+        );
+
+    final layout = OcrLayout(
+      width: 848,
+      height: 2000,
+      lines: [
+        scored('清炒红薯叶', 40, score: 1.0),
+        scored('用料', 400, score: 1.0),
+        // 名称框识别得很虚，数量框正常：合成一行后应取最低分 → 标黄
+        scored('红薯叶', 500, score: 0.52),
+        scored('1把', 500, left: 600, score: 0.99),
+      ],
+    );
+    final r = parseScreenRecipe(layout);
+    expect(r.ingredients, isNotEmpty);
+    expect(r.ingredients.first.name, '红薯叶');
+    expect(r.ingredients.first.qty, 1);
+    expect(r.ingredients.first.low, isTrue,
+        reason: '合并两列碎片时丢掉了 score，低置信标记就永远不亮');
+  });
+
+  test('置信度足够时不会被误标成低置信', () {
+    final layout = OcrLayout(
+      width: 848,
+      height: 2000,
+      lines: [
+        OcrLine(
+            text: '用料', top: 400, bottom: 434, left: 40, right: 300, score: 1.0),
+        OcrLine(
+            text: '红薯叶', top: 500, bottom: 534, left: 40, right: 300, score: 0.97),
+        OcrLine(
+            text: '1把', top: 500, bottom: 534, left: 600, right: 700, score: 0.98),
+      ],
+    );
+    final r = parseScreenRecipe(layout);
+    expect(r.ingredients.first.low, isFalse);
+  });
 }

@@ -84,8 +84,25 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       ..sort();
     return list;
   }
+
+  /// 菜系/口味同理：导入的备份里可能是「粤式」这种预设外的写法，
+  /// 必须把它一起放进选项，否则 DropdownButton 会断言失败（release 下显示空白）。
+  List<String> get _cuisineOptions => <String>{
+        ...kCuisines,
+        if (_cuisine.isNotEmpty) _cuisine,
+      }.toList();
+
+  List<String> get _tasteOptions => <String>{
+        ...kTastes,
+        if (_taste.isNotEmpty) _taste,
+      }.toList();
   int _servings = 2;
   String? _imagePath;
+
+  /// 用户在「检查配图」页里明确表过态（选了某张，或者点了「不要这张」）。
+  /// 表过态之后 OCR 流程收尾时不能再拿整图盖掉他的选择——之前
+  /// 「不要封面」和「还没设封面」都是 `_imagePath == null`，区分不出来。
+  bool _coverDecided = false;
   final List<String> _tags = [];
   final List<_IngEdit> _ings = [];
   final List<_StepEdit> _steps = [];
@@ -439,6 +456,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       // 自动框只是「这一步区域里最大的空白块」，经常框歪。截完先让用户
       // 过一眼，不满意的当场拖四条边重截。
       // 封面先按自动检测的成品图位置裁一张，用户在检查页里还能调
+      _coverDecided = false;
       final coverBox = <String?>[
         parsed.coverRect == null
             ? null
@@ -458,7 +476,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               coverBox: coverBox,
               coverRect: parsed.coverRect,
               onCoverChanged: (name) {
-                if (mounted) setState(() => _imagePath = name);
+                if (mounted) {
+                  setState(() {
+                    _coverDecided = true;
+                    _imagePath = name;
+                  });
+                }
               },
               onRecrop: (rect, index) =>
                   _saveStepCrop(src, rect, index, layout.height),
@@ -512,8 +535,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         }
         if (_ings.isEmpty) _ings.add(_IngEdit());
         if (_steps.isEmpty) _steps.add(_StepEdit());
-        // 检查配图页可能已经选好封面了，别拿源图盖掉它
-        if (stored != null && _imagePath == null) _imagePath = stored;
+        // 检查配图页里用户已经表过态（包括「不要这张」），别拿源图盖掉
+        _imagePath = resolveCoverAfterOcr(
+          stored: stored,
+          decided: _coverDecided,
+          current: _imagePath,
+        );
       });
       _snack(
         '已识别 ' +
@@ -830,7 +857,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       initialValue: _cuisine,
                       decoration: const InputDecoration(labelText: '菜系'),
                       items: [
-                        for (final c in kCuisines)
+                        for (final c in _cuisineOptions)
                           DropdownMenuItem(value: c, child: Text(c)),
                       ],
                       onChanged: (v) => setState(() => _cuisine = v ?? '家常'),
@@ -842,7 +869,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       initialValue: _taste,
                       decoration: const InputDecoration(labelText: '口味'),
                       items: [
-                        for (final t in kTastes)
+                        for (final t in _tasteOptions)
                           DropdownMenuItem(value: t, child: Text(t)),
                       ],
                       onChanged: (v) => setState(() => _taste = v ?? '咸鲜'),
@@ -877,6 +904,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (var i = 1; i <= 6; i++)
                     ChoiceChip(
@@ -884,6 +912,19 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       selected: _servings == i,
                       onSelected: (_) => setState(() => _servings = i),
                     ),
+                  // 数据层允许到 20（导入的菜谱常有 8、10 人份）。只给 1~6 的话
+                  // 打开 8 人份的菜谱一个都不选中，也改不回去。
+                  DropdownButton<int>(
+                    value: _servings >= 7 ? _servings.clamp(7, 20) : null,
+                    hint: const Text('更多'),
+                    items: [
+                      for (var i = 7; i <= 20; i++)
+                        DropdownMenuItem(value: i, child: Text(i.toString() + ' 人')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _servings = v);
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -1082,6 +1123,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   /// 拖动排序后重排步骤。保存时是按列表顺序生成 step_index 的，所以只动列表顺序。
   /// onReorderItem 给的 newIndex 已经是「移除旧位置后」的下标，不用再修正。
   void _reorderSteps(int oldIndex, int newIndex) {
+    // 拖回原位不用动：removeAt + insert 同位置虽然结果一样，但会白白
+    // 触发一次重建（各步骤的计时器状态全靠重建保持，能省就省）。
+    if (oldIndex == newIndex) return;
     setState(() {
       final moved = _steps.removeAt(oldIndex);
       _steps.insert(newIndex, moved);
@@ -1264,7 +1308,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     String hint = '自定义',
     bool allowEmpty = false,
   }) async {
-    final ctrl = TextEditingController();
+    // 不用 TextEditingController：弹窗 pop 之后退场动画还在跑，这期间
+    // TextField 仍可能重建，控制器一 dispose 就会 "used after dispose"。
+    // TextFormField 自己管控制器，值用 onChanged 接住。
+    var typed = '';
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -1301,10 +1348,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
-                        controller: ctrl,
+                      child: TextFormField(
                         textInputAction: TextInputAction.done,
-                        onSubmitted: (v) {
+                        onChanged: (v) => typed = v,
+                        onFieldSubmitted: (v) {
                           final t = v.trim();
                           if (t.isNotEmpty) Navigator.of(ctx).pop(t);
                         },
@@ -1317,7 +1364,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: () {
-                        final t = ctrl.text.trim();
+                        final t = typed.trim();
                         if (t.isNotEmpty) Navigator.of(ctx).pop(t);
                       },
                       child: const Text('确定'),
@@ -1330,12 +1377,11 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         ),
       ),
     );
-    ctrl.dispose();
     return result;
   }
-
   Future<void> _pickStepImage(int index) async {
-    final stored = await pickAndStoreImage();
+    // 步骤图要等比缩放，不能走封面那套「中心裁方块」
+    final stored = await pickAndStoreImage(forStep: true);
     if (stored == null) return;
     if (!mounted) return;
     setState(() => _steps[index].imagePath = stored);
@@ -1355,13 +1401,11 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   Future<void> _pickCustomTimer(int index) async {
     final current = _steps[index].timerSeconds ?? 300;
-    final hourCtrl = TextEditingController(text: (current ~/ 3600).toString());
-    final ctrl = TextEditingController(
-      text: ((current % 3600) ~/ 60).toString(),
-    );
-    final secCtrl = TextEditingController(
-      text: (current % 60).toString().padLeft(2, '0'),
-    );
+    // 同样不手搓 controller：对话框退场期间 TextField 还会重建，提前
+    // dispose 会炸，不 dispose 又漏；TextFormField 自己管生命周期。
+    var hText = (current ~/ 3600).toString();
+    var mText = ((current % 3600) ~/ 60).toString();
+    var sText = (current % 60).toString().padLeft(2, '0');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1370,25 +1414,28 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Expanded(
-              child: TextField(
-                controller: hourCtrl,
+              child: TextFormField(
+                initialValue: hText,
                 keyboardType: TextInputType.number,
+                onChanged: (v) => hText = v,
                 decoration: const InputDecoration(labelText: '时'),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: TextField(
-                controller: ctrl,
+              child: TextFormField(
+                initialValue: mText,
                 keyboardType: TextInputType.number,
+                onChanged: (v) => mText = v,
                 decoration: const InputDecoration(labelText: '分'),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: TextField(
-                controller: secCtrl,
+              child: TextFormField(
+                initialValue: sText,
                 keyboardType: TextInputType.number,
+                onChanged: (v) => sText = v,
                 decoration: const InputDecoration(labelText: '秒'),
               ),
             ),
@@ -1407,9 +1454,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       ),
     );
     if (ok != true) return;
-    final h = int.tryParse(hourCtrl.text.trim()) ?? 0;
-    final m = int.tryParse(ctrl.text.trim()) ?? 0;
-    final s = int.tryParse(secCtrl.text.trim()) ?? 0;
+    final h = int.tryParse(hText.trim()) ?? 0;
+    final m = int.tryParse(mText.trim()) ?? 0;
+    final s = int.tryParse(sText.trim()) ?? 0;
     final total = (h * 3600 + m * 60 + s).clamp(5, 24 * 3600);
     if (mounted) setState(() => _steps[index].timerSeconds = total);
   }
@@ -1428,4 +1475,18 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     if (sec % 60 == 0) return (sec ~/ 60).toString() + ' 分';
     return (sec ~/ 60).toString() + ' 分 ' + (sec % 60).toString() + ' 秒';
   }
+}
+
+/// OCR 流程收尾时该用哪个封面文件。
+///
+/// 用户在「检查配图」页里表过态（选了某张，或者明确「不要这张」）就完全
+/// 听他的；只有他从没表过态时，才拿刚存下的整图当封面兜底。
+/// 「明确不要」和「还没设」都是 null，靠 [decided] 区分。
+String? resolveCoverAfterOcr({
+  required String? stored,
+  required bool decided,
+  required String? current,
+}) {
+  if (decided) return current;
+  return current ?? stored;
 }

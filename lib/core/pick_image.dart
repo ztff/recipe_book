@@ -16,12 +16,17 @@ const int kCoverStoreSide = 800;
 ///
 /// [preserveSize] 为 true 时原样保存——识别文字要靠原始像素，
 /// 缩过之后小字会糊。普通封面走缩略图。
+/// [forStep] 为步骤配图：等比缩到 [kStepMaxSide] 存 JPEG，不能像封面那样
+/// 从中心裁方块，否则竖图上下内容直接没了。
 Future<String?> pickAndStoreImage({
   bool fromCamera = false,
   File? prePicked,
   bool preserveSize = false,
+  bool forStep = false,
 }) async {
-  if (prePicked != null) return _store(prePicked, asCover: !preserveSize);
+  if (prePicked != null) {
+    return _store(prePicked, asCover: !preserveSize && !forStep, asStep: forStep);
+  }
   String? srcPath;
   if (Platform.isAndroid || Platform.isIOS) {
     final file = await ImagePicker().pickImage(
@@ -41,14 +46,52 @@ Future<String?> pickAndStoreImage({
     srcPath = res.first.path;
   }
   if (srcPath == null) return null;
-  return _store(File(srcPath), asCover: !preserveSize);
+  return _store(File(srcPath), asCover: !preserveSize && !forStep, asStep: forStep);
 }
 
-Future<String?> _store(File source, {bool asCover = false}) async {
+/// 时间戳命名会撞车：同一毫秒里连存两张（一次选多张图、连着点两次）会
+/// 直接覆盖前一张。落到磁盘前先探一下，重名就加 _1、_2。
+@visibleForTesting
+String uniqueImageName(String base, String ext) {
+  final dir = appImageDir.path;
+  var name = base + ext;
+  var i = 1;
+  while (File(p.join(dir, name)).existsSync()) {
+    name = base + '_' + i.toString() + ext;
+    i++;
+  }
+  return name;
+}
+
+Future<String?> _store(
+  File source, {
+  bool asCover = false,
+  bool asStep = false,
+}) async {
   final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+  // 步骤图必须带 step_ 前缀：图片迁移靠这个前缀区分「封面」和「步骤图」，
+  // 漏了会被当成封面再裁一次方块。
+  if (asStep) {
+    final name = uniqueImageName('step_' + stamp, '.jpg');
+    if (imageToolAvailable) {
+      final dest = p.join(appImageDir.path, name);
+      final n = await shrinkToJpeg(source.path, dest, maxSide: kStepMaxSide);
+      if (n != null) {
+        debugPrint('step image stored: ' + dest);
+        return name;
+      }
+      // 缩图失败就退回原样复制，下面按原扩展名存
+    }
+    final rawBytes = await source.readAsBytes();
+    final rawExt =
+        p.extension(source.path).isEmpty ? '.jpg' : p.extension(source.path).toLowerCase();
+    final rawName = uniqueImageName('step_' + stamp, rawExt);
+    await File(p.join(appImageDir.path, rawName)).writeAsBytes(rawBytes, flush: true);
+    return rawName;
+  }
   if (asCover && imageToolAvailable) {
     // 居中裁一个方块存 JPEG。整张长截图存下来又占地方，列表里也只显示一块。
-    final name = stamp + '.jpg';
+    final name = uniqueImageName(stamp, '.jpg');
     final dest = p.join(appImageDir.path, name);
     final n = await makeThumbnail(source.path, dest, side: kCoverStoreSide);
     if (n != null) {
@@ -59,7 +102,7 @@ Future<String?> _store(File source, {bool asCover = false}) async {
   }
   final bytes = await source.readAsBytes();
   final ext = p.extension(source.path).isEmpty ? '.jpg' : p.extension(source.path).toLowerCase();
-  final name = stamp + ext;
+  final name = uniqueImageName(stamp, ext);
   final dest = File(p.join(appImageDir.path, name));
   await dest.writeAsBytes(bytes, flush: true);
   debugPrint('image stored: ' + dest.path);

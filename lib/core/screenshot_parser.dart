@@ -198,6 +198,21 @@ const Map<String, double> _cnDigits = {
   return (v, t.substring(1).trim());
 }
 
+/// 合并/续行之后重建 [OcrLine] 时要把置信度带过去，否则新对象 `score == null`，
+/// 下游 `_isLowScore` 一律返回 false，「可能认不准」的标记就失效了。
+/// 取行内最低分：一行里只要有一段可能是错的，整行就该提醒核对。
+({double? score, String? alt}) _mergedConfidence(Iterable<OcrLine> parts) {
+  double? score;
+  final alts = <String>[];
+  for (final p in parts) {
+    final s = p.score;
+    if (s != null && (score == null || s < score)) score = s;
+    final a = p.alt;
+    if (a != null && a.isNotEmpty) alts.add(a);
+  }
+  return (score: score, alt: alts.isEmpty ? null : alts.join(' | '));
+}
+
 /// 括号没闭合的续行（「1个（孩子吃我没」+「放)」）合回上一行。
 List<OcrLine> _joinContinuation(List<OcrLine> lines) {
   final out = <OcrLine>[];
@@ -212,12 +227,16 @@ List<OcrLine> _joinContinuation(List<OcrLine> lines) {
       final closes = close.allMatches(prev.text).length;
       if (opens > closes) {
         out.removeLast();
+        final conf = _mergedConfidence([prev, line]);
         out.add(OcrLine(
           text: prev.text + t,
           top: prev.top,
           bottom: line.bottom,
           left: prev.left,
           right: line.right,
+          score: conf.score,
+          tile: prev.tile >= 0 ? prev.tile : line.tile,
+          alt: conf.alt,
         ));
         continue;
       }
@@ -288,12 +307,16 @@ List<OcrLine> _mergeRowFragments(List<OcrLine> lines) {
         buf.write(t);
       }
     }
+    final conf = _mergedConfidence(kept);
     out.add(OcrLine(
       text: buf.toString(),
       top: row.map((e) => e.top).reduce(math.min),
       bottom: row.map((e) => e.bottom).reduce(math.max),
       left: row.map((e) => e.left).reduce(math.min),
       right: row.map((e) => e.right).reduce(math.max),
+      score: conf.score,
+      tile: kept.isEmpty ? -1 : kept.first.tile,
+      alt: conf.alt,
     ));
   }
   out.sort((a, b) {
@@ -699,6 +722,8 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
     qty: fixed.qty,
     unit: unit,
     group: grp,
+    // 这里也要带上：重建对象时漏掉 low，前面算出来的低置信标记就白算了。
+    low: i.low,
   );
 }
 

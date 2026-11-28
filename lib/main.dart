@@ -10,6 +10,7 @@ import 'core/backup.dart';
 import 'core/image_migrate.dart';
 import 'core/paths.dart';
 import 'core/theme.dart';
+import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/seed.dart';
 
@@ -58,11 +59,17 @@ Future<void> main() async {
 /// 失败不打扰用户：备份是保险，不是主流程；设置页里能看到上次备份时间和
 /// 手动触发，真出问题时再管。
 /// 启动后的后台杂活：先整理存量图片（腾空间），再按需备份。
+///
+/// 只在「当前没在导入备份」时动手：导入会把连接关掉几百毫秒，
+/// 这时候跑迁移/备份只会撞上已关闭的连接。
 Future<void> _backgroundJobs() async {
+  if (importingBackup) return;
   try {
     await Future<void>.delayed(const Duration(seconds: 2));
+    if (importingBackup) return;
     final n = await runImageMigration(appDb);
     await _blog('migrate converted=' + n.toString());
+    if (importingBackup) return;
     final gone = await runOrphanCleanup(appDb);
     await _blog('orphans removed=' + gone.toString());
   } catch (e) {
@@ -75,6 +82,7 @@ Future<void> _autoBackup() async {
   try {
     await Future<void>.delayed(const Duration(seconds: 3));
     await _blog('tick');
+    if (importingBackup) return;
     final due = await BackupService.shouldRun(
       appDb.getSetting(BackupService.settingKey),
     );

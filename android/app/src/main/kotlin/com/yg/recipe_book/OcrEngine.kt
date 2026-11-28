@@ -60,6 +60,10 @@ class OcrEngine(
     /// 检测阶段丢弃的框及原因，随结果一起返回，便于定位漏字。
     private val detDropped = ArrayList<OcrLine>()
 
+    /// 当前分片在整图中的纵向偏移。检测阶段的框是分片内坐标，
+    /// 记录被丢弃的框时要加上它才对得上整图。
+    private var tileTopOffset = 0
+
     private val tileHeight = 1400
     // 分片重叠。80 时行高 41px 的正文只要落在接缝附近就会贴边：
     // 真机上「至肉发白。」这一行距 tile 顶部只有 30px、距上一片底部 8px，
@@ -152,104 +156,103 @@ class OcrEngine(
             ?: return OcrResult(emptyList(), bounds.outWidth, bounds.outHeight)
         val scaleBack = sample.toFloat()
 
-        // 先按高度算出总片数，识别过程中报百分比。
-        val totalTiles = if (full.height <= tileHeight) {
-          1
-        } else {
-          ((full.height - tileOverlap) / (tileHeight - tileOverlap)) + 1
-        }
-        var tileDone = 0
-        onProgress?.invoke(0, totalTiles)
+        // 整张长截图最坏几十 MB。中途抛异常（模型/内存问题）时必须主动回收，
+        // 光等 GC 在低内存设备上很容易直接 OOM。
+        try {
+            // 先按高度算出总片数，识别过程中报百分比。
+            val totalTiles = if (full.height <= tileHeight) {
+              1
+            } else {
+              ((full.height - tileOverlap) / (tileHeight - tileOverlap)) + 1
+            }
+            var tileDone = 0
+            onProgress?.invoke(0, totalTiles)
 
-        val all = ArrayList<OcrLine>()
-        val dropped = ArrayList<OcrLine>()
-        detDropped.clear()
-        var top = 0
-        while (top < full.height) {
-            val h = min(tileHeight, full.height - top)
-            if (h < 12) break
-            val tile = Bitmap.createBitmap(full, 0, top, full.width, h)
-            val detBitmap = tile.copy(Bitmap.Config.ARGB_8888, false)
-            val boxes = detect(detBitmap)
-            for (b in boxes) {
-                val cropped = cropQuad(full, b.points, top)
-                if (cropped == null) {
-                    val ys0 = b.points.map { it[1] + top }
-                    val xs0 = b.points.map { it[0] }
-                    dropped.add(
-                        OcrLine(
-                            text = "cropFail",
-                            left = xs0.min() * scaleBack,
-                            top = ys0.min() * scaleBack,
-                            right = xs0.max() * scaleBack,
-                            bottom = ys0.max() * scaleBack,
-                            score = b.score,
-                            tile = tileDone,
-                        )
-                    )
-                    continue
-                }
-                val (text, score, altNote) = recognizeLine(cropped)
-                cropped.recycle()
-                if (text.isBlank() || score < 0.4f) {
-                    // 连识别结果为空串的框也记下来：能区分「检测没发现」
-                    // 和「检测到了但认不出来」。
-                    if (dropped.size < 300) {
-                        val ys2 = b.points.map { it[1] + top }
-                        val xs2 = b.points.map { it[0] }
-                        dropped.add(
+            val all = ArrayList<OcrLine>()
+            val dropped = ArrayList<OcrLine>()
+            detDropped.clear()
+            var top = 0
+            while (top < full.height) {
+                val h = min(tileHeight, full.height - top)
+                if (h < 12) break
+                val tile = Bitmap.createBitmap(full, 0, top, full.width, h)
+                val detBitmap = tile.copy(Bitmap.Config.ARGB_8888, false)
+                tileTopOffset = top
+                try {
+                    val boxes = detect(detBitmap)
+                    for (b in boxes) {
+                        val cropped = cropQuad(full, b.points, top)
+                        if (cropped == null) {
+                            val ys0 = b.points.map { it[1] + top }
+                            val xs0 = b.points.map { it[0] }
+                            dropped.add(
+                                OcrLine(
+                                    text = "cropFail",
+                                    left = xs0.min() * scaleBack,
+                                    top = ys0.min() * scaleBack,
+                                    right = xs0.max() * scaleBack,
+                                    bottom = ys0.max() * scaleBack,
+                                    score = b.score,
+                                    tile = tileDone,
+                                )
+                            )
+                            continue
+                        }
+                        val (text, score, altNote) = recognizeLine(cropped)
+                        cropped.recycle()
+                        if (text.isBlank() || score < 0.4f) {
+                            // 连识别结果为空串的框也记下来：能区分「检测没发现」
+                            // 和「检测到了但认不出来」。
+                            if (dropped.size < 300) {
+                                val ys2 = b.points.map { it[1] + top }
+                                val xs2 = b.points.map { it[0] }
+                                dropped.add(
+                                    OcrLine(
+                                        text = if (text.isBlank()) "recEmpty" else text,
+                                        left = xs2.min() * scaleBack,
+                                        top = ys2.min() * scaleBack,
+                                        right = xs2.max() * scaleBack,
+                                        bottom = ys2.max() * scaleBack,
+                                        score = score,
+                                        tile = tileDone,
+                                    )
+                                )
+                            }
+                            continue
+                        }
+                        val ys = b.points.map { it[1] + top }
+                        val xs = b.points.map { it[0] }
+                        all.add(
                             OcrLine(
-                                text = if (text.isBlank()) "recEmpty" else text,
-                                left = xs2.min() * scaleBack,
-                                top = ys2.min() * scaleBack,
-                                right = xs2.max() * scaleBack,
-                                bottom = ys2.max() * scaleBack,
+                                text = text,
+                                left = xs.min() * scaleBack,
+                                top = ys.min() * scaleBack,
+                                right = xs.max() * scaleBack,
+                                bottom = ys.max() * scaleBack,
                                 score = score,
                                 tile = tileDone,
+                                alt = altNote,
                             )
                         )
                     }
-                    continue
+                } finally {
+                    // 单张图里任何一步抛异常，位图也要还回去，不能漏一片
+                    if (!tile.isRecycled) tile.recycle()
+                    if (!detBitmap.isRecycled) detBitmap.recycle()
                 }
-                val ys = b.points.map { it[1] + top }
-                val xs = b.points.map { it[0] }
-                all.add(
-                    OcrLine(
-                        text = text,
-                        left = xs.min() * scaleBack,
-                        top = ys.min() * scaleBack,
-                        right = xs.max() * scaleBack,
-                        bottom = ys.max() * scaleBack,
-                        score = score,
-                        tile = tileDone,
-                        alt = altNote,
-                    )
-                )
+                tileDone++
+                onProgress?.invoke(min(tileDone, totalTiles), totalTiles)
+                if (top + h >= full.height) break
+                top += tileHeight - tileOverlap
             }
-            tile.recycle()
-            detBitmap.recycle()
-            tileDone++
-            onProgress?.invoke(min(tileDone, totalTiles), totalTiles)
-            if (top + h >= full.height) break
-            top += tileHeight - tileOverlap
+            // 上报解码前声明的原始尺寸，而不是可能被 inSampleSize 缩小的实际位图。
+            // 检测阶段丢的框在记录时已经加过分片偏移，这里原样带出即可。
+            for (d in detDropped) dropped.add(d)
+            return OcrResult(dedupe(all), bounds.outWidth, bounds.outHeight, dropped)
+        } finally {
+            if (!full.isRecycled) full.recycle()
+            tileTopOffset = 0
         }
-        full.recycle()
-        // 上报解码前声明的原始尺寸，而不是可能被 inSampleSize 缩小的实际位图。
-        // 检测阶段丢的框算作 tile 内坐标，这里补上分片偏移
-        for (d in detDropped) {
-            dropped.add(
-                OcrLine(
-                    text = d.text,
-                    left = d.left,
-                    top = d.top,
-                    right = d.right,
-                    bottom = d.bottom,
-                    score = d.score,
-                    tile = d.tile,
-                )
-            )
-        }
-        return OcrResult(dedupe(all), bounds.outWidth, bounds.outHeight, dropped)
     }
 
     // ---------- 检测 ----------
@@ -280,7 +283,9 @@ class OcrEngine(
         val buf = FloatBuffer.allocate(3 * h * w)
         val pixels = IntArray(w * h)
         resized.getPixels(pixels, 0, w, 0, 0, w, h)
-        resized.recycle()
+        // 尺寸没变时 createScaledBitmap 会把原图本身返回，这时候不能回收，
+        // 否则调用方传进来的图（还在循环里用）就被提前 recycle 了。
+        if (resized !== src) resized.recycle()
         for (c in 0 until 3) {
             // 每个通道写在自己的那一段里；早期版本漏了 base，三个通道互相覆盖，
             // 只剩 B 通道有效，导致部分字（姜、料酒、生抽、盐）整框检测不到。
@@ -382,7 +387,11 @@ class OcrEngine(
                     detDropped.add(
                         OcrLine(
                             text = reason,
-                            left = bx0, top = by0, right = bx1, bottom = by1,
+                            left = bx0,
+                            // 分片内坐标 + 该片的纵向偏移 = 整图坐标
+                            top = by0 + tileTopOffset,
+                            right = bx1,
+                            bottom = by1 + tileTopOffset,
                             score = sc,
                         )
                     )

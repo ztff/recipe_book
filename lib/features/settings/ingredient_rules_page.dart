@@ -54,7 +54,10 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
   }
 
   Future<void> _edit({IngredientRuleRow? row}) async {
-    final nameCtrl = TextEditingController(text: row?.name ?? '');
+    // 不用手搓 controller：对话框 pop 之后退场动画还在跑，TextField 仍会
+    // 重建一次，这时候 dispose 会 "used after dispose"；不 dispose 又漏。
+    // TextFormField 自己管，值用 onChanged 接住。
+    var name = row?.name ?? '';
     var grp = row?.grp ?? '调料';
     var unit = row?.unit ?? '';
 
@@ -68,8 +71,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  controller: nameCtrl,
+                TextFormField(
+                  initialValue: name,
+                  onChanged: (v) => name = v,
                   decoration: const InputDecoration(
                     labelText: '食材名',
                     hintText: '例如 生抽',
@@ -134,13 +138,12 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
 
     if (ok == true) {
       appDb.saveIngredientRule(
-        name: nameCtrl.text,
+        name: name,
         grp: grp,
         unit: unit,
         enabled: row?.enabled ?? true,
       );
     }
-    nameCtrl.dispose();
     if (mounted) _load();
   }
 

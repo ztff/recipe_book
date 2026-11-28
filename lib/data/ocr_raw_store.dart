@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -16,6 +17,23 @@ class OcrRawStore {
   OcrRawStore._();
 
   static const int keep = 10;
+
+  /// 版本号只取第一次，后面都走缓存：存一份诊断文件就要多问一次原生不划算。
+  static String? _version;
+  static bool _versionTried = false;
+
+  static Future<String?> _appVersion() async {
+    if (_versionTried) return _version;
+    _versionTried = true;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final build = info.buildNumber.isEmpty ? '' : '+' + info.buildNumber;
+      _version = info.version.isEmpty ? null : info.version + build;
+    } catch (_) {
+      // 测试环境/桌面端拿不到，留空即可，不能让存诊断文件失败
+    }
+    return _version;
+  }
 
   static Directory get _dir => Directory(p.join(appImageDir.parent.path, 'ocr_raw'));
 
@@ -48,7 +66,7 @@ class OcrRawStore {
       final file = File(p.join(dir.path, name));
       final data = <String, Object?>{
         'savedAt': now.toIso8601String(),
-        'appVersion': null,
+        'appVersion': await _appVersion(),
         'sourceImage': sourceImage,
         'recipeName': recipeName,
         'width': layout.width,

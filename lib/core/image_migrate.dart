@@ -101,41 +101,54 @@ Future<int> runImageMigration(AppDb db) async {
       if (base.startsWith('.') || base.contains('.tmp.')) continue;
       final isStep = base.startsWith('step_');
       final stem = p.basenameWithoutExtension(base);
-
-      if (isStep) {
-        // 步骤图：PNG 内容转成真正的 JPEG
-        if (!_isPng(f)) continue;
-        final newName = stem + '.jpg';
-        final dst = p.join(appImageDir.path, newName);
-        final n = await shrinkToJpeg(f.path, dst);
-        if (n == null) continue;
-        if (!p.equals(f.path, dst)) {
+      try {
+        if (isStep) {
+          // 步骤图：PNG 内容转成真正的 JPEG
+          if (!_isPng(f)) continue;
+          final newName = stem + '.jpg';
+          final dst = p.join(appImageDir.path, newName);
+          final n = await shrinkToJpeg(f.path, dst);
+          if (n == null) continue;
+          if (!p.equals(f.path, dst)) {
+            // 先改库里的引用再删原图：反过来的话，改引用失败就成了
+            // 「库里指向一个已经被删掉的文件」，封面直接变空白。
+            // 顺序换过来最坏只是多一个孤儿图，下次清理会带走。
+            db.renameImageReferences(base, newName);
+            try {
+              f.deleteSync();
+            } catch (_) {}
+          }
+          done++;
+        } else {
+          // 封面：已经是裁过的就跳过，避免反复压缩
+          if (stem.endsWith(tag)) continue;
+          final newName = stem + tag + '.jpg';
+          final dst = p.join(appImageDir.path, newName);
+          final n = await makeThumbnail(f.path, dst, side: kCoverStoreSide);
+          if (n == null) continue;
+          db.renameImageReferences(base, newName);
           try {
             f.deleteSync();
           } catch (_) {}
-          db.renameImageReferences(base, newName);
+          done++;
         }
-        done++;
-      } else {
-        // 封面：已经是裁过的就跳过，避免反复压缩
-        if (stem.endsWith(tag)) continue;
-        final newName = stem + tag + '.jpg';
-        final dst = p.join(appImageDir.path, newName);
-        final n = await makeThumbnail(f.path, dst, side: kCoverStoreSide);
-        if (n == null) continue;
-        try {
-          f.deleteSync();
-        } catch (_) {}
-        db.renameImageReferences(base, newName);
-        done++;
+      } catch (e) {
+        // 单张失败不影响其余图片，别让一张坏图把整轮迁移带停
+        debugPrint('migrate skip ' + base + ': ' + e.toString());
       }
     }
-    // 只处理仍被引用的图，孤儿文件顺手清掉
+    // 只处理仍被引用的图，孤儿文件顺手清掉。
+    // 引用集为空时什么都别删（只清临时文件）：读库偶发失败拿到空集，
+    // 照着删就是把用户的照片全清了。口径和 runOrphanCleanup 保持一致。
     final used = db.referencedImages();
     for (final f in appImageDir.listSync().whereType<File>()) {
       final base = p.basename(f.path);
-      if (base.startsWith('.')) continue;
-      if (used.contains(base)) continue;
+      final isTemp = base.startsWith('.') || base.contains('.tmp.');
+      if (used.isEmpty) {
+        if (!isTemp) continue;
+      } else if (used.contains(base)) {
+        continue;
+      }
       try {
         f.deleteSync();
       } catch (_) {}
