@@ -2,10 +2,16 @@
     <!-- 做菜计时的到点提醒：锁屏/后台时要能弹通知、要能准点闹 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- 局域网分享：两台设备直连（UDP 广播找对方 + 本机 HTTP 收菜谱），不联外网 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <application
         android:label="我的食谱"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <!-- 系统闹钟到点后在这里发通知，不经过界面 -->
         <receiver
             android:name=".TimerAlarmReceiver"

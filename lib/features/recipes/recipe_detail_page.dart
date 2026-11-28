@@ -11,6 +11,7 @@ import '../../data/db.dart';
 import '../../main.dart';
 import '../cook/cook_mode_page.dart';
 import 'recipe_edit_page.dart';
+import 'lan_share_sheet.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -100,6 +101,15 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
             pinned: true,
             expandedHeight: hasImage ? 230 : 0,
             actions: [
+              IconButton(
+                tooltip: '发给附近设备',
+                onPressed: () => showLanShareSheet(
+                  context,
+                  recipeId: widget.recipeId,
+                  recipeName: r.name,
+                ),
+                icon: const Icon(Icons.share_outlined),
+              ),
               IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined)),
               IconButton(onPressed: _delete, icon: const Icon(Icons.delete_outline)),
             ],

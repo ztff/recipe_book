@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db.dart';
 import '../main.dart';
+import 'lan_share.dart';
 import 'theme.dart';
 
 enum AppThemeMode { system, light, dark }
@@ -26,6 +27,7 @@ class AppSettings {
     this.timerVibrate = true,
     this.timerNotify = true,
     this.defaultSort = 'recent',
+    this.lanReceive = true,
   });
 
   final AppThemeMode themeMode;
@@ -39,6 +41,9 @@ class AppSettings {
   final bool timerNotify;
 
   final String defaultSort;
+
+  /// 是否允许同一 Wi-Fi 下的其他设备把菜谱发到本机。
+  final bool lanReceive;
 
   Color get seedColor {
     final i = seedIndex.clamp(0, kSeedColors.length - 1);
@@ -60,6 +65,7 @@ class AppSettings {
     bool? timerVibrate,
     bool? timerNotify,
     String? defaultSort,
+    bool? lanReceive,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -70,6 +76,7 @@ class AppSettings {
       timerVibrate: timerVibrate ?? this.timerVibrate,
       timerNotify: timerNotify ?? this.timerNotify,
       defaultSort: defaultSort ?? this.defaultSort,
+      lanReceive: lanReceive ?? this.lanReceive,
     );
   }
 
@@ -94,6 +101,7 @@ class AppSettings {
       timerVibrate: (g('timer_vibrate') ?? '1') == '1',
       timerNotify: (g('timer_notify') ?? '1') == '1',
       defaultSort: g('default_sort') ?? 'recent',
+      lanReceive: (g('lan_receive') ?? '1') == '1',
     );
   }
 
@@ -106,6 +114,7 @@ class AppSettings {
     db.setSetting('timer_vibrate', timerVibrate ? '1' : '0');
     db.setSetting('timer_notify', timerNotify ? '1' : '0');
     db.setSetting('default_sort', defaultSort);
+    db.setSetting('lan_receive', lanReceive ? '1' : '0');
   }
 }
 
@@ -122,4 +131,6 @@ void updateSettings(AppSettings next) {
   try {
     next.persist(appDb);
   } catch (_) {}
+  // 接收开关一改就立即生效，不用重启
+  LanReceiver.instance.sync(next.lanReceive);
 }

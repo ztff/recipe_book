@@ -873,6 +873,21 @@ class AppDb {
     _ping();
   }
 
+  /// 菜谱 id → 它的用料名拼成的一段小写文本，列表页搜「生抽」时用。
+  ///
+  /// 一次性把整张 ingredients 拉出来（几百道菜也就几千行），比按菜名逐个
+  /// 查库快得多；列表只要在流每次吐出新的菜谱集合时重建一次。
+  Map<int, String> ingredientSearchIndex() {
+    final out = <int, String>{};
+    for (final r in _db.select('SELECT recipe_id, name FROM ingredients')) {
+      final id = r['recipe_id'] as int;
+      final name = ((r['name'] as String?) ?? '').toLowerCase();
+      if (name.isEmpty) continue;
+      out[id] = out.containsKey(id) ? out[id]! + ' ' + name : name;
+    }
+    return out;
+  }
+
   List<String> allTags() {
     final out = <String>[];
     for (final row in _db.select('SELECT tags_text FROM recipes')) {
@@ -900,14 +915,79 @@ class AppDb {
       .map(ShoppingRow.fromRow)
       .toList();
 
-  void replaceShopping(List<({String name, double? qty, String? unit, int group})> items) {
-    _db.execute('DELETE FROM shopping_items');
-    for (final i in items) {
-      _db.execute(
-        'INSERT INTO shopping_items (name, qty, unit, checked, sort_group) VALUES (?,?,?,0,?)',
-        [i.name, i.qty, i.unit, i.group],
-      );
+  /// 用 [items] 重建清单，但「名称+单位」相同的项保留已买状态。
+  ///
+  /// 以前是整表删了重插，买到一半回去多勾一道菜再点生成，已勾的全变回未勾，
+  /// 对着超市货架得重新勾一遍。返回保住了几条已买。
+  int replaceShopping(List<({String name, double? qty, String? unit, int group})> items) {
+    final checkedBefore = <String, bool>{};
+    for (final r in shoppingItems()) {
+      checkedBefore[r.name + '|' + (r.unit ?? '')] = r.checked;
     }
+    var kept = 0;
+    _db.execute('BEGIN');
+    try {
+      _db.execute('DELETE FROM shopping_items');
+      for (final i in items) {
+        final checked = checkedBefore[i.name + '|' + (i.unit ?? '')] ?? false;
+        if (checked) kept++;
+        _db.execute(
+          'INSERT INTO shopping_items (name, qty, unit, checked, sort_group) VALUES (?,?,?,?,?)',
+          [i.name, i.qty, i.unit, checked ? 1 : 0, i.group],
+        );
+      }
+      _db.execute('COMMIT');
+    } catch (e) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+    _ping();
+    return kept;
+  }
+
+  /// 手动加一条（清单里塞个「垃圾袋」这种）。
+  int addShoppingItem({
+    required String name,
+    double? qty,
+    String? unit,
+    int group = 0,
+  }) {
+    _db.execute(
+      'INSERT INTO shopping_items (name, qty, unit, checked, sort_group) VALUES (?,?,?,0,?)',
+      [name, qty, unit, group],
+    );
+    final id = _db.lastInsertRowId;
+    _ping();
+    return id;
+  }
+
+  /// 改清单里的某一项。没传的字段保持原样。
+  void updateShoppingItem(
+    int id, {
+    String? name,
+    double? qty,
+    bool clearQty = false,
+    String? unit,
+    int? group,
+  }) {
+    final old = _db.select('SELECT * FROM shopping_items WHERE id = ?', [id]);
+    if (old.isEmpty) return;
+    final r = ShoppingRow.fromRow(old.first);
+    _db.execute(
+      'UPDATE shopping_items SET name = ?, qty = ?, unit = ?, sort_group = ? WHERE id = ?',
+      [
+        (name ?? r.name).trim(),
+        clearQty ? null : (qty ?? r.qty),
+        unit ?? r.unit,
+        group ?? r.sortGroup,
+        id,
+      ],
+    );
+    _ping();
+  }
+
+  void deleteShoppingItem(int id) {
+    _db.execute('DELETE FROM shopping_items WHERE id = ?', [id]);
     _ping();
   }
 

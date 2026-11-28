@@ -1,0 +1,152 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/core/units.dart';
+import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/features/recipes/recipe_list_page.dart';
+import 'package:recipe_book/features/shopping/shopping_page.dart';
+import 'package:recipe_book/main.dart' as app;
+
+int _seed(AppDb db) => db.saveRecipe(
+      RecipeDraft(
+        name: '红烧排骨',
+        servings: 2,
+        tags: const ['硬菜', '招待'],
+        ingredients: [
+          DraftIngredient(name: '猪肋排', qty: 500, unit: '克'),
+          DraftIngredient(name: '生抽', qty: 3, unit: '汤匙', grp: '调料'),
+          DraftIngredient(name: '冰糖', qty: 25, unit: '克', grp: '调料'),
+        ],
+        steps: [DraftStep(text: '焯水', timerSeconds: 300)],
+      ),
+      'hongshaopaigu',
+    );
+
+void main() {
+  // appDb 是 late final，一个进程里只能赋一次，所以整个文件共用一份内存库。
+  late AppDb db;
+  setUpAll(() {
+    db = AppDb.memory();
+    app.appDb = db;
+  });
+  setUp(() => db.wipeAll());
+
+  group('采购清单', () {
+    test('清单里的数量按人看的写法取整，不出现 33.33 克这种', () {
+      expect(formatQtyCoarse(33.33333, '克'), '33');
+      expect(formatQtyCoarse(9.6666, '克'), '9.7');
+      expect(formatQtyCoarse(2.6666, '汤匙'), '2.5');
+      expect(formatQtyCoarse(1.3333, '颗'), '1.5');
+      expect(formatQtyCoarse(6, '汤匙'), '6');
+      expect(formatQtyCoarse(null, '克'), '');
+    });
+    test('重新生成时同名同单位的已买状态保住，改名的项按新项处理', () {
+      db.replaceShopping([
+        (name: '猪肋排', qty: 500, unit: '克', group: 0),
+        (name: '生抽', qty: 3, unit: '汤匙', group: 2),
+      ]);
+      final ribs = db.shoppingItems().firstWhere((s) => s.name == '猪肋排');
+      db.toggleShopping(ribs.id, true);
+
+      final kept = db.replaceShopping([
+        (name: '猪肋排', qty: 750, unit: '克', group: 0),
+        (name: '冰糖', qty: 25, unit: '克', group: 2),
+      ]);
+
+      expect(kept, 1, reason: '猪肋排在两批里都有，勾要保住');
+      final after = db.shoppingItems();
+      expect(after.firstWhere((s) => s.name == '猪肋排').checked, isTrue);
+      expect(after.firstWhere((s) => s.name == '猪肋排').qty, 750);
+      expect(after.firstWhere((s) => s.name == '冰糖').checked, isFalse);
+      expect(after.any((s) => s.name == '生抽'), isFalse, reason: '这次没选的项要清掉');
+    });
+
+    test('手动加、改、删单项', () {
+      final id = db.addShoppingItem(name: '垃圾袋', group: 3);
+      expect(db.shoppingItems().single.name, '垃圾袋');
+      expect(db.shoppingItems().single.sortGroup, 3);
+
+      db.updateShoppingItem(id, name: '垃圾袋（大）', qty: 2, unit: '卷');
+      final s = db.shoppingItems().single;
+      expect(s.name, '垃圾袋（大）');
+      expect(s.qty, 2);
+      expect(s.unit, '卷');
+
+      db.updateShoppingItem(id, clearQty: true);
+      expect(db.shoppingItems().single.qty, isNull);
+
+      db.deleteShoppingItem(id);
+      expect(db.shoppingItems(), isEmpty);
+    });
+
+    testWidgets('勾两道菜、按份量生成，清单里分组和数量都对', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      _seed(db);
+
+      await tester.pumpWidget(const MaterialApp(home: ShoppingPage()));
+      await tester.pump();
+
+      // 勾上红烧排骨，并把份量从 2 人份加到 4 人份
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pump();
+      await tester.tap(find.byTooltip('多一人份'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('多一人份'));
+      await tester.pump();
+      expect(find.text('4 人份'), findsOneWidget);
+
+      await tester.tap(find.text('生成清单'));
+      await tester.pump();
+
+      final items = db.shoppingItems();
+      final ribs = items.firstWhere((s) => s.name == '猪肋排');
+      expect(ribs.qty, 1000, reason: '2 人份 500 克，按 4 人份要翻倍');
+      expect(ribs.sortGroup, 0, reason: '猪肋排是主料');
+      final soy = items.firstWhere((s) => s.name == '生抽');
+      expect(soy.sortGroup, 2, reason: '生抽在调料组，清单要按组摆');
+      expect(soy.qty, 6);
+    });
+  });
+
+  group('搜索与标签', () {
+    test('用料索引能按用料名找到菜', () async {
+      _seed(db);
+      final idx = db.ingredientSearchIndex();
+      final id = db.allRecipes().single.id;
+      expect(idx[id], contains('生抽'));
+    });
+
+    testWidgets('搜「生抽」能找到用到生抽的菜，标签也能筛', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      _seed(db);
+      db.saveRecipe(
+        RecipeDraft(
+          name: '清炒生菜',
+          tags: const ['快手'],
+          ingredients: [DraftIngredient(name: '生菜', qty: 1, unit: '颗')],
+          steps: [DraftStep(text: '大火快炒')],
+        ),
+        'qingchaoshengcai',
+      );
+
+      await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField), '生抽');
+      await tester.pump();
+      expect(find.text('红烧排骨'), findsOneWidget);
+      expect(find.text('清炒生菜'), findsNothing);
+
+      // 清掉搜索，用标签筛
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      await tester.tap(find.text('#快手'));
+      await tester.pump();
+      expect(find.text('清炒生菜'), findsOneWidget);
+      expect(find.text('红烧排骨'), findsNothing);
+    });
+  });
+}

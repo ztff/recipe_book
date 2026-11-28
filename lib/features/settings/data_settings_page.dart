@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/backup.dart';
 import '../../core/app_settings.dart';
+import '../../core/lan_share.dart';
 import '../../core/paths.dart';
 import '../../data/backup.dart';
 import '../../data/seed.dart';
@@ -31,7 +32,12 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   void initState() {
     super.initState();
     _refreshBackup();
+    detectDeviceName().then((n) {
+      if (mounted) setState(() => _deviceName = n);
+    });
   }
+
+  String _deviceName = '';
 
   String _backupSubtitle() {
     if (_backupBusy) return '正在打包…';
@@ -280,6 +286,28 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   onTap: _busy ? null : _wipe,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            color: scheme.surfaceContainerLow,
+            child: ValueListenableBuilder<AppSettings>(
+              valueListenable: appSettings,
+              builder: (context, s, _) => SwitchListTile(
+                secondary: const Icon(Icons.wifi_tethering),
+                title: const Text('接收附近设备发来的菜谱'),
+                subtitle: Text(
+                  s.lanReceive
+                      ? '开着：同一 Wi-Fi 下别的设备能把菜谱发到这台'
+                          + (_deviceName.isEmpty ? '' : '（本机名：' + _deviceName + '）')
+                      : '关着：搜不到这台设备，也收不到别人发来的菜谱',
+                ),
+                value: s.lanReceive,
+                onChanged: (v) {
+                  updateSettings(s.copyWith(lanReceive: v));
+                  showSnack(context, v ? '已开启接收' : '已停止接收');
+                },
+              ),
             ),
           ),
           if (_busy)

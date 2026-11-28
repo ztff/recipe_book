@@ -152,6 +152,25 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // 局域网分享时用机型当设备名，两台手机在对方列表里分得清
+        val device = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yg/device")
+        device.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "model" -> {
+                    val brand = Build.BRAND ?: ""
+                    val model = Build.MODEL ?: ""
+                    val name = when {
+                        model.isBlank() -> brand
+                        brand.isBlank() -> model
+                        model.lowercase().startsWith(brand.lowercase()) -> model
+                        else -> brand + " " + model
+                    }
+                    result.success(name.trim())
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // 做菜计时的到点通知：切到后台时由系统闹钟接管，锁屏也能响
         val timer = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yg/timer")
         timer.setMethodCallHandler { call, result ->

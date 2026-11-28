@@ -8,10 +8,12 @@ import 'app.dart';
 import 'core/app_settings.dart';
 import 'core/backup.dart';
 import 'core/image_migrate.dart';
+import 'core/lan_share.dart';
 import 'core/paths.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
+import 'data/lan_payload.dart';
 import 'data/seed.dart';
 
 late final AppDb appDb;
@@ -44,6 +46,7 @@ Future<void> main() async {
     _log('seed=' + seeded.toString());
     loadSettings();
     _log('settings loaded');
+    _setupLanShare();
     runApp(const RecipeApp());
     _log('runApp called');
     // 都不挡启动：等第一帧画完再在后台跑
@@ -52,6 +55,19 @@ Future<void> main() async {
     _log('STARTUP_ERROR: ' + e.toString() + '\n' + st.toString());
     runApp(BootErrorApp(message: e.toString()));
   }
+}
+
+/// 局域网分享的接收端：跟着设置开关启停，收到就落库并弹一条提示。
+/// 收菜谱不走任何服务器，只是同一 Wi-Fi 下两台设备直连。
+void _setupLanShare() {
+  final rx = LanReceiver.instance;
+  rx.save = (json) async => saveIncomingRecipe(appDb, json);
+  rx.onArrived = (name) {
+    scaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text('收到菜谱「' + name + '」')),
+    );
+  };
+  rx.sync(appSettings.value.lanReceive);
 }
 
 /// 距上次备份超过 [BackupService.intervalDays] 天就悄悄备一份。

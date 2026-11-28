@@ -1,6 +1,6 @@
 # 下个版本
 
-> 1.7.29 已发（设置页二级菜单 + 烹饪计时器重做）。下一个版本开工前逐条确认。
+> 1.7.30 已发（采购清单重做 + 搜用料/标签 + 局域网分享）。下一个版本开工前逐条确认。
 
 ## 已发（1.7.24）
 
@@ -89,6 +89,36 @@
 - 步骤拖回原位直接 return
 - Android：OCR 与备份/缩图拆成两条线程；退出时把 `engine.close()` 排到识别之后；长截图识别全程 try/finally 回收位图；`createScaledBitmap` 返回原图时不回收；检测阶段丢弃框补上分片偏移
 - 细节与验证方式见仓库根 `CODE_REVIEW.md`
+
+## 已发（1.7.30）
+
+1. 采购清单按一次真实采购重做
+
+- 选菜从 Chip 改成复选框，选中后右侧出现「N 人份」步进（默认菜谱份量，退出即弃），生成时逐条 `scaleQty` 按比例折算
+- 同名同单位先本地累加再落库，分组取第一次遇到的那组；清单按 主料/辅料/调料/其他 分组，每组显示「已买/总数」和全勾的勾；点组标题可整组勾上/取消
+- `replaceShopping` 不再整表删重插：按 `名称|单位` 保留 `checked`，返回保住的条数，提示里说明「保住了 N 条已买」
+- 新增 `addShoppingItem` / `updateShoppingItem`（支持 `clearQty`）/ `deleteShoppingItem`；删除给撤销 SnackBar；清空改为二次确认
+- 「生成清单」挪到固定底栏，菜谱一多也不会被埋到列表最下面
+- 数量显示改走 `units.dart` 新增的 `formatQtyCoarse`：克/毫升按整数（<10 留一位小数），个数类按半个，不再出现 33.33 克、2.67 汤匙
+- 老数据分组值越界时由「其他」兜住，不会凭空消失
+
+2. 搜用料 + 标签筛选
+
+- `AppDb.ingredientSearchIndex()` 一次查出 `recipe_id → 用料名`，避免逐菜查库；`queryRecipes` 的 WHERE 也补了 `id IN (SELECT ... FROM ingredients ...)` 这一支
+- 列表页整页提到一个 StreamBuilder 里，每批数据到达时用 `identical(rows, _indexedFor)` 判断要不要重建索引与标签集合；库关闭重开期间 catch 住按空索引处理
+- 新增标签 chip 横条（仅当库里真有标签时出现），「全部」同时清掉菜系/时长/标签
+- 回归测试 `test/shopping_and_search_test.dart` 6 条
+
+3. 局域网设备间分享（带图）
+
+- 发现：UDP 45455 广播 `RECIPE_BOOK_V1`，接收端单播回 `OK|端口|设备名`；发送端同时发受限广播和按 /24 推出的子网广播，400ms 一轮最多三轮
+- 传输：接收端 `HttpServer` 监听随机端口，`POST /recipe` 收 JSON（封面与步骤图 base64），落盘改名后入库，重名自动加编号（`lan_payload.dart`）
+- 接收端只带菜谱本身，做过几次、评分这些本机记录不跟着走；请求体上限 32MB，单图 8MB 以上不带图
+- UI：详情页右上角分享图标 → 底部「把这道菜发给附近设备」面板（扫描中 / 设备列表 / 发送中 / 已送达 / 没找到的排查提示）；「设置 → 数据与备份」新增接收开关（默认开），副标题显示本机名
+- 设备名：Android 走新增的 `yg/device` 通道取 `Build.BRAND + Build.MODEL`，桌面取 `Platform.localHostname`
+- `LanReceiver` 由设置开关驱动启停（`updateSettings` 里同步），单测环境跳过真实绑定，测试用 `start(forceLoopback: true)` 只绑 127.0.0.1 打通「HTTP 真发一次」链路
+- Android 补 `INTERNET` / `ACCESS_NETWORK_STATE` / `ACCESS_WIFI_STATE` / `CHANGE_WIFI_MULTICAST_STATE`，`usesCleartextTraffic="true"`
+- 回归测试 `test/lan_share_test.dart` 5 条；模拟器上自测通过（自己发给自己，收到「红烧排骨 2」）
 
 ## 已发（1.7.29）
 

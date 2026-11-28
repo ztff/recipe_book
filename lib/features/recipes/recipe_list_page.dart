@@ -20,7 +20,28 @@ class _RecipeListPageState extends State<RecipeListPage> {
   String _q = '';
   String? _cuisine;
   int? _maxMinutes;
+  String? _tag;
   String _sort = appSettings.value.defaultSort;
+
+  /// 搜「生抽」要能找出用到生抽的菜，所以除了菜名还要比用料。
+  /// 这个索引跟着菜谱流一起刷新（保存菜谱会 ping，流会重发），
+  /// 不在每次输入时查库。
+  Map<int, String> _ingredientIndex = const {};
+  List<RecipeRow>? _indexedFor;
+  List<String> _allTags = const [];
+
+  void _refreshIndexIfStale(List<RecipeRow> rows) {
+    if (identical(rows, _indexedFor)) return;
+    _indexedFor = rows;
+    try {
+      _ingredientIndex = appDb.ingredientSearchIndex();
+      _allTags = appDb.allTags();
+    } catch (_) {
+      // 库正在关闭重开（导入备份的空窗）：这轮先按没有索引处理
+      _ingredientIndex = const {};
+      _allTags = const [];
+    }
+  }
 
   /// 上一次看到的「默认排序」。用户改了设置里的默认排序时，本页要跟着换——
   /// 本页常驻在 IndexedStack 里不会重建，只在 initState 读一次会一直用旧值。
@@ -61,11 +82,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
       if (q.isNotEmpty) {
         final hit = r.name.toLowerCase().contains(q) ||
             r.searchKey.contains(q) ||
-            r.tagsText.toLowerCase().contains(q);
+            r.tagsText.toLowerCase().contains(q) ||
+            (_ingredientIndex[r.id] ?? '').contains(q);
         if (!hit) return false;
       }
       if (_cuisine != null && r.cuisine != _cuisine) return false;
       if (_maxMinutes != null && r.minutes > _maxMinutes!) return false;
+      if (_tag != null && !r.tags.contains(_tag)) return false;
       return true;
     }).toList();
     if (_sort == 'cook') {
@@ -122,110 +145,134 @@ class _RecipeListPageState extends State<RecipeListPage> {
         icon: const Icon(Icons.add),
         label: const Text('记一道菜'),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _q = v),
-              decoration: InputDecoration(
-                hintText: '搜菜名、拼音首字母或标签',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _q.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _q = '');
+      body: StreamBuilder<List<RecipeRow>>(
+        stream: _stream,
+        builder: (context, snap) {
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final all = snap.data!;
+          // 用料索引和标签列表跟着这一批菜谱刷新一次，供下面的搜索/筛选用
+          _refreshIndexIfStale(all);
+          final rows = _filter(all);
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _q = v),
+                  decoration: InputDecoration(
+                    hintText: '搜菜名、拼音首字母、标签或用料',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _q.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _q = '');
+                            },
+                          ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 46,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  children: [
+                    FilterChip(
+                      label: const Text('全部'),
+                      selected:
+                          _cuisine == null && _maxMinutes == null && _tag == null,
+                      onSelected: (_) => setState(() {
+                        _cuisine = null;
+                        _maxMinutes = null;
+                        _tag = null;
+                      }),
+                    ),
+                    const SizedBox(width: 6),
+                    for (final c in kCuisines) ...[
+                      FilterChip(
+                        label: Text(c),
+                        selected: _cuisine == c,
+                        onSelected: (v) => setState(() => _cuisine = v ? c : null),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    for (final m in kDurations) ...[
+                      FilterChip(
+                        label: Text('≤' + m.toString() + '分'),
+                        selected: _maxMinutes == m,
+                        onSelected: (v) => setState(() => _maxMinutes = v ? m : null),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+              if (_allTags.isNotEmpty)
+                SizedBox(
+                  height: 42,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                    children: [
+                      for (final t in _allTags) ...[
+                        FilterChip(
+                          label: Text('#' + t),
+                          selected: _tag == t,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (v) => setState(() => _tag = v ? t : null),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: rows.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.menu_book_outlined,
+                                size: 48,
+                                color: Theme.of(context).colorScheme.outline),
+                            const SizedBox(height: 12),
+                            Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
+                            const SizedBox(height: 12),
+                            if (all.isEmpty)
+                              FilledButton.icon(
+                                onPressed: () => _openEditor(),
+                                icon: const Icon(Icons.add),
+                                label: const Text('记第一道菜'),
+                              ),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                        itemCount: rows.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, i) {
+                          final r = rows[i];
+                          return RecipeCard(
+                            recipe: r,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => RecipeDetailPage(recipeId: r.id),
+                              ),
+                            ),
+                          );
                         },
                       ),
               ),
-            ),
-          ),
-          SizedBox(
-            height: 46,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              children: [
-                FilterChip(
-                  label: const Text('全部'),
-                  selected: _cuisine == null && _maxMinutes == null,
-                  onSelected: (_) => setState(() {
-                    _cuisine = null;
-                    _maxMinutes = null;
-                  }),
-                ),
-                const SizedBox(width: 6),
-                for (final c in kCuisines) ...[
-                  FilterChip(
-                    label: Text(c),
-                    selected: _cuisine == c,
-                    onSelected: (v) => setState(() => _cuisine = v ? c : null),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                for (final m in kDurations) ...[
-                  FilterChip(
-                    label: Text('≤' + m.toString() + '分'),
-                    selected: _maxMinutes == m,
-                    onSelected: (v) => setState(() => _maxMinutes = v ? m : null),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ),
-          Expanded(
-            child: StreamBuilder<List<RecipeRow>>(
-              stream: _stream,
-              builder: (context, snap) {
-                if (!snap.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final rows = _filter(snap.data!);
-                if (rows.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.menu_book_outlined,
-                            size: 48, color: Theme.of(context).colorScheme.outline),
-                        const SizedBox(height: 12),
-                        Text(snap.data!.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
-                        const SizedBox(height: 12),
-                        if (snap.data!.isEmpty)
-                          FilledButton.icon(
-                            onPressed: () => _openEditor(),
-                            icon: const Icon(Icons.add),
-                            label: const Text('记第一道菜'),
-                          ),
-                      ],
-                    ),
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
-                  itemCount: rows.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) {
-                    final r = rows[i];
-                    return RecipeCard(
-                      recipe: r,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => RecipeDetailPage(recipeId: r.id),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

@@ -7,6 +7,10 @@ import 'features/settings/settings_page.dart';
 import 'features/shopping/shopping_page.dart';
 import 'features/stats/stats_page.dart';
 
+/// 全局提示通道：后台线程（比如收到别人发来的菜谱）也能弹一条 SnackBar。
+final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+
 class RecipeApp extends StatelessWidget {
   const RecipeApp({super.key});
 
@@ -17,6 +21,7 @@ class RecipeApp extends StatelessWidget {
       builder: (context, s, _) => MaterialApp(
         title: '我的食谱',
         debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: scaffoldMessengerKey,
         theme: buildTheme(Brightness.light, seed: s.seedColor),
         darkTheme: buildTheme(Brightness.dark, seed: s.seedColor),
         themeMode: s.flutterMode,
