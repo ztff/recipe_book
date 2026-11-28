@@ -1,8 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 做菜计时的到点提醒：锁屏/后台时要能弹通知、要能准点闹 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <application
         android:label="我的食谱"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- 系统闹钟到点后在这里发通知，不经过界面 -->
+        <receiver
+            android:name=".TimerAlarmReceiver"
+            android:exported="false"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

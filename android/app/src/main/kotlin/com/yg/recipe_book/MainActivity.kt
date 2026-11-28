@@ -1,5 +1,8 @@
 package com.yg.recipe_book
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -10,6 +13,10 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
 
     private val channelName = "yg/ocr"
+
+    companion object {
+        private const val REQ_NOTIFICATION = 1001
+    }
 
     // OCR 单独一条线程：一张长截图要认十几秒，和备份/缩图挤在一条队列上时，
     // 用户点「备份」会像卡死一样没反应。ONNX session 本来也只能串行用。
@@ -140,6 +147,54 @@ class MainActivity : FlutterActivity() {
                         call.argument<Int>("quality") ?: 85,
                     )
                     main.post { runCatching { result.success(ok) } }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // 做菜计时的到点通知：切到后台时由系统闹钟接管，锁屏也能响
+        val timer = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yg/timer")
+        timer.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "requestPermission" -> {
+                    // Android 13+ 通知要运行时授权；不给就算了，前台提醒照样能用
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        runCatching {
+                            requestPermissions(
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                REQ_NOTIFICATION,
+                            )
+                        }
+                    }
+                    result.success(true)
+                }
+                "schedule" -> {
+                    val id = call.argument<Int>("id")
+                    val seconds = call.argument<Int>("seconds")
+                    if (id == null || seconds == null) {
+                        result.error("bad_args", "缺少 id 或秒数", null)
+                    } else {
+                        TimerAlarm.schedule(
+                            applicationContext,
+                            id,
+                            seconds,
+                            call.argument<String>("title") ?: "计时到点",
+                            call.argument<String>("body") ?: "",
+                            call.argument<Boolean>("silent") ?: false,
+                        )
+                        result.success(true)
+                    }
+                }
+                "cancel" -> {
+                    TimerAlarm.cancel(applicationContext, call.argument<Int>("id") ?: 0)
+                    result.success(true)
+                }
+                "cancelAll" -> {
+                    TimerAlarm.cancelAll(applicationContext)
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }

@@ -7,6 +7,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/constants.dart';
+import '../../core/cook_notify.dart';
+import '../../core/cook_timer.dart';
 import '../../core/paths.dart';
 import '../../core/servings_scale.dart';
 import '../../widgets/photo_viewer.dart';
@@ -22,12 +24,22 @@ class CookModePage extends StatefulWidget {
   State<CookModePage> createState() => _CookModePageState();
 }
 
-class _CookModePageState extends State<CookModePage> {
+class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver {
   final _pc = PageController();
   final _focus = FocusNode();
   int _index = 0;
+
+  /// 每个步骤一个计时器，可以同时在跑好几个：
+  /// 炖汤的 40 分钟开着，翻到下一步炒菜再开一个 2 分钟，互不打断。
+  final CookTimerSet _timers = CookTimerSet();
+
+  /// 只用一个 ticker 驱动所有计时器，50 毫秒粒度只影响「到点」的判定精度，
+  /// 剩余时间本身是从截止时间戳现算的，不会因为 tick 间隔累积误差。
   Timer? _ticker;
-  int _remain = 0;
+
+  /// 应用是不是在前台。切到后台后到点提醒交给系统通知，
+  /// 这里就不再响铃震动，免得到点响两遍。
+  bool _foreground = true;
 
   List<StepRow> get _steps => widget.detail.steps;
 
@@ -36,6 +48,8 @@ class _CookModePageState extends State<CookModePage> {
 
   int get _shownServings =>
       _servingsOverride ?? widget.detail.recipe.servings;
+
+  int get _nowMs => DateTime.now().millisecondsSinceEpoch;
 
   void _bumpServings(int delta) {
     final base = widget.detail.recipe.servings;
@@ -162,67 +176,151 @@ class _CookModePageState extends State<CookModePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (appSettings.value.keepAwake) WakelockPlus.enable();
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    // 页面关掉就不该再弹「时间到了」，把排给系统的闹钟撤干净
+    CookTimerNotify.cancelAll();
     WakelockPlus.disable();
     _pc.dispose();
     _focus.dispose();
     super.dispose();
   }
 
-  void _goto(int i) {
-    if (i < 0 || i >= _steps.length) return;
-    _pc.animateToPage(i,
-        duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _foreground) return;
+    _foreground = resumed;
+    if (resumed) {
+      // 回到前台：提醒重新由页面负责，先把后台排的闹钟全撤掉；
+      // 后台期间已经到点的（系统通知过了）直接丢掉，不再响一遍。
+      CookTimerNotify.cancelAll();
+      final expired = _timers.tick(_nowMs);
+      _stopTickerIfIdle();
+      if (mounted && expired.isNotEmpty) setState(() {});
+    } else {
+      // 切后台/锁屏：ticker 随时可能被系统冻结，改由系统闹钟接管
+      _scheduleBackgroundAlarms();
+    }
   }
 
-  void _startTimer([int? seconds]) {
-    final sec = seconds ?? _steps[_index].timerSeconds;
-    if (sec == null || sec <= 0) return;
-    _ticker?.cancel();
-    setState(() => _remain = sec);
-    _ticker = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      setState(() {
-        _remain -= 1;
-        if (_remain <= 0) {
-          t.cancel();
-          _ticker = null;
-          _remain = 0;
-          _alarm();
-        }
-      });
-    });
+  /// 把「每个还在走的计时器还剩多久」交给系统，到点由原生发通知。
+  void _scheduleBackgroundAlarms() {
+    if (!appSettings.value.timerNotify) return;
+    final silent = !(appSettings.value.timerSound || appSettings.value.timerVibrate);
+    for (final step in _timers.steps) {
+      final t = _timers.of(step)!;
+      if (!t.running) continue;
+      final left = t.remainingAt(_nowMs);
+      if (left <= 0) continue;
+      final text = step < _steps.length ? _steps[step].text.trim() : '';
+      CookTimerNotify.schedule(
+        id: step,
+        seconds: left,
+        title: '第 ' + (step + 1).toString() + ' 步时间到',
+        body: text.length > 40 ? text.substring(0, 40) : text,
+        silent: silent,
+      );
+    }
   }
 
-  void _pauseTimer() {
+  void _ensureTicker() {
+    if (_ticker != null) return;
+    _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) => _onTick());
+  }
+
+  void _stopTickerIfIdle() {
+    if (_timers.runningCount > 0) return;
     _ticker?.cancel();
     _ticker = null;
-    setState(() {});
   }
 
-  void _resetTimer() {
-    _ticker?.cancel();
-    _ticker = null;
-    setState(() => _remain = _steps[_index].timerSeconds ?? 0);
+  void _onTick() {
+    if (!mounted) return;
+    final fired = _timers.tick(_nowMs);
+    for (final t in fired) {
+      _onTimerDone(t);
+    }
+    _stopTickerIfIdle();
+    if (mounted) setState(() {});
   }
 
-  void _alarm() {
+  /// 到点了。
+  ///
+  /// 在前台就响铃/震动/弹提示；在后台时什么都不做——那边由系统通知负责，
+  /// 两边都响的话就是双份打扰。
+  void _onTimerDone(CookTimer t) {
+    if (!_foreground) return;
     final s = appSettings.value;
     if (s.timerVibrate) HapticFeedback.heavyImpact();
     if (s.timerSound) SystemSound.play(SystemSoundType.alert);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('这一步的时间到了'), duration: Duration(seconds: 4)),
+      SnackBar(
+        content: Text('第 ' + (t.stepIndex + 1).toString() + ' 步的时间到了'),
+        duration: const Duration(seconds: 6),
+        action: t.stepIndex == _index
+            ? null
+            : SnackBarAction(
+                label: '去看看',
+                // 提示条会跟着全局 ScaffoldMessenger 活到别的页面去，
+                // 人在别处点「去看看」时这个页面已经销毁了，不能再碰控制器。
+                onPressed: () {
+                  if (mounted) _goto(t.stepIndex);
+                },
+              ),
+      ),
     );
+  }
+
+  void _goto(int i) {
+    if (!mounted) return;
+    if (i < 0 || i >= _steps.length) return;
+    _pc.animateToPage(i,
+        duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+  }
+
+  /// 开始/重启某一步的计时（默认当前步）。
+  void _startTimer([int? stepIndex]) {
+    final i = stepIndex ?? _index;
+    if (i < 0 || i >= _steps.length) return;
+    final sec = _steps[i].timerSeconds;
+    if (sec == null || sec <= 0) return;
+    _timers.start(i, sec, _nowMs);
+    _ensureTicker();
+    // 第一次用到才申请通知权限，别一打开应用就弹框
+    CookTimerNotify.ensurePermission();
+    setState(() {});
+  }
+
+  void _pauseTimer([int? stepIndex]) {
+    final i = stepIndex ?? _index;
+    _timers.pause(i, _nowMs);
+    CookTimerNotify.cancel(i);
+    _stopTickerIfIdle();
+    setState(() {});
+  }
+
+  void _resumeTimer([int? stepIndex]) {
+    final i = stepIndex ?? _index;
+    _timers.resume(i, _nowMs);
+    _ensureTicker();
+    setState(() {});
+  }
+
+  void _resetTimer([int? stepIndex]) {
+    final i = stepIndex ?? _index;
+    _timers.reset(i);
+    CookTimerNotify.cancel(i);
+    _stopTickerIfIdle();
+    setState(() {});
   }
 
   void _onKey(KeyEvent e) {
@@ -234,12 +332,13 @@ class _CookModePageState extends State<CookModePage> {
         k == LogicalKeyboardKey.arrowLeft) {
       _goto(_index - 1);
     } else if (k == LogicalKeyboardKey.space) {
-      if (_ticker != null) {
-        _pauseTimer();
-      } else if (_remain > 0) {
-        _startTimer(_remain);
-      } else {
+      final t = _timers.of(_index);
+      if (t == null) {
         _startTimer();
+      } else if (t.running) {
+        _pauseTimer();
+      } else {
+        _resumeTimer();
       }
     } else if (k == LogicalKeyboardKey.escape) {
       _finish();
@@ -249,6 +348,8 @@ class _CookModePageState extends State<CookModePage> {
   Future<void> _finish() async {
     _ticker?.cancel();
     _ticker = null;
+    _timers.clear();
+    CookTimerNotify.cancelAll();
     final result = await showDialog<({int? rating, String? note})>(
       context: context,
       builder: (c) => _RateDialog(recipeName: widget.detail.recipe.name),
@@ -258,6 +359,115 @@ class _CookModePageState extends State<CookModePage> {
       appDb.markCooked(widget.detail.recipe.id, result.rating, result.note);
     }
     Navigator.of(context).pop();
+  }
+
+  /// 其它步骤还在计时时的一条横条，点一下直接跳到那一步。
+  ///
+  /// 没有它的话，翻到下一步就看不见汤还在炖，回头容易忘；这也是「多步同时
+  /// 计时」能用起来的前提。
+  Widget _otherTimersBar(BuildContext context) {
+    final others = _timers.steps.where((s) => s != _index).toList();
+    if (others.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 42,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        children: [
+          for (final s in others)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(
+                avatar: Icon(
+                  _timers.of(s)!.running
+                      ? Icons.timer_outlined
+                      : Icons.pause_circle_outline,
+                  size: 16,
+                  color: scheme.primary,
+                ),
+                label: Text('第 ' +
+                    (s + 1).toString() +
+                    ' 步 ' +
+                    _fmt(_timers.of(s)!.remainingAt(_nowMs))),
+                onPressed: () => _goto(s),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 当前步骤的计时条。
+  ///
+  /// 三种状态：没开始（显示这一步预设的时长）、在走（显示剩余，可暂停）、
+  /// 暂停中（显示剩余，可继续）；任何状态都能重置回预设值。
+  Widget _timerPanel(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final preset = _steps[_index].timerSeconds;
+    final t = _timers.of(_index);
+    if (t == null && (preset == null || preset <= 0)) {
+      return const SizedBox.shrink();
+    }
+    final running = t?.running ?? false;
+    final shown = t == null ? preset! : t.remainingAt(_nowMs);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.timer_outlined, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 10),
+          Text(
+            _fmt(shown),
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
+          if (t != null && !running)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text(
+                '已暂停',
+                style: TextStyle(fontSize: 12, color: scheme.onPrimaryContainer),
+              ),
+            ),
+          const Spacer(),
+          if (t == null)
+            FilledButton.tonalIcon(
+              onPressed: () => _startTimer(),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('计时'),
+            )
+          else if (running)
+            FilledButton.tonalIcon(
+              onPressed: () => _pauseTimer(),
+              icon: const Icon(Icons.pause),
+              label: const Text('暂停'),
+            )
+          else
+            FilledButton.tonalIcon(
+              onPressed: () => _resumeTimer(),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('继续'),
+            ),
+          const SizedBox(width: 6),
+          IconButton(
+            onPressed: t == null ? null : () => _resetTimer(),
+            icon: const Icon(Icons.restart_alt),
+            tooltip: '重置',
+          ),
+        ],
+      ),
+    );
   }
 
   String _fmt(int sec) {
@@ -295,10 +505,6 @@ class _CookModePageState extends State<CookModePage> {
         ),
       );
     }
-    final step = _steps[_index];
-    final hasTimer = step.timerSeconds != null && step.timerSeconds! > 0;
-    final running = _ticker != null;
-    final shown = running || _remain > 0 ? _remain : (step.timerSeconds ?? 0);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.detail.recipe.name),
@@ -326,16 +532,14 @@ class _CookModePageState extends State<CookModePage> {
               value: (_index + 1) / _steps.length,
               minHeight: 4,
             ),
+            _otherTimersBar(context),
             Expanded(
               child: PageView.builder(
                 controller: _pc,
                 onPageChanged: (i) {
-                  setState(() {
-                    _index = i;
-                    _remain = 0;
-                    _ticker?.cancel();
-                    _ticker = null;
-                  });
+                  // 只切当前步骤，不动任何计时器：
+                  // 汤在炖着、过来看下一步，计时不能因此断掉。
+                  setState(() => _index = i);
                 },
                 itemCount: _steps.length,
                 itemBuilder: (c, i) {
@@ -380,49 +584,7 @@ class _CookModePageState extends State<CookModePage> {
                 },
               ),
             ),
-            if (hasTimer || _remain > 0)
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.timer_outlined, color: scheme.onPrimaryContainer),
-                    const SizedBox(width: 10),
-                    Text(
-                      _fmt(shown),
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (running)
-                      FilledButton.tonalIcon(
-                        onPressed: _pauseTimer,
-                        icon: const Icon(Icons.pause),
-                        label: const Text('暂停'),
-                      )
-                    else
-                      FilledButton.tonalIcon(
-                        onPressed: () => _startTimer(_remain > 0 ? _remain : null),
-                        icon: const Icon(Icons.play_arrow),
-                        label: const Text('计时'),
-                      ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      onPressed: _resetTimer,
-                      icon: const Icon(Icons.restart_alt),
-                      tooltip: '重置',
-                    ),
-                  ],
-                ),
-              ),
+            _timerPanel(context),
             SafeArea(
               top: false,
               minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),

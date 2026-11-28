@@ -1,0 +1,86 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:recipe_book/core/paths.dart';
+import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/features/settings/settings_page.dart';
+import 'package:recipe_book/main.dart' as app;
+
+void main() {
+  late Directory tmp;
+
+  setUpAll(() {
+    app.appDb = AppDb.memory();
+    tmp = Directory.systemTemp.createTempSync('settings_nav_');
+    appImageDir = Directory(p.join(tmp.path, 'images'))..createSync(recursive: true);
+  });
+
+  tearDownAll(() {
+    try {
+      tmp.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+
+  testWidgets('设置首页只放分组入口，点进去才看到具体项', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('外观与列表'), findsOneWidget);
+    expect(find.text('烹饪模式'), findsOneWidget);
+    expect(find.text('数据与备份'), findsOneWidget);
+    expect(find.text('识别'), findsOneWidget);
+    expect(find.text('关于'), findsOneWidget);
+
+    // 细分项不该再挤在首页上，否则又变成一屏拉不完
+    expect(find.text('主题色'), findsNothing);
+    expect(find.text('字号  100%'), findsNothing);
+    expect(find.text('默认排序'), findsNothing);
+
+    await tester.tap(find.text('外观与列表'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('主题色'), findsOneWidget);
+    expect(find.text('默认排序'), findsOneWidget);
+  });
+
+  testWidgets('关于页能打开，带更新入口', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pump();
+
+    await tester.tap(find.text('关于'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('获取更新'), findsOneWidget);
+    expect(find.textContaining('完全离线'), findsOneWidget);
+  });
+
+  testWidgets('烹饪模式二级页能改开关', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pump();
+
+    await tester.tap(find.text('烹饪模式'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('保持屏幕常亮'), findsOneWidget);
+    expect(find.text('计时到点响提示音'), findsOneWidget);
+
+    await tester.tap(find.text('计时到点响提示音'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

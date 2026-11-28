@@ -24,6 +24,7 @@ class AppSettings {
     this.keepAwake = true,
     this.timerSound = true,
     this.timerVibrate = true,
+    this.timerNotify = true,
     this.defaultSort = 'recent',
   });
 
@@ -33,6 +34,10 @@ class AppSettings {
   final bool keepAwake;
   final bool timerSound;
   final bool timerVibrate;
+
+  /// 切到后台/锁屏时，到点是否弹系统通知。
+  final bool timerNotify;
+
   final String defaultSort;
 
   Color get seedColor {
@@ -53,6 +58,7 @@ class AppSettings {
     bool? keepAwake,
     bool? timerSound,
     bool? timerVibrate,
+    bool? timerNotify,
     String? defaultSort,
   }) {
     return AppSettings(
@@ -62,6 +68,7 @@ class AppSettings {
       keepAwake: keepAwake ?? this.keepAwake,
       timerSound: timerSound ?? this.timerSound,
       timerVibrate: timerVibrate ?? this.timerVibrate,
+      timerNotify: timerNotify ?? this.timerNotify,
       defaultSort: defaultSort ?? this.defaultSort,
     );
   }
@@ -85,6 +92,7 @@ class AppSettings {
       keepAwake: (g('keep_awake') ?? '1') == '1',
       timerSound: (g('timer_sound') ?? '1') == '1',
       timerVibrate: (g('timer_vibrate') ?? '1') == '1',
+      timerNotify: (g('timer_notify') ?? '1') == '1',
       defaultSort: g('default_sort') ?? 'recent',
     );
   }
@@ -96,6 +104,7 @@ class AppSettings {
     db.setSetting('keep_awake', keepAwake ? '1' : '0');
     db.setSetting('timer_sound', timerSound ? '1' : '0');
     db.setSetting('timer_vibrate', timerVibrate ? '1' : '0');
+    db.setSetting('timer_notify', timerNotify ? '1' : '0');
     db.setSetting('default_sort', defaultSort);
   }
 }

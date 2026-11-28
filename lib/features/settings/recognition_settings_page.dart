@@ -1,0 +1,135 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../../data/ocr_raw_store.dart';
+import '../../main.dart';
+import 'ingredient_rules_page.dart';
+import 'settings_common.dart';
+
+/// 识别：识别规则、重新套用、导出识别记录、OCR 说明。
+class RecognitionSettingsPage extends StatefulWidget {
+  const RecognitionSettingsPage({super.key});
+
+  @override
+  State<RecognitionSettingsPage> createState() => _RecognitionSettingsPageState();
+}
+
+class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
+  bool _busy = false;
+  int _ocrRawCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ocrRawCount = OcrRawStore.count;
+  }
+
+  Future<void> _reapplyRules() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('重新套用识别规则？'),
+        content: const Text('会按当前规则重排所有菜谱的用料分组和单位，你手改过的会被覆盖。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('开始'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final ings = appDb.reapplyIngredientRules();
+    final steps = appDb.normalizeStepText();
+    if (!mounted) return;
+    showSnack(context, '改了 ' + ings.toString() + ' 条用料、' + steps.toString() + ' 个步骤');
+  }
+
+  Future<void> _exportOcrRaw() async {
+    final latest = OcrRawStore.latest();
+    if (latest == null) {
+      showSnack(context, '还没有识别记录，先去导入一张截图');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final bytes = await latest.readAsBytes();
+      final name = p.basename(latest.path);
+      final uri = await FilePicker.saveFile(
+        dialogTitle: '保存识别记录',
+        fileName: name,
+        bytes: bytes,
+        mimeType: 'application/json',
+      );
+      if (!mounted) return;
+      setState(() => _ocrRawCount = OcrRawStore.count);
+      showSnack(context, uri == null ? '已取消保存' : '识别记录已保存，发给开发者就能定位问题');
+    } catch (e) {
+      if (mounted) showSnack(context, '导出失败：' + e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('识别')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          Card(
+            color: scheme.surfaceContainerLow,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.rule_outlined),
+                  title: const Text('识别规则'),
+                  subtitle: const Text('哪些算调料、没写单位时按什么勺算'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const IngredientRulesPage(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.sync_outlined),
+                  title: const Text('重新套用规则'),
+                  subtitle: const Text('按当前规则重排已有用料的分组和单位'),
+                  onTap: _reapplyRules,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('导出识别记录'),
+                  subtitle: Text(_ocrRawCount == 0
+                      ? '还没识别过；识别一次后会留档，出问题可导出排查'
+                      : '最近 ' + _ocrRawCount.toString() + ' 次识别的原始行'),
+                  onTap: _busy ? null : _exportOcrRaw,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            color: scheme.surfaceContainerLow,
+            child: const ListTile(
+              leading: Icon(Icons.auto_awesome_outlined),
+              title: Text('本地 PaddleOCR'),
+              subtitle: Text('PP-OCRv4 模型随安装包一起放着，识别全在手机上完成，不联网。'
+                  '长图会先分片再逐片识别，约 10 秒。'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
