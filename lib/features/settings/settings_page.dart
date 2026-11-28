@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -28,7 +27,6 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   bool _busy = false;
-  bool _needsRestart = false;
   String _version = '';
   int _ocrRawCount = 0;
 
@@ -241,10 +239,12 @@ Future<void> _exportOcrRaw() async {
     try {
       await importBackup(File(picked), appDb);
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _needsRestart = true;
-      });
+      // 库已经重开，设置也换成备份里的那份，页面按新数据重画
+      loadSettings();
+      await _refreshBackup();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _snack('导入完成，已换成备份里的数据');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -308,37 +308,6 @@ Future<void> _exportOcrRaw() async {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final s = appSettings.value;
-    // 导入后数据库句柄已关闭，此时不能再查询，直接给重启提示页
-    if (_needsRestart) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('设置')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.check_circle_outline, size: 56, color: scheme.primary),
-                const SizedBox(height: 18),
-                Text('导入完成', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 10),
-                const Text('备份已覆盖本地数据库，需要重新打开应用才会生效。',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () => SystemNavigator.pop(),
-                  icon: const Icon(Icons.power_settings_new),
-                  label: const Text('立即退出'),
-                ),
-                const SizedBox(height: 10),
-                Text('退出后手动打开应用即可看到恢复的数据',
-                    style: TextStyle(fontSize: 12, color: scheme.outline)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
     int recipeCount = 0;
     int cookCount = 0;
     try {
@@ -354,17 +323,6 @@ Future<void> _exportOcrRaw() async {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          if (_needsRestart)
-            Card(
-              color: scheme.errorContainer,
-              child: ListTile(
-                leading: Icon(Icons.info_outline, color: scheme.onErrorContainer),
-                title: Text('导入完成，请重启应用',
-                    style: TextStyle(color: scheme.onErrorContainer)),
-                subtitle: Text('数据库文件已被替换，重启后才会读到新数据',
-                    style: TextStyle(color: scheme.onErrorContainer)),
-              ),
-            ),
           Card(
             color: scheme.surfaceContainerLow,
             child: Padding(
@@ -443,7 +401,7 @@ Future<void> _exportOcrRaw() async {
                 ListTile(
                   leading: const Icon(Icons.download_outlined),
                   title: const Text('从备份导入'),
-                  subtitle: const Text('覆盖当前全部数据，导入后需重启'),
+                  subtitle: const Text('覆盖当前全部数据'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _import,
                 ),

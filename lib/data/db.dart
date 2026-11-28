@@ -275,7 +275,7 @@ class AppDb {
     _migrate();
   }
 
-  final Database _db;
+  Database _db;
   final StreamController<void> _changes = StreamController<void>.broadcast();
   String? dbFilePath;
 
@@ -300,6 +300,28 @@ class AppDb {
 
   /// 测试/临时库用（内存）
   factory AppDb.memory() => AppDb._(sqlite3.openInMemory());
+
+  /// 只关底层连接，保留 [watch] 的广播流。
+  ///
+  /// 导入备份要先关连接才能覆盖库文件，但页面上还挂着这些流，
+  /// 所以不能走 [close]（那会把流也关掉）。
+  void closeConnection() {
+    _db.close();
+  }
+
+  /// 用磁盘上的库文件重新建连接，并让所有 [watch] 流重新查一次。
+  ///
+  /// 导入备份后调用，页面不用重启就换成新数据。
+  void reopen() {
+    final path = dbFilePath;
+    if (path == null) {
+      throw StateError('数据库路径未知，无法重开');
+    }
+    _db = sqlite3.open(path);
+    _db.execute('PRAGMA foreign_keys = ON');
+    _migrate();
+    _ping();
+  }
 
   /// 把内置规则补进数据库。只插不存在的，用户改过的一律不碰。
   void syncBuiltinIngredientRules() {
