@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/recipes/recipe_list_page.dart';

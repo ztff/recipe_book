@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/dish_kind.dart';
 import 'package:recipe_book/core/nav_pages.dart';

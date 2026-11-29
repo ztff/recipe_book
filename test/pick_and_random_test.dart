@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/nav_intents.dart';
 import 'package:recipe_book/core/random_pick.dart';
 import 'package:recipe_book/data/db.dart';

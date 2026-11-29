@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/units.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/core/nav_intents.dart';

@@ -5,9 +5,9 @@
 
 ## 1.7.47
 
-1. 工程收口：41 个文件里散着的 Material 引用，全部收进唯一出口 `lib/platform/material_bridge.dart`，页面、组件外壳、core 里再也看不到 `material_ui`
+1. 工程收口：51 个文件（`lib/` 41 个 + `test/` 10 个）里散着的 Material 引用，全部收进唯一出口 `lib/platform/material_bridge.dart`，页面、组件外壳、core、测试里再也看不到 `material_ui`
 2. 桥接文件走白名单：只放行骨架、应用外壳、主题、路由、图标常量、文本输入这些「M3E 没有但底座必须有」的符号；以后谁想往页面里塞 Material 组件，必须先改这个文件才能编过
-3. 加了一条强制校验测试：`lib/` 下除桥接文件外出现 Material 的 import/export，`flutter test` 直接红；测试数 217 → 219
+3. 加了一条强制校验测试：`lib/` 和 `test/` 下除桥接文件外出现 Material 的 import/export，`flutter test` 直接红；测试数 217 → 219
 4. 界面零变化：主题、组件、间距、字号一条没动，只是 import 改了指向，全站抽查与 1.7.46 一致
 
 ## 1.7.46
