@@ -34,7 +34,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
   late final Stream<List<PlanDish>> _plan = appDb.watchShoppingPlan();
 
   /// 菜名条默认收着，只占一行；想细看再点开。
-  bool _planOpen = false;
+  bool _planOpen = true;
 
   void _backToPick() {
     final nav = Navigator.of(context);
@@ -191,33 +191,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
               ),
             );
           }
-          final done = shop.where((s) => s.checked).length;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            children: [
-              StreamBuilder<List<PlanDish>>(
-                stream: _plan,
-                builder: (context, planSnap) =>
-                    _planBar(context, planSnap.data ?? const <PlanDish>[]),
-              ),
-              Row(
-                children: [
-                  Text('清单', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(width: 8),
-                  Text(
-                    done.toString() + ' / ' + shop.length.toString(),
-                    style: TextStyle(color: scheme.outline),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: _addItem,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('加一项'),
-                  ),
-                ],
-              ),
-              ..._grouped(context, shop),
-            ],
+            children: [_billCard(context, shop)],
           );
         },
       ),
@@ -261,113 +237,148 @@ class _ShoppingPageState extends State<ShoppingPage> {
     );
   }
 
-  /// 本单的菜名条：收着只占一行（「红烧排骨 · 蒜蓉西兰花 …」），
-  /// 点开展成一条一行「菜名 · N 人份」，点任意一道进菜谱。
+  /// 「本单」这张卡：一层是本单几道菜，下一级才是清单。
   ///
-  /// 清单里的料是合并过的，光看「生抽 6 汤匙」看不出做过什么菜，
-  /// 所以要能一眼对上这单是哪几道。
-  Widget _planBar(BuildContext context, List<PlanDish> plan) {
-    if (plan.isEmpty) return const SizedBox.shrink();
+  /// 收着只显示「本单 2 道 · 共 6 人份」+ 一行菜名；展开后先列菜名
+  /// （点一道进菜谱），再往下嵌一层清单（清单 x/y + 加一项 + 分组料）。
+  Widget _billCard(BuildContext context, List<ShoppingRow> shop) {
     final scheme = Theme.of(context).colorScheme;
-    final total = plan.fold<int>(0, (a, d) => a + d.servings);
-    final names = [for (final d in plan) d.name].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            InkWell(
-              onTap: () => setState(() => _planOpen = !_planOpen),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.restaurant_menu, size: 16, color: scheme.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          '本单 ' +
-                              plan.length.toString() +
-                              ' 道 · 共 ' +
-                              total.toString() +
-                              ' 人份',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelLarge
-                              ?.copyWith(color: scheme.primary),
-                        ),
-                        const Spacer(),
-                        Text(
-                          _planOpen ? '收起' : '展开',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        Icon(
-                          _planOpen ? Icons.expand_less : Icons.expand_more,
-                          size: 18,
-                          color: scheme.outline,
-                        ),
-                      ],
-                    ),
-                    if (!_planOpen)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          names,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
+    final done = shop.where((s) => s.checked).length;
+    return StreamBuilder<List<PlanDish>>(
+      stream: _plan,
+      builder: (context, snap) {
+        final plan = snap.data ?? const <PlanDish>[];
+        final total = plan.fold<int>(0, (a, d) => a + d.servings);
+        final names = [for (final d in plan) d.name].join(' · ');
+        final title = plan.isEmpty
+            ? '清单 · ' + shop.length.toString() + ' 条料'
+            : '本单 ' +
+                plan.length.toString() +
+                ' 道 · 共 ' +
+                total.toString() +
+                ' 人份';
+        return Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              InkWell(
+                onTap: () => setState(() => _planOpen = !_planOpen),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.restaurant_menu,
+                              size: 16, color: scheme.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            title,
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelLarge
+                                ?.copyWith(color: scheme.primary),
+                          ),
+                          const Spacer(),
+                          Text(
+                            _planOpen ? '收起' : '展开',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                          Icon(
+                            _planOpen ? Icons.expand_less : Icons.expand_more,
+                            size: 18,
+                            color: scheme.outline,
+                          ),
+                        ],
                       ),
-                  ],
+                      if (!_planOpen && plan.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            names,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (_planOpen) ...[
-              const Divider(height: 1),
-              for (final d in plan)
-                InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => RecipeDetailPage(recipeId: d.recipeId),
+              if (_planOpen) ...[
+                for (final d in plan)
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => RecipeDetailPage(recipeId: d.recipeId),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(d.name,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                          Text(
+                            d.servings.toString() + ' 人份',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.chevron_right,
+                              size: 16, color: scheme.outline),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(d.name,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                        Text(
-                          d.servings.toString() + ' 人份',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.chevron_right, size: 16, color: scheme.outline),
-                      ],
-                    ),
+                if (plan.isNotEmpty) const SizedBox(height: 2),
+                const Divider(height: 1),
+                // 下一级：清单本身，缩进一层挂在「本单」底下
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 8, 6),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          const SizedBox(width: 4),
+                          Text('清单',
+                              style: Theme.of(context).textTheme.titleSmall),
+                          const SizedBox(width: 8),
+                          Text(
+                            done.toString() + ' / ' + shop.length.toString(),
+                            style: TextStyle(color: scheme.outline),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: _addItem,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('加一项'),
+                          ),
+                        ],
+                      ),
+                      ..._grouped(context, shop),
+                    ],
                   ),
                 ),
+              ],
             ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
