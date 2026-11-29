@@ -42,9 +42,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
   }
 
   /// 随机挑几道，挑完直接按菜谱自己的份量生成清单。
+  ///
+  /// 这里是「整份换掉」：在清单页点骰子就是要重开一单。但替换会连
+  /// 手加的项、菜名一起换，所以留一份快照给「撤销」兜底，不做确认弹窗——
+  /// 天天点一次的按钮，每次弹窗都会被闭眼点掉，反而更危险。
   Future<void> _roll() async {
     final picked = await showRandomPickSheet(context);
     if (picked == null || picked.isEmpty || !mounted) return;
+    final before = appDb.shoppingItems();
+    final beforePlan = appDb.shoppingPlan();
     final msg = applyPickedDishes(
       [
         for (final r in picked)
@@ -53,7 +59,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
       append: false,
     );
     if (!mounted) return;
-    _snack(msg ?? '这几道菜都还没写用料');
+    if (msg == null) {
+      _snack('这几道菜都还没写用料');
+      return;
+    }
+    _snackWithUndo(msg, () => appDb.restoreShopping(before, beforePlan));
   }
 
   void _snack(String text) {
@@ -61,6 +71,18 @@ class _ShoppingPageState extends State<ShoppingPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// 带「撤销」的提示：替换整单这种一步换掉很多东西的操作才需要。
+  void _snackWithUndo(String text, VoidCallback onUndo) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(label: '撤销', onPressed: onUndo),
+      ));
   }
 
   Future<void> _addItem() async {
@@ -446,6 +468,17 @@ class _ShoppingPageState extends State<ShoppingPage> {
             ? (s.unit ?? '')
             : (formatQtyCoarse(s.qty, s.unit) +
                 (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!)));
+    // 买过但需求量涨了：把「已买多少、还差多少」写出来，
+    // 不然一个勾会让人以为这条已经买够了。
+    final left = s.stillNeed;
+    final leftText = left == null
+        ? null
+        : '已买 ' +
+            formatQtyCoarse(s.boughtQty, s.unit) +
+            (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!) +
+            ' · 还差 ' +
+            formatQtyCoarse(left, s.unit) +
+            (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!);
     return CheckboxListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
@@ -458,9 +491,21 @@ class _ShoppingPageState extends State<ShoppingPage> {
             ? TextStyle(decoration: TextDecoration.lineThrough, color: scheme.outline)
             : null,
       ),
-      subtitle: qty.isEmpty
+      subtitle: qty.isEmpty && leftText == null
           ? null
-          : Text(qty, style: TextStyle(color: scheme.onSurfaceVariant)),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (qty.isNotEmpty)
+                  Text(qty, style: TextStyle(color: scheme.onSurfaceVariant)),
+                if (leftText != null)
+                  Text(
+                    leftText,
+                    style: TextStyle(
+                        color: scheme.tertiary, fontWeight: FontWeight.w600),
+                  ),
+              ],
+            ),
       secondary: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

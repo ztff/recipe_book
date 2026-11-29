@@ -1,6 +1,19 @@
 # 下个版本
 
-> 1.7.36 已发（荤素可手动指定）。下一个版本开工前逐条确认。
+> 1.7.37 已发（1.7.30→1.7.36 审查里批准修的 6 条）。下一个版本开工前逐条确认。
+
+## 已发（1.7.37）
+
+1. `shopping_items` 加 `bought_qty REAL`；`ShoppingRow.boughtQty` + `stillNeed`；`_ensureColumn` 补列
+2. `toggleShopping` 勾上时 `bought_qty = COALESCE(bought_qty, qty)`，取消勾清成 NULL
+3. `replaceShopping` 改成比「已买量 vs 新需求量」决定勾：没买过不勾、买够了勾、没买够放开勾但留着 bought_qty；`before.bought != null` 也算买过（不然上一轮放开的勾下一轮会被当成没买）
+4. `appendShopping` 合并时留着 `bought_qty`，勾放开
+5. 新增 `restoreShopping(items, dishes)`：单事务整份写回（连 checked / bought_qty），给清单页撤销用
+6. 清单条目副标题加「已买 X · 还差 Y」；清单页 `_roll` 先拍快照，替换后给 8 秒「撤销」
+7. 选菜页 `_submit` 成功即清空 `_servings` / `_names`；`_random` 改用 `r.servings`，`_peopleBar` 文案改「点选的菜按 N 人份」
+8. `lan_payload` encode/decode 带 `kind`
+9. `recipe_list_page._onSearchRequested` 先清 `_q` / `_cuisine` / `_maxMinutes` / `_tag` / `_searchCtrl`
+10. 测试 +6（买不够、追加保留、取消清记录、撤销还原、追加后清空、跳转清筛选、分享带 kind），共 210 条
 
 ## 已发（1.7.36）
 

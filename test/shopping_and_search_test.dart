@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:recipe_book/core/units.dart';
 import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/core/nav_intents.dart';
 import 'package:recipe_book/features/recipes/recipe_list_page.dart';
 import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/main.dart' as app;
@@ -47,17 +48,88 @@ void main() {
       final ribs = db.shoppingItems().firstWhere((s) => s.name == '猪肋排');
       db.toggleShopping(ribs.id, true);
 
+      // 需求量没变：勾保住
       final kept = db.replaceShopping([
-        (name: '猪肋排', qty: 750, unit: '克', group: 0),
+        (name: '猪肋排', qty: 500, unit: '克', group: 0),
         (name: '冰糖', qty: 25, unit: '克', group: 2),
       ]);
 
-      expect(kept, 1, reason: '猪肋排在两批里都有，勾要保住');
+      expect(kept, 1, reason: '猪肋排在两批里都有、量也没变，勾要保住');
       final after = db.shoppingItems();
       expect(after.firstWhere((s) => s.name == '猪肋排').checked, isTrue);
-      expect(after.firstWhere((s) => s.name == '猪肋排').qty, 750);
+      expect(after.firstWhere((s) => s.name == '猪肋排').qty, 500);
       expect(after.firstWhere((s) => s.name == '冰糖').checked, isFalse);
       expect(after.any((s) => s.name == '生抽'), isFalse, reason: '这次没选的项要清掉');
+    });
+
+    test('需求量涨上去了，勾要放开、已买量留着算「还差多少」', () {
+      db.replaceShopping([(name: '猪肋排', qty: 500, unit: '克', group: 0)]);
+      final ribs = db.shoppingItems().single;
+      db.toggleShopping(ribs.id, true);
+      expect(db.shoppingItems().single.boughtQty, 500);
+
+      // 从 2 人份改成 3 人份：500 克变成 750 克，500 克买的还不够
+      final kept = db.replaceShopping([(name: '猪肋排', qty: 750, unit: '克', group: 0)]);
+      final s = db.shoppingItems().single;
+      expect(kept, 0, reason: '没买够就不能算已买');
+      expect(s.checked, isFalse);
+      expect(s.boughtQty, 500, reason: '已经买回家的 500 克不能忘');
+      expect(s.stillNeed, 250);
+
+      // 又改成 500 克（或更少）：买够了，重新勾上
+      db.replaceShopping([(name: '猪肋排', qty: 400, unit: '克', group: 0)]);
+      final t = db.shoppingItems().single;
+      expect(t.checked, isTrue);
+      expect(t.stillNeed, isNull);
+    });
+
+    test('追加同一样东西时不清掉已买记录，只把「还差」写出来', () {
+      db.replaceShopping([(name: '生抽', qty: 3, unit: '汤匙', group: 2)]);
+      final s = db.shoppingItems().single;
+      db.toggleShopping(s.id, true);
+
+      db.appendShopping([(name: '生抽', qty: 2, unit: '汤匙', group: 2)]);
+      final after = db.shoppingItems().single;
+      expect(after.qty, 5);
+      expect(after.checked, isFalse, reason: '量又添了，还得再买');
+      expect(after.boughtQty, 3);
+      expect(after.stillNeed, 2);
+    });
+
+    test('取消勾要把已买记录一起清掉', () {
+      db.replaceShopping([(name: '生抽', qty: 3, unit: '汤匙', group: 2)]);
+      final s = db.shoppingItems().single;
+      db.toggleShopping(s.id, true);
+      db.toggleShopping(s.id, false);
+      expect(db.shoppingItems().single.boughtQty, isNull, reason: '点错了取消，不该留着已买');
+    });
+
+    test('撤销替换：整份连勾和已买量原样退回', () {
+      db.replaceShopping(
+        [
+          (name: '猪肋排', qty: 500, unit: '克', group: 0),
+          (name: '生抽', qty: 3, unit: '汤匙', group: 2),
+        ],
+        dishes: [(recipeId: 1, name: '红烧排骨', servings: 2)],
+      );
+      final before = db.shoppingItems();
+      db.toggleShopping(before.firstWhere((s) => s.name == '猪肋排').id, true);
+      final snapshot = db.shoppingItems();
+      final planBefore = db.shoppingPlan();
+
+      // 骰子整份换掉
+      db.replaceShopping(
+        [(name: '番茄', qty: 2, unit: '个', group: 1)],
+        dishes: [(recipeId: 2, name: '番茄炒蛋', servings: 2)],
+      );
+      expect(db.shoppingItems().single.name, '番茄');
+
+      db.restoreShopping(snapshot, planBefore);
+      final back = db.shoppingItems();
+      expect(back.map((s) => s.name).toList()..sort(), ['猪肋排', '生抽']);
+      expect(back.firstWhere((s) => s.name == '猪肋排').checked, isTrue);
+      expect(back.firstWhere((s) => s.name == '猪肋排').boughtQty, 500);
+      expect(db.shoppingPlan().single.name, '红烧排骨');
     });
 
     test('手动加、改、删单项', () {
@@ -151,6 +223,30 @@ void main() {
       await tester.pump();
       expect(find.text('清炒生菜'), findsOneWidget);
       expect(find.text('红烧排骨'), findsNothing);
+    });
+
+    testWidgets('从选菜页点「搜菜谱」跳过来，旧的搜索词和筛选要清掉', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      _seed(db);
+
+      await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
+      await tester.pump();
+
+      // 上次搜了个搜不到的词、还挑了个标签，页面会一直记着
+      await tester.enterText(find.byType(TextField), 'kele');
+      await tester.pump();
+      await tester.tap(find.text('#硬菜'));
+      await tester.pump();
+      expect(find.text('没有匹配的菜'), findsOneWidget);
+
+      // 这次从别处点「搜菜谱」跳过来：应该是一张干净的列表
+      requestRecipeSearch();
+      await tester.pumpAndSettle();
+      expect(find.text('红烧排骨'), findsOneWidget);
+      expect(find.text('没有匹配的菜'), findsNothing);
+      expect(find.text('kele'), findsNothing);
     });
   });
 }

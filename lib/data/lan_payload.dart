@@ -30,6 +30,8 @@ Map<String, dynamic>? encodeRecipeForShare(AppDb db, int recipeId) {
     'servings': r.servings,
     'tips': r.tips,
     'tags': r.tags,
+    // 手动定过的荤/素/主食跟着走，不然对方收到就退回自动判定
+    'kind': r.kind,
     'cover': _readImage(r.imagePath),
     'ingredients': [
       for (final i in d.ingredients)
@@ -120,6 +122,7 @@ String? _readImage(String? fileName) {
       imagePath: cover,
       tips: _str(json['tips']),
       tags: tags,
+      kind: _str(json['kind']) ?? '',
       ingredients: ingredients,
       steps: steps,
     ),

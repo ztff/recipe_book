@@ -76,7 +76,18 @@ class _RecipeListPageState extends State<RecipeListPage> {
 
   /// 切 tab 和聚焦在同一帧做，键盘会因为页面还没显示出来而抢不到焦点，
   /// 所以等这一帧画完再请求焦点。
+  ///
+  /// 跳过来之前先把搜索词和筛选清掉：本页常驻在 IndexedStack 里，上次搜的
+  /// 「kele」、上次选的「川菜」都还留着，不清的话跳过来看到的是空列表，
+  /// 很像「菜没了」。
   void _onSearchRequested() {
+    _searchCtrl.clear();
+    setState(() {
+      _q = '';
+      _cuisine = null;
+      _maxMinutes = null;
+      _tag = null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _searchFocus.requestFocus();

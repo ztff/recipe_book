@@ -87,7 +87,9 @@ class _PickTabPageState extends State<PickTabPage> {
       _servings.clear();
       _names.clear();
       for (final r in picked) {
-        _servings[r.id] = _baseServings(r);
+        // 随机结果按菜谱自己的份量，和清单页的骰子保持一致；
+        // 上面那个「按 N 人份」只作用于手动点选的菜。
+        _servings[r.id] = r.servings.clamp(kMinServings, kMaxServings);
         _names[r.id] = r.name;
       }
     });
@@ -113,6 +115,12 @@ class _PickTabPageState extends State<PickTabPage> {
       return;
     }
     _snack(msg);
+    // 提交过就把已选清掉：留着的话再点一次「追加」会把同一批菜
+    // 再加一遍，清单里的量直接翻倍。
+    setState(() {
+      _servings.clear();
+      _names.clear();
+    });
     // 生成完直接进清单页看一眼，顺手勾已买；追加就留在选菜页继续挑。
     if (!append) await _openList();
   }
@@ -257,7 +265,8 @@ class _PickTabPageState extends State<PickTabPage> {
     );
   }
 
-  /// 新选的菜按几人份。点已选中的那个就是取消，回到「按菜谱原份量」。
+  /// 点选新菜按几人份。点已选中的那个就是取消，回到「按菜谱原份量」。
+  /// 只影响手动点选；「今天吃什么」的结果按每道菜自己的份量。
   Widget _peopleBar(ColorScheme scheme) {
     const opts = [2, 4, 6];
     return Padding(
@@ -266,7 +275,7 @@ class _PickTabPageState extends State<PickTabPage> {
         children: [
           Expanded(
             child: Text(
-              _people == null ? '新选的按菜谱原份量' : '新选的按 ' + _people.toString() + ' 人份',
+              _people == null ? '点选的菜按原份量' : '点选的菜按 ' + _people.toString() + ' 人份',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context)

@@ -81,6 +81,22 @@ void main() {
     expect(got.recipe.imagePath, isNot(cover), reason: '要存成新文件名，别覆盖本机的图');
   });
 
+  test('手动定的荤/素/主食跟着分享出去，对方不用再自己猜', () {
+    db.saveRecipe(
+      RecipeDraft(
+        name: '自制汉堡',
+        kind: '荤',
+        ingredients: [DraftIngredient(name: '牛肉饼', qty: 1, unit: '块')],
+        steps: [DraftStep(text: '煎')],
+      ),
+      'zizhihanbao',
+    );
+    final payload = encodeRecipeForShare(db, db.allRecipes().single.id)!;
+    expect(payload['kind'], '荤');
+    final got = db.detail(saveIncomingRecipe(db, payload).id)!;
+    expect(got.recipe.kind, '荤');
+  });
+
   test('重名的菜自动加编号', () {
     final payload = {
       'name': '蛋炒饭',

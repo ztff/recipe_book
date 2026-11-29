@@ -156,13 +156,26 @@ class CookLogRow {
 }
 
 class ShoppingRow {
-  ShoppingRow({required this.id, required this.name, this.qty, this.unit, required this.checked, required this.sortGroup});
+  ShoppingRow({
+    required this.id,
+    required this.name,
+    this.qty,
+    this.unit,
+    required this.checked,
+    required this.sortGroup,
+    this.boughtQty,
+  });
   final int id;
   final String name;
   final double? qty;
   final String? unit;
   final bool checked;
   final int sortGroup;
+
+  /// 勾「已买」那一刻这条的需求量。改了人数重新生成、或者又追加了一份，
+  /// 需求量会变大，这里留着就能算出「还差多少」，不至于显示成买够了。
+  /// null 表示没记过（老数据、或者量是模糊的「适量」）。
+  final double? boughtQty;
 
   factory ShoppingRow.fromRow(Row r) => ShoppingRow(
         id: r['id'] as int,
@@ -171,7 +184,17 @@ class ShoppingRow {
         unit: r['unit'] as String?,
         checked: ((r['checked'] as int?) ?? 0) == 1,
         sortGroup: (r['sort_group'] as int?) ?? 0,
+        boughtQty: (r['bought_qty'] as num?)?.toDouble(),
       );
+
+  /// 已经买了，但后来需求量涨了：还差多少。
+  double? get stillNeed {
+    final b = boughtQty;
+    final q = qty;
+    if (b == null || q == null) return null;
+    final left = q - b;
+    return left > 0.0001 ? left : null;
+  }
 }
 
 /// 清单里的一条菜来源：这份清单是用哪几道菜算出来的。
@@ -591,7 +614,8 @@ class AppDb {
         qty REAL,
         unit TEXT,
         checked INTEGER NOT NULL DEFAULT 0,
-        sort_group INTEGER NOT NULL DEFAULT 0
+        sort_group INTEGER NOT NULL DEFAULT 0,
+        bought_qty REAL
       );
       CREATE TABLE IF NOT EXISTS shopping_plan_dishes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -620,6 +644,8 @@ class AppDb {
     _ensureColumn('recipes', 'tips', 'TEXT');
     // 手动指定荤/素/主食。老库补一列空的，等于沿用自动判定。
     _ensureColumn('recipes', 'kind', "TEXT NOT NULL DEFAULT ''");
+    // 勾「已买」时记下当时的量，改了人数重新生成也能算出还差多少。
+    _ensureColumn('shopping_items', 'bought_qty', 'REAL');
     if (seedRules) syncBuiltinIngredientRules();
     _db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
@@ -978,20 +1004,45 @@ class AppDb {
     List<({String name, double? qty, String? unit, int group})> items, {
     List<({int recipeId, String name, int servings})> dishes = const [],
   }) {
-    final checkedBefore = <String, bool>{};
+    // 记住「这条买了多少」而不是只记住勾没勾：改了人数重新生成，
+    // 需求量会涨，光留一个勾会显示成买够了，逛超市就少买。
+    final boughtBefore = <String, ({bool checked, double? bought})>{};
     for (final r in shoppingItems()) {
-      checkedBefore[r.name + '|' + (r.unit ?? '')] = r.checked;
+      // 老数据只有勾没记量，就按「勾那一刻要的多少」当成已买量。
+      boughtBefore[r.name + '|' + (r.unit ?? '')] = (
+        checked: r.checked,
+        bought: r.boughtQty ?? (r.checked ? r.qty : null),
+      );
     }
     var kept = 0;
     _db.execute('BEGIN');
     try {
       _db.execute('DELETE FROM shopping_items');
       for (final i in items) {
-        final checked = checkedBefore[i.name + '|' + (i.unit ?? '')] ?? false;
+        final before = boughtBefore[i.name + '|' + (i.unit ?? '')];
+        // 勾着，或者记过已买量，都算「买过一点」。只认 checked 的话，
+        // 上一轮因为没买够被放开勾的那条，下一轮就会被当成从没买过。
+        final wasBought = before != null &&
+            (before.checked || before.bought != null);
+        final bought = before?.bought;
+        final need = i.qty;
+        // 三种情况分开写，别挤成一个布尔表达式：
+        // - 从来没买过 → 不勾
+        // - 买过但没记量（「适量」这种模糊量）→ 照旧算已买
+        // - 记过量：买够了才算已买，需求量涨了就放开勾，留着已买量算「还差」
+        bool checked;
+        if (!wasBought) {
+          checked = false;
+        } else if (bought == null || need == null) {
+          checked = true;
+        } else {
+          checked = bought >= need;
+        }
         if (checked) kept++;
         _db.execute(
-          'INSERT INTO shopping_items (name, qty, unit, checked, sort_group) VALUES (?,?,?,?,?)',
-          [i.name, i.qty, i.unit, checked ? 1 : 0, i.group],
+          'INSERT INTO shopping_items (name, qty, unit, checked, sort_group, bought_qty) '
+          'VALUES (?,?,?,?,?,?)',
+          [i.name, i.qty, i.unit, checked ? 1 : 0, i.group, bought],
         );
       }
       _db.execute('DELETE FROM shopping_plan_dishes');
@@ -1008,6 +1059,39 @@ class AppDb {
     }
     _ping();
     return kept;
+  }
+
+  /// 整份写回一份清单（连每条的已买状态和已买量），给「撤销替换」用。
+  ///
+  /// [replaceShopping] 是按「名称+单位」推已买的，还原旧数据时会把勾丢掉，
+  /// 所以这里必须原样写回。
+  void restoreShopping(
+    List<ShoppingRow> items,
+    List<PlanDish> dishes,
+  ) {
+    _db.execute('BEGIN');
+    try {
+      _db.execute('DELETE FROM shopping_items');
+      for (final i in items) {
+        _db.execute(
+          'INSERT INTO shopping_items (name, qty, unit, checked, sort_group, bought_qty) '
+          'VALUES (?,?,?,?,?,?)',
+          [i.name, i.qty, i.unit, i.checked ? 1 : 0, i.sortGroup, i.boughtQty],
+        );
+      }
+      _db.execute('DELETE FROM shopping_plan_dishes');
+      for (var i = 0; i < dishes.length; i++) {
+        _db.execute(
+          'INSERT INTO shopping_plan_dishes (recipe_id, name, servings, position) VALUES (?,?,?,?)',
+          [dishes[i].recipeId, dishes[i].name, dishes[i].servings, i],
+        );
+      }
+      _db.execute('COMMIT');
+    } catch (e) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+    _ping();
   }
 
   /// 把一批项并进现有清单（「追加」用的）。
@@ -1043,9 +1127,12 @@ class AppDb {
           added++;
         } else {
           final qty = i.qty == null ? old.qty : (old.qty ?? 0) + i.qty!;
+          // 已买量留着：又添了一份，之前买的那份仍然算数，
+          // 界面据此显示「已买 500 克 · 还差 500 克」。
+          final bought = old.boughtQty ?? (old.checked ? old.qty : null);
           _db.execute(
-            'UPDATE shopping_items SET qty = ?, checked = 0 WHERE id = ?',
-            [qty, old.id],
+            'UPDATE shopping_items SET qty = ?, checked = 0, bought_qty = ? WHERE id = ?',
+            [qty, bought, old.id],
           );
           merged++;
         }
@@ -1126,8 +1213,21 @@ class AppDb {
     _ping();
   }
 
+  /// 勾上时顺手记下「这条当时要多少」，改了人数重新生成才分得清买够没买够。
+  /// 取消勾就把记录一并清掉，不然会显示「已买 500 克」但其实没买。
   void toggleShopping(int id, bool checked) {
-    _db.execute('UPDATE shopping_items SET checked = ? WHERE id = ?', [checked ? 1 : 0, id]);
+    if (checked) {
+      _db.execute(
+        'UPDATE shopping_items SET checked = 1, '
+        'bought_qty = COALESCE(bought_qty, qty) WHERE id = ?',
+        [id],
+      );
+    } else {
+      _db.execute(
+        'UPDATE shopping_items SET checked = 0, bought_qty = NULL WHERE id = ?',
+        [id],
+      );
+    }
     _ping();
   }
 
