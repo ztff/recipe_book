@@ -123,6 +123,105 @@ class AppExtendedFab extends StatelessWidget {
   }
 }
 
+/// 一处可点的普通区域（Material 的 InkWell）。
+///
+/// 1.7.43 起界面上不再出现 Material 的涟漪：按压/悬停反馈换成 M3E 的状态层
+/// （[M3ETappable] 的 `pressed/hovered/focused` → 半透明 onSurface 覆盖），
+/// 形状跟外面容器的圆角对齐。
+class AppTappable extends StatelessWidget {
+  const AppTappable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.borderRadius,
+    this.semanticLabel,
+    this.semanticButton = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// 状态层的圆角；不传就是直角。
+  final BorderRadius? borderRadius;
+  final String? semanticLabel;
+
+  /// 卡片这种「整块可点」的容器不要报成按钮，读屏会重复。
+  final bool semanticButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return M3ETappable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      pressedScale: 1,
+      semanticLabel: semanticLabel,
+      semanticButton: semanticButton,
+      builder: (context, state) {
+        if (state.opacity <= 0) return child;
+        return Stack(
+          children: [
+            child,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: state.opacity),
+                    borderRadius: borderRadius,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 横向滚动条右边缘的渐隐遮罩。
+///
+/// 一排胶囊滑到边界时是硬切的，看起来像被裁掉半个（1.7.42 实测）。
+/// 这里在最右边压一条「透明 → 页面底色」的渐变，把被裁掉的一半吃掉，
+/// 暗示「还能往右滑」。左侧不做渐隐：列表从左边对齐开始，露头反而奇怪。
+class AppEdgeFade extends StatelessWidget {
+  const AppEdgeFade({super.key, required this.child, this.width = 40});
+
+  final Widget child;
+
+  /// 渐隐带宽度。
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          top: 0,
+          right: 0,
+          bottom: 0,
+          width: width,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [surface.withValues(alpha: 0), surface],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 进度条（Material 的 Circular/LinearProgressIndicator）。
 ///
 /// M3E 的圆环默认 48dp，放在原先 18×18 的小方框里会溢出，所以小尺寸的
@@ -134,8 +233,9 @@ class AppProgress extends StatelessWidget {
     this.size,
     this.strokeWidth,
     this.color,
-  })  : _linear = false,
-        height = null;
+    this.trackColor,
+  }) : _linear = false,
+       height = null;
 
   const AppProgress.linear({
     super.key,
@@ -143,13 +243,18 @@ class AppProgress extends StatelessWidget {
     this.height,
     this.strokeWidth,
     this.color,
-  })  : _linear = true,
-        size = null;
+    this.trackColor,
+  }) : _linear = true,
+       size = null;
 
   final double? value;
   final double? size;
   final double? strokeWidth;
   final Color? color;
+
+  /// 轨道色。M3E 默认用 secondaryContainer，在彩色 scheme 下会跟进度的
+  /// primary 打成两截颜色；需要「只剩一根灰轨道」的场合传 surfaceContainerHighest。
+  final Color? trackColor;
 
   /// 线性进度条的粗细（Material 的 minHeight）。
   final double? height;
@@ -162,6 +267,7 @@ class AppProgress extends StatelessWidget {
         value: value,
         strokeWidth: strokeWidth ?? height,
         color: color,
+        trackColor: trackColor,
       );
     }
     return M3EProgressIndicator.circular(
@@ -169,6 +275,7 @@ class AppProgress extends StatelessWidget {
       size: size,
       strokeWidth: strokeWidth,
       color: color,
+      trackColor: trackColor,
     );
   }
 }

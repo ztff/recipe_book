@@ -9,9 +9,9 @@ import '../core/design_tokens.dart';
 /// 单行/多行输入框（Material 的 TextField）。
 ///
 /// M3E 的输入框不要 `InputDecoration`：标签、占位符、前后图标都是一等参数，
-/// 所以这里把原来 `InputDecoration(...)` 里的东西摊平成具名参数。原来靠
-/// `enabledBorder` 之类做的逐点边框在 M3E 里没有对应物，那几处保持了
-/// Material 的实现（见 recipe_edit_page 里的用料名和步骤正文）。
+/// 所以这里把原来 `InputDecoration(...)` 里的东西摊平成具名参数。
+/// 1.7.43 起「识别没把握」那种逐点提示改成了换整块底色（[tint]），不再走
+/// Material 的 `enabledBorder`。
 class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
@@ -35,6 +35,8 @@ class AppTextField extends StatelessWidget {
     this.obscureText = false,
     this.textInputAction,
     this.variant = M3ETextFieldVariant.filled,
+    this.tint,
+    this.borderless = false,
   });
 
   final TextEditingController? controller;
@@ -49,7 +51,9 @@ class AppTextField extends StatelessWidget {
   final Widget? trailing;
   final String? supportingText;
   final String? errorText;
-  final int maxLines;
+
+  /// null = 不限行数（多行正文）。
+  final int? maxLines;
   final int? minLines;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
@@ -62,6 +66,12 @@ class AppTextField extends StatelessWidget {
   final TextInputAction? textInputAction;
   final M3ETextFieldVariant variant;
 
+  /// 整块底色，用来标「这行识别得没把握」这类状态；不传就走默认。
+  final Color? tint;
+
+  /// 不要底色也不要边框（编辑页步骤正文那种「直接写在卡片上」的场合）。
+  final bool borderless;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -69,13 +79,15 @@ class AppTextField extends StatelessWidget {
     // 跟旁边的 AppSelectField（圆角 12 的填充块）摆一起显得两套东西
     // （1.7.42 实测）。这里统一成圆角方块、去掉底部激活线。
     final theme = M3ETextFieldTheme(
-      filledShape: BorderRadius.circular(AppRadius.control),
+      filledShape: BorderRadius.circular(borderless ? 0 : AppRadius.control),
       outlinedShape: BorderRadius.circular(AppRadius.control),
       activeIndicatorWidth: 0,
       focusActiveIndicatorWidth: 0,
       colors: M3ETextFieldColorTheme(
         containerColor: WidgetStatePropertyAll<Color?>(
-          scheme.surfaceContainerHighest,
+          borderless
+              ? Colors.transparent
+              : (tint ?? scheme.surfaceContainerHighest),
         ),
         activeIndicatorColor: const WidgetStatePropertyAll<Color?>(
           Colors.transparent,
@@ -104,6 +116,79 @@ class AppTextField extends StatelessWidget {
       obscureText: obscureText,
       textInputAction: textInputAction,
       variant: variant,
+    );
+  }
+}
+
+/// 带初始值、自己管控制器的输入框。
+///
+/// 以前这些位置用的是 Material 的 `TextFormField`（`initialValue:`）：它替我们
+/// 管控制器，所以弹窗退场动画期间重建也不会「used after dispose」。M3E 的
+/// `M3ETextField` 只收 controller，这里就用一个 StatefulWidget 把 controller
+/// 的生命周期绑到自己的 State 上，效果一样，样式回到统一的那一套。
+class AppFormField extends StatefulWidget {
+  const AppFormField({
+    super.key,
+    this.initialValue = '',
+    this.label,
+    this.hint,
+    this.maxLines = 1,
+    this.minLines,
+    this.keyboardType,
+    this.inputFormatters,
+    this.textInputAction,
+    this.onChanged,
+    this.onSubmitted,
+    this.autofocus = false,
+    this.tint,
+    this.borderless = false,
+  });
+
+  final String initialValue;
+  final String? label;
+  final String? hint;
+  final int? maxLines;
+  final int? minLines;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
+  final Color? tint;
+  final bool borderless;
+
+  @override
+  State<AppFormField> createState() => _AppFormFieldState();
+}
+
+class _AppFormFieldState extends State<AppFormField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppTextField(
+      controller: _controller,
+      label: widget.label,
+      hint: widget.hint,
+      maxLines: widget.maxLines,
+      minLines: widget.minLines,
+      keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
+      textInputAction: widget.textInputAction,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      autofocus: widget.autofocus,
+      tint: widget.tint,
+      borderless: widget.borderless,
     );
   }
 }

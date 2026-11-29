@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants.dart';
 import '../core/paths.dart';
 import '../data/db.dart';
-import '../widgets/app_surfaces.dart';
+import 'app_controls.dart';
+import 'app_surfaces.dart';
 
 class RecipeCard extends StatelessWidget {
   const RecipeCard({
@@ -28,9 +29,10 @@ class RecipeCard extends StatelessWidget {
     return AppCard(
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: AppTappable(
         onTap: onTap,
         onLongPress: onLongPress,
+        semanticLabel: recipe.name,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
@@ -68,10 +70,16 @@ class RecipeCard extends StatelessWidget {
                         if ((recipe.lastRating ?? 0) > 0)
                           Row(
                             children: [
-                              Icon(Icons.star_rounded, size: 16, color: scheme.primary),
+                              Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: scheme.primary,
+                              ),
                               const SizedBox(width: 2),
-                              Text(recipe.lastRating.toString(),
-                                  style: Theme.of(context).textTheme.labelMedium),
+                              Text(
+                                recipe.lastRating.toString(),
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
                             ],
                           ),
                       ],
@@ -85,9 +93,7 @@ class RecipeCard extends StatelessWidget {
                           recipe.minutes.toString() +
                           ' 分钟 · ' +
                           difficultyLabel(recipe.difficulty),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
+                      style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 6),
@@ -98,7 +104,8 @@ class RecipeCard extends StatelessWidget {
                         for (final t in recipe.tags.take(3)) _MiniChip(text: t),
                         if (recipe.cookCount > 0)
                           _MiniChip(
-                            text: '做过 ' +
+                            text:
+                                '做过 ' +
                                 recipe.cookCount.toString() +
                                 ' 次' +
                                 _lastText(recipe.lastCookedAt),
@@ -126,11 +133,14 @@ class RecipeCard extends StatelessWidget {
   }
 
   Widget _placeholder(ColorScheme scheme) => Container(
-        color: scheme.surfaceContainerHighest,
-        alignment: Alignment.center,
-        child: Icon(Icons.ramen_dining_outlined,
-            color: scheme.onSurfaceVariant, size: 28),
-      );
+    color: scheme.surfaceContainerHighest,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.ramen_dining_outlined,
+      color: scheme.onSurfaceVariant,
+      size: 28,
+    ),
+  );
 }
 
 class _MiniChip extends StatelessWidget {
@@ -144,14 +154,18 @@ class _MiniChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: highlight ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        color: highlight
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: highlight ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-            ),
+          color: highlight
+              ? scheme.onPrimaryContainer
+              : scheme.onSurfaceVariant,
+        ),
       ),
     );
   }

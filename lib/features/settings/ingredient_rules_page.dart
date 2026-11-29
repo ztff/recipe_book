@@ -9,7 +9,9 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
 
@@ -63,9 +65,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
   }
 
   Future<void> _edit({IngredientRuleRow? row}) async {
-    // 不用手搓 controller：对话框 pop 之后退场动画还在跑，TextField 仍会
+    // 不用手搓 controller：对话框 pop 之后退场动画还在跑，输入框仍会
     // 重建一次，这时候 dispose 会 "used after dispose"；不 dispose 又漏。
-    // TextFormField 自己管，值用 onChanged 接住。
+    // AppFormField 自己管，值用 onChanged 接住。
     var name = row?.name ?? '';
     var grp = row?.grp ?? '调料';
     var unit = row?.unit ?? '';
@@ -80,14 +82,11 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextFormField(
+                AppFormField(
                   initialValue: name,
                   onChanged: (v) => name = v,
-                  decoration: const InputDecoration(
-                    labelText: '食材名',
-                    hintText: '例如 生抽',
-                    isDense: true,
-                  ),
+                  label: '食材名',
+                  hint: '例如 生抽',
                 ),
                 const SizedBox(height: 16),
                 const Text('归到哪一组'),
@@ -130,7 +129,10 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                   appDb.deleteIngredientRule(row.id);
                   Navigator.of(ctx).pop(false);
                 },
-                child: Text('删除', style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                child: Text(
+                  '删除',
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
               ),
             AppTextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -189,9 +191,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
           AppMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             tooltip: '更多',
-            items: const [
-              ('reset', '恢复内置规则'),
-            ],
+            items: const [('reset', '恢复内置规则')],
             onSelected: (v) {
               if (v == 'reset') _reset();
             },
@@ -215,22 +215,24 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                     onChanged: (_) => _load(),
                   ),
                 ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      for (final f in _filters)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: AppChoiceChip(
-                            label: Text(f),
-                            selected: _filter == f,
-                            onSelected: (_) => setState(() => _filter = f),
+                AppEdgeFade(
+                  child: SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      children: [
+                        for (final f in _filters)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: AppChoiceChip(
+                              label: Text(f),
+                              selected: _filter == f,
+                              onSelected: (_) => setState(() => _filter = f),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(

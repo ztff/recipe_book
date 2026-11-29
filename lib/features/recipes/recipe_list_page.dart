@@ -114,7 +114,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
     final q = _q.trim().toLowerCase();
     final out = rows.where((r) {
       if (q.isNotEmpty) {
-        final hit = r.name.toLowerCase().contains(q) ||
+        final hit =
+            r.name.toLowerCase().contains(q) ||
             r.searchKey.contains(q) ||
             r.tagsText.toLowerCase().contains(q) ||
             (_ingredientIndex[r.id] ?? '').contains(q);
@@ -216,56 +217,68 @@ class _RecipeListPageState extends State<RecipeListPage> {
               ),
               SizedBox(
                 height: 46,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  children: [
-                    AppFilterChip(
-                      label: const Text('全部'),
-                      selected:
-                          _cuisine == null && _maxMinutes == null && _tag == null,
-                      onSelected: (_) => setState(() {
-                        _cuisine = null;
-                        _maxMinutes = null;
-                        _tag = null;
-                      }),
+                child: AppEdgeFade(
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                    const SizedBox(width: 6),
-                    for (final c in kCuisines) ...[
+                    children: [
                       AppFilterChip(
-                        label: Text(c),
-                        selected: _cuisine == c,
-                        onSelected: (v) => setState(() => _cuisine = v ? c : null),
+                        label: const Text('全部'),
+                        selected:
+                            _cuisine == null &&
+                            _maxMinutes == null &&
+                            _tag == null,
+                        onSelected: (_) => setState(() {
+                          _cuisine = null;
+                          _maxMinutes = null;
+                          _tag = null;
+                        }),
                       ),
                       const SizedBox(width: 6),
+                      for (final c in kCuisines) ...[
+                        AppFilterChip(
+                          label: Text(c),
+                          selected: _cuisine == c,
+                          onSelected: (v) =>
+                              setState(() => _cuisine = v ? c : null),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      for (final m in kDurations) ...[
+                        AppFilterChip(
+                          label: Text('≤' + m.toString() + '分'),
+                          selected: _maxMinutes == m,
+                          onSelected: (v) =>
+                              setState(() => _maxMinutes = v ? m : null),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                     ],
-                    for (final m in kDurations) ...[
-                      AppFilterChip(
-                        label: Text('≤' + m.toString() + '分'),
-                        selected: _maxMinutes == m,
-                        onSelected: (v) => setState(() => _maxMinutes = v ? m : null),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                  ],
+                  ),
                 ),
               ),
               if (_allTags.isNotEmpty)
                 SizedBox(
                   height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                    children: [
-                      for (final t in _allTags) ...[
-                        AppFilterChip(
-                          label: Text('#' + t),
-                          selected: _tag == t,
-                          onSelected: (v) => setState(() => _tag = v ? t : null),
-                        ),
-                        const SizedBox(width: 6),
+                  child: AppEdgeFade(
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      children: [
+                        for (final t in _allTags) ...[
+                          AppFilterChip(
+                            label: Text('#' + t),
+                            selected: _tag == t,
+                            onSelected: (v) =>
+                                setState(() => _tag = v ? t : null),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               Expanded(
@@ -274,9 +287,11 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.menu_book_outlined,
-                                size: 48,
-                                color: Theme.of(context).colorScheme.outline),
+                            Icon(
+                              Icons.menu_book_outlined,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.outline,
+                            ),
                             const SizedBox(height: 12),
                             Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
                             const SizedBox(height: 12),
@@ -299,7 +314,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
                             recipe: r,
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => RecipeDetailPage(recipeId: r.id),
+                                builder: (_) =>
+                                    RecipeDetailPage(recipeId: r.id),
                               ),
                             ),
                             // 长按直接把这道菜的用料加进清单，不用先进详情页

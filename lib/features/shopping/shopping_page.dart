@@ -13,7 +13,9 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
@@ -162,114 +164,117 @@ class _ShoppingPageState extends State<ShoppingPage> {
     return AppBottomBarInset(
       height: 68,
       child: Scaffold(
-      appBar: appTopBar(
-        context,
-        title: '采购清单',
-        actions: [
-          AppIconButton(
-            tooltip: '今天吃什么',
-            onPressed: _roll,
-            icon: const Icon(Icons.casino_outlined),
-          ),
-          AppIconButton(
-            tooltip: '清空清单',
-            onPressed: _clearAll,
-            icon: const Icon(Icons.delete_sweep_outlined),
-          ),
-        ],
-      ),
-      body: StreamBuilder<List<ShoppingRow>>(
-        stream: _shopping,
-        builder: (context, shopSnap) {
-          final shop = shopSnap.data ?? const <ShoppingRow>[];
-          if (shop.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.shopping_basket_outlined,
-                      size: 52,
-                      color: scheme.outline,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '清单是空的',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '挑几道菜，用料会自动合起来按份量算好',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppFilledButton.icon(
-                          onPressed: _backToPick,
-                          icon: const Icon(Icons.add),
-                          label: const Text('去选菜'),
+        appBar: appTopBar(
+          context,
+          title: '采购清单',
+          actions: [
+            AppIconButton(
+              tooltip: '今天吃什么',
+              onPressed: _roll,
+              icon: const Icon(Icons.casino_outlined),
+            ),
+            AppIconButton(
+              tooltip: '清空清单',
+              onPressed: _clearAll,
+              icon: const Icon(Icons.delete_sweep_outlined),
+            ),
+          ],
+        ),
+        body: StreamBuilder<List<ShoppingRow>>(
+          stream: _shopping,
+          builder: (context, shopSnap) {
+            final shop = shopSnap.data ?? const <ShoppingRow>[];
+            if (shop.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.shopping_basket_outlined,
+                        size: 52,
+                        color: scheme.outline,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        '清单是空的',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '挑几道菜，用料会自动合起来按份量算好',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppFilledButton.icon(
+                            onPressed: _backToPick,
+                            icon: const Icon(Icons.add),
+                            label: const Text('去选菜'),
+                          ),
+                          const SizedBox(width: 10),
+                          AppOutlinedButton.icon(
+                            onPressed: _roll,
+                            icon: const Icon(Icons.casino_outlined),
+                            label: const Text('今天吃什么'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              children: [_billCard(context, shop)],
+            );
+          },
+        ),
+        // 清单空的时候整条底栏收起来：空态里已经有「选菜」「今天吃什么」两个入口，
+        // 再压一条「还没有采购项 + 加菜」只是重复。
+        bottomNavigationBar: StreamBuilder<List<ShoppingRow>>(
+          stream: _shoppingBar,
+          builder: (context, snap) {
+            final shop = snap.data ?? const <ShoppingRow>[];
+            if (shop.isEmpty) return const SizedBox.shrink();
+            final done = shop.where((s) => s.checked).length;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                border: Border(top: BorderSide(color: scheme.outlineVariant)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '已买 ' +
+                              done.toString() +
+                              ' / ' +
+                              shop.length.toString(),
+                          style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
-                        const SizedBox(width: 10),
-                        AppOutlinedButton.icon(
-                          onPressed: _roll,
-                          icon: const Icon(Icons.casino_outlined),
-                          label: const Text('今天吃什么'),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      AppFilledButton.icon(
+                        onPressed: _backToPick,
+                        icon: const Icon(Icons.add),
+                        label: const Text('继续加菜'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
-          }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            children: [_billCard(context, shop)],
-          );
-        },
-      ),
-      // 清单空的时候整条底栏收起来：空态里已经有「选菜」「今天吃什么」两个入口，
-      // 再压一条「还没有采购项 + 加菜」只是重复。
-      bottomNavigationBar: StreamBuilder<List<ShoppingRow>>(
-        stream: _shoppingBar,
-        builder: (context, snap) {
-          final shop = snap.data ?? const <ShoppingRow>[];
-          if (shop.isEmpty) return const SizedBox.shrink();
-          final done = shop.where((s) => s.checked).length;
-          return Material(
-            color: scheme.surfaceContainerLow,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '已买 ' +
-                            done.toString() +
-                            ' / ' +
-                            shop.length.toString(),
-                        style: TextStyle(color: scheme.onSurfaceVariant),
-                      ),
-                    ),
-                    AppFilledButton.icon(
-                      onPressed: _backToPick,
-                      icon: const Icon(Icons.add),
-                      label: const Text('继续加菜'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+          },
+        ),
       ),
     );
   }
@@ -301,8 +306,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              InkWell(
+              AppTappable(
                 onTap: () => setState(() => _planOpen = !_planOpen),
+                semanticLabel: _planOpen ? '收起本单' : '展开本单',
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                   child: Column(
@@ -351,12 +357,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
               ),
               if (_planOpen) ...[
                 for (final d in plan)
-                  InkWell(
+                  AppTappable(
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => RecipeDetailPage(recipeId: d.recipeId),
                       ),
                     ),
+                    semanticLabel: d.name,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                       child: Row(
@@ -443,10 +450,21 @@ class _ShoppingPageState extends State<ShoppingPage> {
         ], next);
       }
 
+      // 组与组之间给一条分隔：之前全靠组标题的字色区分，勾完的条目灰下去之后
+      // 一片糊在一起（1.7.42 实测）。
+      if (out.isNotEmpty) {
+        out.add(
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: M3EDivider(),
+          ),
+        );
+      }
       out.add(
-        InkWell(
+        AppTappable(
           onTap: toggleGroup,
           borderRadius: BorderRadius.circular(8),
+          semanticLabel: doneAll ? '取消勾选整组' : '勾选整组',
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
             child: Row(
@@ -499,18 +517,20 @@ class _ShoppingPageState extends State<ShoppingPage> {
               ' · 还差 ' +
               formatQtyCoarse(left, s.unit) +
               (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!);
-    // 勾选框 + 两行文字 + 右侧两个按钮，自己拼一行。
-    // 之前这里用的是 Material 的 CheckboxListTile（靠 title 删除线表示"已买"、
-    // 副标题两行两色），M3E 的列表项只收一行纯文字，索性换成 M3ECheckbox：
-    // 它的 label 也算在点击热区里，点名字就能勾。
-    return Row(
-      children: [
-        Expanded(
-          child: M3ECheckbox(
-            value: s.checked,
-            onChanged: (v) => appDb.toggleShopping(s.id, v ?? false),
-            label: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+    // 勾选框 + 名称 + 份量 + 行尾两个按钮。
+    // 1.7.43：份量挪到右边跟名称同一行。之前名称下面再堆两三行小字，
+    // M3E 的勾选框是按「标签整体」居中的，字一多勾选框就沉到第二行，
+    // 看起来跟名字没对齐。
+    void toggle() => appDb.toggleShopping(s.id, !s.checked);
+    return AppTappable(
+      onTap: toggle,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            M3ECheckbox(value: s.checked, onChanged: (_) => toggle()),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -524,14 +544,6 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           )
                         : null,
                   ),
-                  if (qty.isNotEmpty)
-                    Text(
-                      qty,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
                   if (leftText != null)
                     Text(
                       leftText,
@@ -544,21 +556,36 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 ],
               ),
             ),
-          ),
+            if (qty.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 8, right: 2),
+                child: Text(
+                  qty,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            AppIconButton(
+              dense: true,
+              tooltip: '改数量',
+              onPressed: () => _editItem(s),
+              icon: Icon(
+                Icons.edit_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            AppIconButton(
+              dense: true,
+              tooltip: '删掉这一项',
+              onPressed: () => _deleteItem(s),
+              icon: Icon(Icons.close, size: 18, color: scheme.error),
+            ),
+          ],
         ),
-        AppIconButton(
-          dense: true,
-          tooltip: '改数量',
-          onPressed: () => _editItem(s),
-          icon: const Icon(Icons.edit_outlined),
-        ),
-        AppIconButton(
-          dense: true,
-          tooltip: '删掉这一项',
-          onPressed: () => _deleteItem(s),
-          icon: const Icon(Icons.close),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -663,10 +690,7 @@ class _ItemDialogState extends State<_ItemDialog> {
                   child: AppSelectField<String>(
                     label: '单位',
                     value: _unit,
-                    items: [
-                      ('', '不填'),
-                      for (final u in kUnits) (u, u),
-                    ],
+                    items: [('', '不填'), for (final u in kUnits) (u, u)],
                     onChanged: (v) => setState(() => _unit = v),
                   ),
                 ),

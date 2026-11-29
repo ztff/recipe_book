@@ -1,6 +1,6 @@
 # 下个版本
 
-> 1.7.41 已出测试包（M3 Expressive 全量换完，只剩几处刻意保留的 Material）。下一个版本开工前逐条确认。
+> 1.7.43 已出测试包（残留 Material 清零，只有 `Scaffold` / 路由 / `Icons` / `showGeneralDialog` 还叫 Material 的名字）。下一个版本开工前逐条确认。
 
 ## 需求池（未排期，2026-11-29 记）
 
@@ -59,6 +59,23 @@
 - 解析结果全部落在编辑页草稿里，不改原库
 
 **明确不做**：登录下厨房账号批量抓收藏、绕反爬、把别人的图批量搬进来。
+
+## 1.7.43：残留 Material 清零（输入框 / 详情顶栏 / 看图 / 清单行）
+
+1. `app_fields.dart`：`AppTextField` 加 `tint`（整块淡色底，替掉「识别没把握」的 Material 橙色 `enabledBorder`）与 `borderless`（步骤正文写在卡片上）；`maxLines` 改 `int?` 支持不限行；新增 `AppFormField`——自己 new/dispose `TextEditingController`，替 `TextFormField(initialValue:)`，为的是躲开弹窗退场动画期间输入框重建导致的 used after dispose
+2. `app_controls.dart`：新增 `AppTappable`（包 `M3ETappable`，`pressedScale: 1` + `M3EInteractionState.opacity` 自画状态层，带 `borderRadius` / `semanticLabel`），替掉全部 `InkWell` / `InkResponse`（10 处）；新增 `AppEdgeFade`；`AppProgress` 加 `trackColor` 透传（M3E 默认轨道是 secondaryContainer 浅绿）
+3. `photo_viewer.dart` 重写：`showGeneralDialog` + 黑底页 + `InteractiveViewer`，关掉用右上角图标按钮（测试从找「关闭」文字改成找 `Icons.close`）
+4. `recipe_detail_page.dart`：`SliverAppBar` + `FlexibleSpaceBar` → 自写 pinned `SliverPersistentHeader`（封面 200dp / 工具栏 56dp，`t = shrinkOffset / (maxExtent - minExtent)` 叠 `surface.withValues(alpha: t)`，无封面图时 range = 0 → t 恒 1 实底）；顶栏图标 `Color.lerp(白, onSurface, t)`；`_Meta` 实心胶囊 → `AppAssistChip`
+5. `shopping_page` / `pick_tab_page` 底栏 `Material` → `DecoratedBox` + 顶部 `outlineVariant` 细线；采购清单 `_itemTile` 重排成一行（`AppTappable` 整行 + `M3ECheckbox` + 名称 + 数量 + 铅笔 + ×）；份量行 `SizedBox(26)` → `ConstrainedBox(minHeight: 26)`（135% 下会被压扁）
+6. `recipe_list_page` / `ingredient_rules_page` 横滑 chips 包 `AppEdgeFade`：**先用 `ShaderMask(dstIn)` 实拍完全看不出效果**，改成右侧 40dp「透明 → `colorScheme.surface`」覆盖层才可见
+7. `core/theme.dart` 删掉 `inputDecorationTheme`（场上已无 Material 输入框）
+8. 校验：`flutter analyze` 0 error（6 条 `core/` 里的历史 info）、`flutter test` 217 全绿、x64 包上 `medium_phone` 按 100% / 135% 两档复看
+9. 版本 1.7.43+79
+
+留在下一版：
+
+1. 字号滑块只作用于 `textScaler`，还没有接管 M3E 自己那 30 档 type scale——真要按 M3E 的档位走字号，得先把外壳里的 `Text` 全部换成 M3E 的排版组件
+2. 详情页「有封面图」那条分支本机没数据能复现（设置页统计图片 0），只实测了无图分支
 
 ## 1.7.42：按模拟器实测问题清单逐项修
 

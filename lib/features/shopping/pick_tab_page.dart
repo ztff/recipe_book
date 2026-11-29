@@ -15,7 +15,9 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 
@@ -144,115 +146,124 @@ class _PickTabPageState extends State<PickTabPage> {
     return AppBottomBarInset(
       height: 68,
       child: Scaffold(
-      appBar: appTopBar(
-        context,
-        title: '选菜',
-        // 同菜谱页：tab 根页固定不显示返回键。
-        back: false,
-        actions: [
-          if (_servings.isNotEmpty)
-            AppTextButton(
-              onPressed: () => setState(() {
-                _servings.clear();
-                _names.clear();
-              }),
-              child: const Text('清空'),
-            ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: StreamBuilder<List<RecipeRow>>(
-        stream: _stream,
-        builder: (context, snap) {
-          if (!snap.hasData) {
-            return const Center(child: AppProgress.circular());
-          }
-          final rows = _sorted(snap.data!);
-          return Column(
-            children: [
-              _shoppingBanner(scheme),
-              if (_servings.isNotEmpty) _selectedBar(scheme),
-              _decideBar(scheme),
-              _peopleBar(scheme),
-              _sortBar(scheme),
-              Expanded(
-                child: rows.isEmpty
-                    ? _empty(scheme)
-                    : LayoutBuilder(
-                        builder: (context, c) {
-                          final cols = c.maxWidth >= 900
-                              ? 5
-                              : (c.maxWidth >= 600 ? 3 : 2);
-                          // 卡片高度不能靠固定宽高比：名字和「时长 · 菜系」
-                          // 会随系统字号放大，字号一大文字区就顶出去
-                          // （360dp / 135% 实测溢 13px）。这里按「封面 + 文字区」
-                          // 估一个绝对高度，文字区随字号增量长。
-                          final tileW =
-                              (c.maxWidth - 12 * 2 - (cols - 1) * 10) / cols;
-                          final scale = MediaQuery.textScalerOf(context).scale(1);
-                          // 80 是 1.0 字号下文字区实测要的高度（含内边距），
-                          // 每放大 1 倍字号再多给 40，实测 135% 要 92 左右。
-                          final textRoom =
-                              80 + (40 * (scale - 1)).clamp(0, 90).toDouble();
-                          return GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(12, 2, 12, 20),
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: cols,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              mainAxisExtent: tileW * 11 / 16 + textRoom,
-                            ),
-                            itemCount: rows.length,
-                            itemBuilder: (context, i) => _PickCard(
-                              recipe: rows[i],
-                              servings: _servings[rows[i].id],
-                              onTap: () => _toggle(rows[i]),
-                              onMinus: () => _bump(rows[i], -1),
-                              onPlus: () => _bump(rows[i], 1),
-                            ),
-                          );
-                        },
-                      ),
+        appBar: appTopBar(
+          context,
+          title: '选菜',
+          // 同菜谱页：tab 根页固定不显示返回键。
+          back: false,
+          actions: [
+            if (_servings.isNotEmpty)
+              AppTextButton(
+                onPressed: () => setState(() {
+                  _servings.clear();
+                  _names.clear();
+                }),
+                child: const Text('清空'),
               ),
-            ],
-          );
-        },
-      ),
-      bottomNavigationBar: Material(
-        color: scheme.surfaceContainerLow,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-            child: Row(
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: StreamBuilder<List<RecipeRow>>(
+          stream: _stream,
+          builder: (context, snap) {
+            if (!snap.hasData) {
+              return const Center(child: AppProgress.circular());
+            }
+            final rows = _sorted(snap.data!);
+            return Column(
               children: [
+                _shoppingBanner(scheme),
+                if (_servings.isNotEmpty) _selectedBar(scheme),
+                _decideBar(scheme),
+                _peopleBar(scheme),
+                _sortBar(scheme),
                 Expanded(
-                  child: Text(
-                    _servings.isEmpty
-                        ? '还没选菜'
-                        : '已选 ' +
-                            _servings.length.toString() +
-                            ' 道 · 共 ' +
-                            _totalServings.toString() +
-                            ' 人份',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ),
-                AppTextButton(
-                  onPressed: _servings.isEmpty ? null : () => _submit(append: true),
-                  child: const Text('追加'),
-                ),
-                const SizedBox(width: 4),
-                AppFilledButton.icon(
-                  onPressed: _servings.isEmpty ? null : () => _submit(append: false),
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  label: const Text('生成清单'),
+                  child: rows.isEmpty
+                      ? _empty(scheme)
+                      : LayoutBuilder(
+                          builder: (context, c) {
+                            final cols = c.maxWidth >= 900
+                                ? 5
+                                : (c.maxWidth >= 600 ? 3 : 2);
+                            // 卡片高度不能靠固定宽高比：名字和「时长 · 菜系」
+                            // 会随系统字号放大，字号一大文字区就顶出去
+                            // （360dp / 135% 实测溢 13px）。这里按「封面 + 文字区」
+                            // 估一个绝对高度，文字区随字号增量长。
+                            final tileW =
+                                (c.maxWidth - 12 * 2 - (cols - 1) * 10) / cols;
+                            final scale = MediaQuery.textScalerOf(context)
+                                .scale(1);
+                            // 80 是 1.0 字号下文字区实测要的高度（含内边距），
+                            // 每放大 1 倍字号再多给 40，实测 135% 要 92 左右。
+                            final textRoom =
+                                80 + (40 * (scale - 1)).clamp(0, 90).toDouble();
+                            return GridView.builder(
+                              padding: const EdgeInsets.fromLTRB(12, 2, 12, 20),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: cols,
+                                    crossAxisSpacing: 10,
+                                    mainAxisSpacing: 10,
+                                    mainAxisExtent: tileW * 11 / 16 + textRoom,
+                                  ),
+                              itemCount: rows.length,
+                              itemBuilder: (context, i) => _PickCard(
+                                recipe: rows[i],
+                                servings: _servings[rows[i].id],
+                                onTap: () => _toggle(rows[i]),
+                                onMinus: () => _bump(rows[i], -1),
+                                onPlus: () => _bump(rows[i], 1),
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ],
+            );
+          },
+        ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _servings.isEmpty
+                          ? '还没选菜'
+                          : '已选 ' +
+                                _servings.length.toString() +
+                                ' 道 · 共 ' +
+                                _totalServings.toString() +
+                                ' 人份',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                  AppTextButton(
+                    onPressed: _servings.isEmpty
+                        ? null
+                        : () => _submit(append: true),
+                    child: const Text('追加'),
+                  ),
+                  const SizedBox(width: 4),
+                  AppFilledButton.icon(
+                    onPressed: _servings.isEmpty
+                        ? null
+                        : () => _submit(append: false),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('生成清单'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -304,10 +315,10 @@ class _PickTabPageState extends State<PickTabPage> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            _people == null ? '点选的菜按原份量' : '点选的菜按 ' + _people.toString() + ' 人份',
-            style: Theme.of(context)
-                .textTheme
-                .labelSmall
+            _people == null
+                ? '点选的菜按原份量'
+                : '点选的菜按 ' + _people.toString() + ' 人份',
+            style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: scheme.outline),
           ),
           for (final n in opts)
@@ -368,27 +379,29 @@ class _PickTabPageState extends State<PickTabPage> {
         final shop = snap.data ?? const <ShoppingRow>[];
         if (shop.isEmpty) return const SizedBox.shrink();
         final done = shop.where((s) => s.checked).length;
-        return InkWell(
+        return AppTappable(
           onTap: _openList,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
             child: Row(
               children: [
-                Icon(Icons.receipt_long_outlined, size: 16, color: scheme.primary),
+                Icon(
+                  Icons.receipt_long_outlined,
+                  size: 16,
+                  color: scheme.primary,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   '清单 ' + done.toString() + ' / ' + shop.length.toString(),
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
+                  style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(color: scheme.primary),
                 ),
                 const Spacer(),
-                Text('查看',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  '查看',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
                 Icon(Icons.chevron_right, size: 16, color: scheme.outline),
               ],
             ),
@@ -411,9 +424,7 @@ class _PickTabPageState extends State<PickTabPage> {
             padding: const EdgeInsets.only(right: 6, top: 4),
             child: Text(
               '已选',
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
+              style: Theme.of(context).textTheme.labelSmall
                   ?.copyWith(color: scheme.outline),
             ),
           ),
@@ -470,8 +481,10 @@ class _PickCard extends StatelessWidget {
         color: selected ? scheme.primary : scheme.outlineVariant,
         width: selected ? 2 : 1,
       ),
-      child: InkWell(
+      child: AppTappable(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        semanticLabel: recipe.name,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -498,7 +511,11 @@ class _PickCard extends StatelessWidget {
                           color: scheme.primary,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.check, size: 14, color: scheme.onPrimary),
+                        child: Icon(
+                          Icons.check,
+                          size: 14,
+                          color: scheme.onPrimary,
+                        ),
                       ),
                     ),
                 ],
@@ -518,27 +535,23 @@ class _PickCard extends StatelessWidget {
                           recipe.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
+                          style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          recipe.minutes.toString() +
-                              ' 分钟 · ' +
-                              recipe.cuisine,
+                          recipe.minutes.toString() + ' 分钟 · ' + recipe.cuisine,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
                     ),
-                    SizedBox(
-                      height: 26,
+                    // 份量行不要写死 26：字号放大到 135% 时这一行文字比 26 高，
+                    // 会被压扁/切成两行（1.7.42 实测）。给个最小高度让它自己长。
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 26),
                       child: selected
                           ? Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -546,13 +559,13 @@ class _PickCard extends StatelessWidget {
                                 _StepBtn(
                                   icon: Icons.remove,
                                   tooltip: '少一人份',
-                                  onPressed: servings! > kMinServings ? onMinus : null,
+                                  onPressed: servings! > kMinServings
+                                      ? onMinus
+                                      : null,
                                 ),
                                 Text(
                                   servings.toString() + ' 人份',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium
+                                  style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
                                         color: scheme.primary,
                                         fontWeight: FontWeight.w600,
@@ -561,7 +574,9 @@ class _PickCard extends StatelessWidget {
                                 _StepBtn(
                                   icon: Icons.add,
                                   tooltip: '多一人份',
-                                  onPressed: servings! < kMaxServings ? onPlus : null,
+                                  onPressed: servings! < kMaxServings
+                                      ? onPlus
+                                      : null,
                                 ),
                               ],
                             )
@@ -569,9 +584,7 @@ class _PickCard extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 recipe.servings.toString() + ' 人份',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
+                                style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(color: scheme.outline),
                               ),
                             ),
@@ -587,11 +600,14 @@ class _PickCard extends StatelessWidget {
   }
 
   Widget _placeholder(ColorScheme scheme) => Container(
-        color: scheme.surfaceContainerHighest,
-        alignment: Alignment.center,
-        child: Icon(Icons.ramen_dining_outlined,
-            size: 26, color: scheme.onSurfaceVariant),
-      );
+    color: scheme.surfaceContainerHighest,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.ramen_dining_outlined,
+      size: 26,
+      color: scheme.onSurfaceVariant,
+    ),
+  );
 }
 
 class _StepBtn extends StatelessWidget {
@@ -610,9 +626,10 @@ class _StepBtn extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return M3ETooltip(
       message: tooltip,
-      child: InkResponse(
+      child: AppTappable(
         onTap: onPressed,
-        radius: 16,
+        borderRadius: BorderRadius.circular(7),
+        semanticLabel: tooltip,
         child: Container(
           width: 24,
           height: 24,

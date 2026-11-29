@@ -27,17 +27,19 @@ void main() {
       ),
     ));
 
-    expect(find.text('关闭'), findsNothing);
+    // 1.7.43 起大图页是黑底 + 右上角 × 图标（不再是 Material 的
+    // Dialog + 「关闭」文字按钮）。
+    expect(find.byIcon(Icons.close), findsNothing);
     await tester.tap(find.text('看大图'));
     await tester.pumpAndSettle();
 
-    expect(find.text('关闭'), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
     expect(find.text('第 2 步'), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsOneWidget);
 
-    await tester.tap(find.text('关闭'));
+    await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
-    expect(find.text('关闭'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
 
     dir.deleteSync(recursive: true);
   });

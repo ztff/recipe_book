@@ -1,52 +1,98 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import './app_buttons.dart';
+
+import './app_controls.dart';
 
 /// 点开图片看大图，支持双指缩放。
+///
+/// 1.7.43 起不再用 Material 的 `Dialog`：这里要的是「整屏纯黑 + 图铺满」，
+/// 带面色和留白的卡片套上去会把图挤小。改成 `showGeneralDialog` 起一页
+/// 自己的黑底页面，里面的关闭按钮和按压反馈仍然走 M3E。
 Future<void> showPhotoViewer(
   BuildContext context,
   String filePath, {
   String? caption,
 }) {
-  // 看大图这里故意留着 Material 的 Dialog：它要的是全屏黑底 + 透明面板，
-  // M3E 的弹窗是带面色和留白的卡片，套上去反而把图挤小。
-  return showDialog<void>(
+  return showGeneralDialog<void>(
     context: context,
-    barrierColor: Colors.black87,
-    builder: (ctx) => Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    barrierDismissible: true,
+    barrierLabel: '关闭',
+    barrierColor: const Color(0xFF000000),
+    transitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (ctx, _, __) =>
+        _PhotoViewerPage(filePath: filePath, caption: caption),
+    transitionBuilder: (ctx, anim, _, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+      child: child,
+    ),
+  );
+}
+
+class _PhotoViewerPage extends StatelessWidget {
+  const _PhotoViewerPage({required this.filePath, this.caption});
+
+  final String filePath;
+  final String? caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return ColoredBox(
+      color: const Color(0xFF000000),
+      child: Stack(
         children: [
-          Flexible(
-            child: InteractiveViewer(
-              maxScale: 5,
-              child: Image.file(
-                File(filePath),
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('图片打不开了', style: TextStyle(color: Colors.white)),
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(12, top + 56, 12, 40),
+              child: InteractiveViewer(
+                maxScale: 5,
+                child: Image.file(
+                  File(filePath),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Center(
+                    child: Text(
+                      '图片打不开了',
+                      style: TextStyle(color: Color(0xFFFFFFFF)),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          if (caption != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                caption,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+          Positioned(
+            top: top + 4,
+            right: 6,
+            child: AppTappable(
+              onTap: () => Navigator.of(context).maybePop(),
+              borderRadius: BorderRadius.circular(24),
+              semanticLabel: '关闭',
+              semanticButton: true,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Icons.close, color: Color(0xFFFFFFFF)),
               ),
             ),
-          AppTextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('关闭'),
           ),
+          if (caption != null && caption!.isNotEmpty)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: SafeArea(
+                top: false,
+                child: Text(
+                  caption!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xB3FFFFFF),
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

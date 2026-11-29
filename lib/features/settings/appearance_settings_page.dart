@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_settings.dart';
 import '../../core/theme.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_controls.dart';
 import '../../widgets/app_fields.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
 
@@ -38,7 +41,10 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  child: Text('主题模式', style: TextStyle(color: scheme.onSurfaceVariant)),
+                  child: Text(
+                    '主题模式',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -50,12 +56,16 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                       M3ESegment(value: AppThemeMode.dark, label: '深色'),
                     ],
                     selected: {s.themeMode},
-                    onSelectionChanged: (v) => _apply(s.copyWith(themeMode: v.first)),
+                    onSelectionChanged: (v) =>
+                        _apply(s.copyWith(themeMode: v.first)),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                  child: Text('主题色', style: TextStyle(color: scheme.onSurfaceVariant)),
+                  child: Text(
+                    '主题色',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -66,9 +76,10 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                       for (var i = 0; i < kSeedColors.length; i++)
                         M3ETooltip(
                           message: kSeedColors[i].$2,
-                          child: InkWell(
+                          child: AppTappable(
                             borderRadius: BorderRadius.circular(20),
                             onTap: () => _apply(s.copyWith(seedIndex: i)),
+                            semanticLabel: kSeedColors[i].$2,
                             child: Container(
                               width: 36,
                               height: 36,
@@ -81,7 +92,11 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                                 ),
                               ),
                               child: s.seedIndex == i
-                                  ? const Icon(Icons.check, size: 18, color: Colors.white)
+                                  ? const Icon(
+                                      Icons.check,
+                                      size: 18,
+                                      color: Colors.white,
+                                    )
                                   : null,
                             ),
                           ),
@@ -136,10 +151,14 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
             child: AppListTile(
               leading: const Icon(Icons.sort),
               title: const Text('默认排序'),
-              subtitle: Text(kSortOptions
-                  .firstWhere((o) => o.$1 == s.defaultSort,
-                      orElse: () => kSortOptions.first)
-                  .$2),
+              subtitle: Text(
+                kSortOptions
+                    .firstWhere(
+                      (o) => o.$1 == s.defaultSort,
+                      orElse: () => kSortOptions.first,
+                    )
+                    .$2,
+              ),
               trailing: AppSelectInline<String>(
                 value: s.defaultSort,
                 items: kSortOptions,

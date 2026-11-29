@@ -43,12 +43,9 @@ ThemeData buildTheme(
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.control),
-      ),
-      isDense: true,
-    ),
+    // 1.7.43：场上已经没有 Material 的输入框了（全走 AppTextField /
+    // AppFormField），这层 inputDecorationTheme 一并去掉，免得以后又从哪里
+    // 冒出一个下划线框被它兜住。
   );
 }
 

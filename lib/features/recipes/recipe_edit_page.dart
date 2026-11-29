@@ -26,7 +26,9 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_feedback.dart';
@@ -40,8 +42,8 @@ class _IngEdit {
     this.grp = '主料',
     this.unit = '克',
     this.low = false,
-  })  : nameCtrl = TextEditingController(text: name),
-        qtyCtrl = TextEditingController(text: qty);
+  }) : nameCtrl = TextEditingController(text: name),
+       qtyCtrl = TextEditingController(text: qty);
 
   final TextEditingController nameCtrl;
   final TextEditingController qtyCtrl;
@@ -58,8 +60,12 @@ class _IngEdit {
 }
 
 class _StepEdit {
-  _StepEdit({String text = '', this.timerSeconds, this.imagePath, this.low = false})
-      : textCtrl = TextEditingController(text: text);
+  _StepEdit({
+    String text = '',
+    this.timerSeconds,
+    this.imagePath,
+    this.low = false,
+  }) : textCtrl = TextEditingController(text: text);
 
   final TextEditingController textCtrl;
   int? timerSeconds;
@@ -91,22 +97,29 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   /// 预设时长 + 菜谱自己的时长。老数据里有 35、70 这种不在预设里的值，
   /// 不补进去 DropdownButton 会因为找不到匹配项直接断言失败。
   List<int> get _minuteOptions {
-    final list = <int>{10, 15, 20, 25, 30, 45, 60, 90, 120, 180, _minutes}.toList()
-      ..sort();
+    final list = <int>{
+      10,
+      15,
+      20,
+      25,
+      30,
+      45,
+      60,
+      90,
+      120,
+      180,
+      _minutes,
+    }.toList()..sort();
     return list;
   }
 
   /// 菜系/口味同理：导入的备份里可能是「粤式」这种预设外的写法，
   /// 必须把它一起放进选项，否则 DropdownButton 会断言失败（release 下显示空白）。
-  List<String> get _cuisineOptions => <String>{
-        ...kCuisines,
-        if (_cuisine.isNotEmpty) _cuisine,
-      }.toList();
+  List<String> get _cuisineOptions =>
+      <String>{...kCuisines, if (_cuisine.isNotEmpty) _cuisine}.toList();
 
-  List<String> get _tasteOptions => <String>{
-        ...kTastes,
-        if (_taste.isNotEmpty) _taste,
-      }.toList();
+  List<String> get _tasteOptions =>
+      <String>{...kTastes, if (_taste.isNotEmpty) _taste}.toList();
   int _servings = 2;
 
   /// 手动选的荤/素/主食（DishKind.name）。空串 = 自动判定。
@@ -132,13 +145,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   /// 「自动」时按现在表单里的内容判一次，给用户一个参考值。
   /// 用的是和随机挑菜同一套判定，所以这里显示什么，挑菜时就按什么算。
   DishKind get _autoKind => classifyDish(
-        name: _nameCtrl.text,
-        ingredients: [
-          for (final i in _ings)
-            if (i.nameCtrl.text.trim().isNotEmpty) i.nameCtrl.text.trim(),
-        ],
-        tags: _tags,
-      );
+    name: _nameCtrl.text,
+    ingredients: [
+      for (final i in _ings)
+        if (i.nameCtrl.text.trim().isNotEmpty) i.nameCtrl.text.trim(),
+    ],
+    tags: _tags,
+  );
 
   @override
   void initState() {
@@ -165,19 +178,23 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         _imagePath = d.recipe.imagePath;
         _tags.addAll(d.recipe.tags);
         for (final i in d.ingredients) {
-          _ings.add(_IngEdit(
-            name: i.name,
-            qty: i.qty == null ? '' : _trimNum(i.qty!),
-            grp: i.grp,
-            unit: i.unit ?? '克',
-          ));
+          _ings.add(
+            _IngEdit(
+              name: i.name,
+              qty: i.qty == null ? '' : _trimNum(i.qty!),
+              grp: i.grp,
+              unit: i.unit ?? '克',
+            ),
+          );
         }
         for (final s in d.steps) {
-          _steps.add(_StepEdit(
-          text: s.text,
-          timerSeconds: s.timerSeconds,
-          imagePath: s.imagePath,
-        ));
+          _steps.add(
+            _StepEdit(
+              text: s.text,
+              timerSeconds: s.timerSeconds,
+              imagePath: s.imagePath,
+            ),
+          );
         }
       }
     }
@@ -350,7 +367,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               if (downscaled) ...[
                 Text(
                   '图很长，已压缩识别；如有漏字，分两段截会更准',
-                  style: TextStyle(fontSize: 12, color: Theme.of(c).colorScheme.error),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(c).colorScheme.error,
+                  ),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -374,7 +394,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
             },
             child: const Text('复制全部'),
           ),
-          AppTextButton(onPressed: () => Navigator.pop(c), child: const Text('关闭')),
+          AppTextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('关闭'),
+          ),
         ],
       ),
     );
@@ -434,7 +457,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       }
 
       // 用数据库里的规则，设置里改过的分组和单位立刻生效。
-      final parsed = parseScreenRecipe(layout, rules: appDb.ingredientRuleSet());
+      final parsed = parseScreenRecipe(
+        layout,
+        rules: appDb.ingredientRuleSet(),
+      );
       if (parsed.isEmpty) {
         // 解析失败时最需要留档
         await OcrRawStore.save(layout, sourceImage: file.path);
@@ -449,7 +475,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       }
 
       // 整图先存一份到应用目录，后面裁步骤图用这份副本
-      final stored = await pickAndStoreImage(prePicked: file, preserveSize: true);
+      final stored = await pickAndStoreImage(
+        prePicked: file,
+        preserveSize: true,
+      );
       final src = stored == null ? file : File(imageFullPath(stored));
 
       // 原始行留档，出问题时能在设置里导出来看
@@ -467,9 +496,11 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       for (var i = 0; i < parsed.steps.length; i++) {
         final rect = parsed.steps[i].imageRect;
         rects.add(rect);
-        crops.add(rect == null
-            ? null
-            : await _saveStepCrop(src, rect, i, layout.height));
+        crops.add(
+          rect == null
+              ? null
+              : await _saveStepCrop(src, rect, i, layout.height),
+        );
       }
 
       if (!mounted) return;
@@ -539,24 +570,28 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         }
         _ings.clear();
         for (final i in parsed.ingredients) {
-          _ings.add(_IngEdit(
-            name: i.name,
-            qty: i.qty == null ? '' : _trimNum(i.qty!),
-            grp: i.group.isEmpty ? '主料' : i.group,
-            unit: i.unit ?? (i.qty == null ? '' : '克'),
-            low: i.low,
-          ));
+          _ings.add(
+            _IngEdit(
+              name: i.name,
+              qty: i.qty == null ? '' : _trimNum(i.qty!),
+              grp: i.group.isEmpty ? '主料' : i.group,
+              unit: i.unit ?? (i.qty == null ? '' : '克'),
+              low: i.low,
+            ),
+          );
         }
         for (final s in _steps) {
           s.dispose();
         }
         _steps.clear();
         for (var i = 0; i < parsed.steps.length; i++) {
-          _steps.add(_StepEdit(
-            text: parsed.steps[i].text,
-            imagePath: i < crops.length ? crops[i] : null,
-            low: parsed.steps[i].low,
-          ));
+          _steps.add(
+            _StepEdit(
+              text: parsed.steps[i].text,
+              imagePath: i < crops.length ? crops[i] : null,
+              low: parsed.steps[i].low,
+            ),
+          );
         }
         if (_ings.isEmpty) _ings.add(_IngEdit());
         if (_steps.isEmpty) _steps.add(_StepEdit());
@@ -588,13 +623,19 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   /// 导入前的表单快照，用于撤销。
   List<Object?> _snapshotForm() => [
-        _nameCtrl.text,
-        _descCtrl.text,
-        [for (final i in _ings) [i.nameCtrl.text, i.qtyCtrl.text, i.unit, i.grp, i.low]],
-        [for (final s in _steps) [s.textCtrl.text, s.timerSeconds, s.imagePath, s.low]],
-        _imagePath,
-        _tipsCtrl.text,
-      ];
+    _nameCtrl.text,
+    _descCtrl.text,
+    [
+      for (final i in _ings)
+        [i.nameCtrl.text, i.qtyCtrl.text, i.unit, i.grp, i.low],
+    ],
+    [
+      for (final s in _steps)
+        [s.textCtrl.text, s.timerSeconds, s.imagePath, s.low],
+    ],
+    _imagePath,
+    _tipsCtrl.text,
+  ];
 
   void _restoreForm(List<Object?> snap) {
     if (!mounted) return;
@@ -608,13 +649,15 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       _ings.clear();
       for (final raw in ings) {
         final v = raw as List;
-        _ings.add(_IngEdit(
-          name: v[0] as String,
-          qty: v[1] as String,
-          grp: v[3] as String,
-          unit: v[2] as String,
-          low: v.length > 4 && v[4] == true,
-        ));
+        _ings.add(
+          _IngEdit(
+            name: v[0] as String,
+            qty: v[1] as String,
+            grp: v[3] as String,
+            unit: v[2] as String,
+            low: v.length > 4 && v[4] == true,
+          ),
+        );
       }
       final steps = snap[3] as List;
       for (final s in _steps) {
@@ -623,12 +666,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       _steps.clear();
       for (final raw in steps) {
         final v = raw as List;
-        _steps.add(_StepEdit(
-          text: v[0] as String,
-          timerSeconds: v[1] as int?,
-          imagePath: v[2] as String?,
-          low: v.length > 3 && v[3] == true,
-        ));
+        _steps.add(
+          _StepEdit(
+            text: v[0] as String,
+            timerSeconds: v[1] as int?,
+            imagePath: v[2] as String?,
+            low: v.length > 3 && v[3] == true,
+          ),
+        );
       }
       _imagePath = snap[4] as String?;
       _tipsCtrl.text = snap[5] as String;
@@ -645,7 +690,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     int sourceHeight,
   ) async {
     final prefix = index < 0 ? 'cover_' : 'step_';
-    final name = prefix +
+    final name =
+        prefix +
         DateTime.now().millisecondsSinceEpoch.toString() +
         '_' +
         index.toString() +
@@ -694,22 +740,26 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       if (n.isEmpty) continue;
       final raw = e.qtyCtrl.text.trim();
       final q = raw.isEmpty ? null : double.tryParse(raw);
-      ings.add(DraftIngredient(
-        name: n,
-        grp: e.grp,
-        qty: q,
-        unit: e.unit.trim().isEmpty ? null : e.unit.trim(),
-      ));
+      ings.add(
+        DraftIngredient(
+          name: n,
+          grp: e.grp,
+          qty: q,
+          unit: e.unit.trim().isEmpty ? null : e.unit.trim(),
+        ),
+      );
     }
     final steps = <DraftStep>[];
     for (final s in _steps) {
       final t = s.textCtrl.text.trim();
       if (t.isEmpty) continue;
-      steps.add(DraftStep(
-        text: t,
-        timerSeconds: s.timerSeconds,
-        imagePath: s.imagePath,
-      ));
+      steps.add(
+        DraftStep(
+          text: t,
+          timerSeconds: s.timerSeconds,
+          imagePath: s.imagePath,
+        ),
+      );
     }
     if (steps.isEmpty) {
       _snack('至少写一个步骤');
@@ -785,257 +835,288 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            sliver: SliverList.list(children: [
-              if (_ocrBusy) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: AppProgress.circular(size: 16, 
-                          strokeWidth: 2,
-                          color: scheme.onSecondaryContainer,
+            sliver: SliverList.list(
+              children: [
+                if (_ocrBusy) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: AppProgress.circular(
+                            size: 16,
+                            strokeWidth: 2,
+                            color: scheme.onSecondaryContainer,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _ocrStatus.isEmpty ? '正在识别…' : _ocrStatus,
-                          style: TextStyle(color: scheme.onSecondaryContainer),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _ocrStatus.isEmpty ? '正在识别…' : _ocrStatus,
+                            style: TextStyle(
+                              color: scheme.onSecondaryContainer,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                ],
+                GestureDetector(
+                  onTap: _coverOptions,
+                  child: Container(
+                    height: 150,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _imagePath == null
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_photo_alternate_outlined,
+                                size: 32,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '加一张成品图（可选）',
+                                style: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.file(
+                                File(imageFullPath(_imagePath!)),
+                                fit: BoxFit.cover,
+                                errorBuilder: (c, e, s) => Container(),
+                              ),
+                              Positioned(
+                                right: 8,
+                                top: 8,
+                                child: AppIconButton(
+                                  variant: AppIconButtonVariant.tonal,
+                                  onPressed: () =>
+                                      setState(() => _imagePath = null),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  controller: _nameCtrl,
+                  textInputAction: TextInputAction.next,
+                  label: '菜名',
+                  hint: '例如 西红柿炒鸡蛋',
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _descCtrl,
+                  maxLines: 2,
+                  label: '一句话说明（可选）',
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _tipsCtrl,
+                  maxLines: 4,
+                  minLines: 1,
+                  label: '小贴士（可选）',
+                  hint: '火候、替换食材、翻车教训都写这儿',
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppSelectField<String>(
+                        label: '菜系',
+                        value: _cuisine,
+                        items: [for (final c in _cuisineOptions) (c, c)],
+                        onChanged: (v) => setState(() => _cuisine = v),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppSelectField<String>(
+                        label: '口味',
+                        value: _taste,
+                        items: [for (final t in _tasteOptions) (t, t)],
+                        onChanged: (v) => setState(() => _taste = v),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('类型', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 6),
+                AppSegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    M3ESegment(value: '', label: '自动'),
+                    M3ESegment(value: 'meat', label: '荤'),
+                    M3ESegment(value: 'veg', label: '素'),
+                    M3ESegment(value: 'staple', label: '主食'),
+                  ],
+                  selected: {_kind},
+                  onSelectionChanged: (s) => setState(() => _kind = s.first),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _kind.isEmpty
+                      ? '按菜名和用料自动判定：' + dishKindLabel(_autoKind)
+                      : '已手动设为「' +
+                            dishKindLabel(
+                              dishKindFromCode(_kind) ?? DishKind.unknown,
+                            ) +
+                            '」，随机挑菜的荤素搭配按这个算',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.outline),
+                ),
+                const SizedBox(height: 16),
+                Text('难度', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 6),
+                AppSegmentedButton<int>(
+                  segments: [
+                    for (var i = 0; i < kDifficultyLabels.length; i++)
+                      M3ESegment(value: i + 1, label: kDifficultyLabels[i]),
+                  ],
+                  selected: {_difficulty},
+                  onSelectionChanged: (s) =>
+                      setState(() => _difficulty = s.first),
+                ),
+                const SizedBox(height: 16),
+                Text('总用时（分钟）', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 6),
+                AppSelectField<int>(
+                  label: '总用时',
+                  value: _minuteOptions.contains(_minutes) ? _minutes : 30,
+                  items: [
+                    for (final m in _minuteOptions) (m, m.toString() + ' 分钟'),
+                  ],
+                  onChanged: (v) => setState(() => _minutes = v),
+                ),
+                const SizedBox(height: 16),
+                Text('几人份', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (var i = 1; i <= 6; i++)
+                      AppChoiceChip(
+                        label: Text(i.toString() + ' 人'),
+                        selected: _servings == i,
+                        onSelected: (_) => setState(() => _servings = i),
+                      ),
+                    // 数据层允许到 20（导入的菜谱常有 8、10 人份）。只给 1~6 的话
+                    // 打开 8 人份的菜谱一个都不选中，也改不回去。
+                    // 0 = 「没选」，只用来让这一项显示成「更多」。
+                    AppSelectInline<int>(
+                      value: _servings >= 7 ? _servings.clamp(7, 20) : 0,
+                      hint: '更多',
+                      items: [
+                        for (var i = 7; i <= 20; i++) (i, i.toString() + ' 人'),
+                      ],
+                      onChanged: (v) => setState(() => _servings = v),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('标签', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        controller: _tagCtrl,
+                        hint: '快手 / 下饭 / 招待…',
+                        onSubmitted: (_) => _addTag(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AppFilledButton.tonal(
+                      onPressed: _addTag,
+                      child: const Text('加'),
+                    ),
+                  ],
+                ),
+                if (_tags.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final t in _tags)
+                          AppInputChip(
+                            label: Text(t),
+                            onDeleted: () => setState(() => _tags.remove(t)),
+                          ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.egg_alt_outlined,
+                      size: 18,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text('食材', style: Theme.of(context).textTheme.titleMedium),
+                    const Spacer(),
+                    AppTextButton.icon(
+                      onPressed: _applyRulesToForm,
+                      icon: const Icon(Icons.auto_fix_high, size: 18),
+                      label: const Text('整理'),
+                    ),
+                    AppTextButton.icon(
+                      onPressed: () => setState(() => _ings.add(_IngEdit())),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('加一行'),
+                    ),
+                  ],
+                ),
+                for (var i = 0; i < _ings.length; i++) _ingRow(i),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.format_list_numbered,
+                      size: 18,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text('步骤', style: Theme.of(context).textTheme.titleMedium),
+                    const Spacer(),
+                    AppTextButton.icon(
+                      onPressed: () => setState(() => _steps.add(_StepEdit())),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('加一步'),
+                    ),
+                  ],
                 ),
               ],
-              GestureDetector(
-                onTap: _coverOptions,
-                child: Container(
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: _imagePath == null
-                      ? Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_photo_alternate_outlined,
-                                size: 32, color: scheme.onSurfaceVariant),
-                            const SizedBox(height: 6),
-                            Text('加一张成品图（可选）',
-                                style: TextStyle(color: scheme.onSurfaceVariant)),
-                          ],
-                        )
-                      : Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.file(File(imageFullPath(_imagePath!)),
-                                fit: BoxFit.cover,
-                                errorBuilder: (c, e, s) => Container()),
-                            Positioned(
-                              right: 8,
-                              top: 8,
-                              child: AppIconButton(variant: AppIconButtonVariant.tonal, 
-                                onPressed: () => setState(() => _imagePath = null),
-                                icon: const Icon(Icons.close),
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              AppTextField(
-                controller: _nameCtrl,
-                textInputAction: TextInputAction.next,
-                label: '菜名',
-                hint: '例如 西红柿炒鸡蛋',
-              ),
-              const SizedBox(height: 12),
-              AppTextField(
-                controller: _descCtrl,
-                maxLines: 2,
-                label: '一句话说明（可选）',
-              ),
-              const SizedBox(height: 12),
-              AppTextField(
-                controller: _tipsCtrl,
-                maxLines: 4,
-                minLines: 1,
-                label: '小贴士（可选）',
-                hint: '火候、替换食材、翻车教训都写这儿',
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppSelectField<String>(
-                      label: '菜系',
-                      value: _cuisine,
-                      items: [for (final c in _cuisineOptions) (c, c)],
-                      onChanged: (v) => setState(() => _cuisine = v),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AppSelectField<String>(
-                      label: '口味',
-                      value: _taste,
-                      items: [for (final t in _tasteOptions) (t, t)],
-                      onChanged: (v) => setState(() => _taste = v),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('类型', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              AppSegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  M3ESegment(value: '', label: '自动'),
-                  M3ESegment(value: 'meat', label: '荤'),
-                  M3ESegment(value: 'veg', label: '素'),
-                  M3ESegment(value: 'staple', label: '主食'),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) => setState(() => _kind = s.first),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _kind.isEmpty
-                    ? '按菜名和用料自动判定：' + dishKindLabel(_autoKind)
-                    : '已手动设为「' +
-                        dishKindLabel(dishKindFromCode(_kind) ?? DishKind.unknown) +
-                        '」，随机挑菜的荤素搭配按这个算',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
-              ),
-              const SizedBox(height: 16),
-              Text('难度', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              AppSegmentedButton<int>(
-                segments: [
-                  for (var i = 0; i < kDifficultyLabels.length; i++)
-                    M3ESegment(value: i + 1, label: kDifficultyLabels[i]),
-                ],
-                selected: {_difficulty},
-                onSelectionChanged: (s) => setState(() => _difficulty = s.first),
-              ),
-              const SizedBox(height: 16),
-              Text('总用时（分钟）', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              AppSelectField<int>(
-                label: '总用时',
-                value: _minuteOptions.contains(_minutes) ? _minutes : 30,
-                items: [
-                  for (final m in _minuteOptions) (m, m.toString() + ' 分钟'),
-                ],
-                onChanged: (v) => setState(() => _minutes = v),
-              ),
-              const SizedBox(height: 16),
-              Text('几人份', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (var i = 1; i <= 6; i++)
-                    AppChoiceChip(
-                      label: Text(i.toString() + ' 人'),
-                      selected: _servings == i,
-                      onSelected: (_) => setState(() => _servings = i),
-                    ),
-                  // 数据层允许到 20（导入的菜谱常有 8、10 人份）。只给 1~6 的话
-                  // 打开 8 人份的菜谱一个都不选中，也改不回去。
-                  // 0 = 「没选」，只用来让这一项显示成「更多」。
-                  AppSelectInline<int>(
-                    value: _servings >= 7 ? _servings.clamp(7, 20) : 0,
-                    hint: '更多',
-                    items: [
-                      for (var i = 7; i <= 20; i++) (i, i.toString() + ' 人'),
-                    ],
-                    onChanged: (v) => setState(() => _servings = v),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text('标签', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppTextField(
-                      controller: _tagCtrl,
-                      hint: '快手 / 下饭 / 招待…',
-                      onSubmitted: (_) => _addTag(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  AppFilledButton.tonal(onPressed: _addTag, child: const Text('加')),
-                ],
-              ),
-              if (_tags.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final t in _tags)
-                        AppInputChip(
-                          label: Text(t),
-                          onDeleted: () => setState(() => _tags.remove(t)),
-                        ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Icon(Icons.egg_alt_outlined, size: 18, color: scheme.primary),
-                  const SizedBox(width: 6),
-                  Text('食材', style: Theme.of(context).textTheme.titleMedium),
-                  const Spacer(),
-                  AppTextButton.icon(
-                    onPressed: _applyRulesToForm,
-                    icon: const Icon(Icons.auto_fix_high, size: 18),
-                    label: const Text('整理'),
-                  ),
-                  AppTextButton.icon(
-                    onPressed: () => setState(() => _ings.add(_IngEdit())),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('加一行'),
-                  ),
-                ],
-              ),
-              for (var i = 0; i < _ings.length; i++) _ingRow(i),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Icon(Icons.format_list_numbered, size: 18, color: scheme.primary),
-                  const SizedBox(width: 6),
-                  Text('步骤', style: Theme.of(context).textTheme.titleMedium),
-                  const Spacer(),
-                  AppTextButton.icon(
-                    onPressed: () => setState(() => _steps.add(_StepEdit())),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('加一步'),
-                  ),
-                ],
-              ),
-            ]),
+            ),
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1056,19 +1137,20 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   /// 识别置信度偏低时的小标，点一下收掉。
   Widget _lowMark(VoidCallback onDismiss) => M3ETooltip(
-        message: '这行的字识别得没把握，核对一下',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onDismiss,
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 2),
-            child: Icon(Icons.error_outline, size: 16, color: Color(0xFFE69138)),
-          ),
-        ),
-      );
+    message: '这行的字识别得没把握，核对一下',
+    child: AppTappable(
+      onTap: onDismiss,
+      borderRadius: BorderRadius.circular(10),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 2),
+        child: Icon(Icons.error_outline, size: 16, color: Color(0xFFE69138)),
+      ),
+    ),
+  );
 
   Widget _ingRow(int index) {
     final e = _ings[index];
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -1088,7 +1170,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.secondaryContainer,
+                color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(e.grp, style: const TextStyle(fontSize: 12)),
@@ -1097,17 +1179,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           const SizedBox(width: 6),
           Expanded(
             flex: 4,
-            child: TextField(
+            child: AppTextField(
               controller: e.nameCtrl,
-              decoration: InputDecoration(
-                hintText: '名称',
-                enabledBorder: e.low
-                    ? OutlineInputBorder(
-                        borderSide: const BorderSide(color: Color(0xFFE69138)),
-                        borderRadius: BorderRadius.circular(4),
-                      )
-                    : null,
-              ),
+              hint: '名称',
+              // 识别没把握：整块换成淡橙底。原来是一圈 Material 的橙线，
+              // 换 M3E 后没有逐点边框，用底色表达同一件事。
+              tint: e.low ? const Color(0x1FE69138) : null,
             ),
           ),
           const SizedBox(width: 6),
@@ -1115,16 +1192,20 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
             width: 58,
             child: AppTextField(
               controller: e.qtyCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
               hint: '数量',
             ),
           ),
           const SizedBox(width: 6),
           SizedBox(
             width: 86,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(6),
+            child: AppTappable(
+              borderRadius: BorderRadius.circular(12),
               onTap: () async {
                 final picked = await _askChoice(
                   title: '单位',
@@ -1135,14 +1216,16 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 );
                 if (picked != null && mounted) setState(() => e.unit = picked);
               },
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              child: Container(
+                height: 56,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   e.unit.isEmpty ? '无' : e.unit,
-                  style: const TextStyle(fontSize: 13),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1188,11 +1271,18 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 11,
-                  backgroundColor: scheme.primaryContainer,
-                  child: Text((index + 1).toString(),
-                      style: const TextStyle(fontSize: 11)),
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    (index + 1).toString(),
+                    style: const TextStyle(fontSize: 11),
+                  ),
                 ),
                 if (s.low) ...[
                   const SizedBox(width: 6),
@@ -1219,14 +1309,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 ),
               ],
             ),
-            TextField(
+            AppTextField(
               controller: s.textCtrl,
               maxLines: null,
               minLines: 2,
-              decoration: const InputDecoration(
-                hintText: '这一步做什么…',
-                border: InputBorder.none,
-              ),
+              hint: '这一步做什么…',
+              // 直接写在卡片上，不要输入框自己的底色和圆角。
+              borderless: true,
             ),
             if (s.imagePath != null)
               Stack(
@@ -1244,9 +1333,11 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   Positioned(
                     right: 4,
                     top: 4,
-                    child: Material(
-                      color: scheme.surface.withValues(alpha: 0.85),
-                      shape: const CircleBorder(),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.85),
+                        shape: BoxShape.circle,
+                      ),
                       child: AppIconButton(
                         dense: true,
                         icon: const Icon(Icons.close, size: 16),
@@ -1338,9 +1429,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         }
       }
     });
-    _snack(
-      touched == 0 ? '已经是整理好的状态了' : '整理了 ' + touched.toString() + ' 处',
-    );
+    _snack(touched == 0 ? '已经是整理好的状态了' : '整理了 ' + touched.toString() + ' 处');
   }
 
   /// 分组 / 单位这类「常用几个 + 想自己填也行」的选择。
@@ -1351,9 +1440,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     String hint = '自定义',
     bool allowEmpty = false,
   }) async {
-    // 不用 TextEditingController：弹窗 pop 之后退场动画还在跑，这期间
-    // TextField 仍可能重建，控制器一 dispose 就会 "used after dispose"。
-    // TextFormField 自己管控制器，值用 onChanged 接住。
+    // 不自己 new TextEditingController：弹窗 pop 之后退场动画还在跑，
+    // 输入框仍可能重建，控制器一 dispose 就会 "used after dispose"。
+    // AppFormField 自己管控制器，值用 onChanged 接住。
     var typed = '';
     final result = await M3EBottomSheet.show<String>(
       context,
@@ -1390,17 +1479,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: TextFormField(
+                      child: AppFormField(
                         textInputAction: TextInputAction.done,
                         onChanged: (v) => typed = v,
-                        onFieldSubmitted: (v) {
+                        onSubmitted: (v) {
                           final t = v.trim();
                           if (t.isNotEmpty) Navigator.of(ctx).pop(t);
                         },
-                        decoration: InputDecoration(
-                          labelText: hint,
-                          isDense: true,
-                        ),
+                        label: hint,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1421,6 +1507,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     );
     return result;
   }
+
   Future<void> _pickStepImage(int index) async {
     // 步骤图要等比缩放，不能走封面那套「中心裁方块」
     final stored = await pickAndStoreImage(forStep: true);
@@ -1430,21 +1517,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   }
 
   /// 常用时长：1 / 3 / 5 / 10 / 30 分钟，其余的走最后那个「自定义」。
-  static const List<int?> _timerPresets = [
-    null,
-    60,
-    180,
-    300,
-    600,
-    1800,
-  ];
+  static const List<int?> _timerPresets = [null, 60, 180, 300, 600, 1800];
 
   bool _isCustomTimer(int? sec) => sec != null && !_timerPresets.contains(sec);
 
   Future<void> _pickCustomTimer(int index) async {
     final current = _steps[index].timerSeconds ?? 300;
-    // 同样不手搓 controller：对话框退场期间 TextField 还会重建，提前
-    // dispose 会炸，不 dispose 又漏；TextFormField 自己管生命周期。
+    // 同样不手搓 controller：对话框退场期间输入框还会重建，提前
+    // dispose 会炸，不 dispose 又漏；AppFormField 自己管生命周期。
     var hText = (current ~/ 3600).toString();
     var mText = ((current % 3600) ~/ 60).toString();
     var sText = (current % 60).toString().padLeft(2, '0');
@@ -1456,29 +1536,29 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Expanded(
-              child: TextFormField(
+              child: AppFormField(
                 initialValue: hText,
                 keyboardType: TextInputType.number,
                 onChanged: (v) => hText = v,
-                decoration: const InputDecoration(labelText: '时'),
+                label: '时',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: TextFormField(
+              child: AppFormField(
                 initialValue: mText,
                 keyboardType: TextInputType.number,
                 onChanged: (v) => mText = v,
-                decoration: const InputDecoration(labelText: '分'),
+                label: '分',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: TextFormField(
+              child: AppFormField(
                 initialValue: sText,
                 keyboardType: TextInputType.number,
                 onChanged: (v) => sText = v,
-                decoration: const InputDecoration(labelText: '秒'),
+                label: '秒',
               ),
             ),
           ],
