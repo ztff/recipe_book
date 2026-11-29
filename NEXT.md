@@ -1,6 +1,20 @@
 # 下个版本
 
-> 1.7.38 已发（审查里剩下的 4 条低危）。下一个版本开工前逐条确认。
+> 1.7.40 已出测试包（Material 3 Expressive 全量替换完成）。下一个版本开工前逐条确认。
+## 1.7.39 / 1.7.40：Material 3 Expressive 全量替换（已出测试包，未发 Release）
+
+1. 主题层：`lib/core/design_tokens.dart`（间距 / 圆角 / 字号三套常量）+ `theme.dart` 用 `DynamicSchemeVariant.expressive` 生成色板，`MaterialApp.builder` 里包 `M3ETheme` 实现双树共存，`kUseExpressiveTheme` 可一键退回
+2. 外壳组件：`lib/widgets/app_buttons.dart`、`app_controls.dart`、`app_chips.dart`、`app_surfaces.dart`、`app_dialogs.dart`、`app_fields.dart`，业务页面只认这些外壳，不直接 import M3E
+3. 1.7.39 换完：按钮 68 处、图标按钮 26 处、FAB 2 处、进度条 12 处、chip 25 处
+4. 1.7.40 换完：Card 21、ListTile 25、SwitchListTile 6、NavigationBar / NavigationRail、底部弹层 5、对话框 13、TextField 9、分段按钮 3
+5. `material_3_expressive` 1.2.3 vendor 到 `third_party/`（改 path 依赖，`analysis_options.yaml` 排除该目录），版本号 1.7.40+76
+
+留在下一版：
+
+1. 字号滑块（0.85–1.35）目前仍靠 `MediaQuery.textScaler` 全局放大，没乘进 `M3ETypography` 的 30 档，跟 M3E 的字重 / 行高体系没完全对齐
+2. 双树共存何时收成纯 `M3EMaterialApp`（摘掉外层 `MaterialApp`）还没定时间点
+3. 仍是 Material 的少数点，都有具体原因、代码里有注释：`recipe_edit_page` 用料名（橙色的 `enabledBorder`）与步骤正文（无边框多行）2 处 `TextField`；4 处弹窗里的 `TextFormField` 用 `initialValue` + 本地变量，为躲开对话框退场动画期间的 "used after dispose"（`ingredient_rules_page` 里另有 1 处同理）；采购清单的 `CheckboxListTile` 靠 title 删除线表达「已买」；`photo_viewer` 的全屏看图要黑色遮罩 + 透明 Dialog
+4. 配色若觉得太艳，`DynamicSchemeVariant.expressive` → `fidelity` 一个词就能换；卡片圆角 20dp、chip 字号 14 这两个观感值也待用户拍板
 
 ## 已发（1.7.38）
 
