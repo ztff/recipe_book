@@ -227,25 +227,25 @@
 
 ## 一、P0：安全与资源
 
-### R32 局域网收菜谱没有任何授权确认（待修）
+### R32 局域网收菜谱没有任何授权确认（已修｜1.7.48）
 - 位置：`lib/core/lan_share.dart:231-250`、`lib/main.dart:88-92`
 - 现象：`POST /recipe` 收到 JSON 直接调 `save()` 落库，成功后只弹一条「收到菜谱」。整条链路没有配对、没有确认、没有来源标识（只有发送端的机型名，而且那部分只在 UDP 发现包里）。
 - 影响：同一 Wi-Fi 下任何一台设备（含被植入的 IoT、别人的手机）只要扫到 UDP 45455 拿到端口，就能无限往你库里塞菜谱，且**你只是收到一条提示**。配合 R33 还能把手机存储占满。
 - 建议：加一层「首次接收需确认」（弹窗显示设备名 + 菜名 + 图片数，「接收 / 拒绝」），或者在设置里给「免确认」开关并默认关；落库前记一条来源 IP。
 
-### R33 单请求 32MB 全量进内存，图片张数不设上限（待修）
+### R33 单请求 32MB 全量进内存，图片张数不设上限（已修｜1.7.48）
 - 位置：`lan_share.dart:264-273`（`_readBody` 上限 32MB）、`lan_payload.dart:150-161`（每张 8MB，但**不限张数**）
 - 现象：请求体先全部堆进 `List<int>`（32MB），再 `utf8.decode` 成字符串（再 32MB 量级），再 `jsonDecode` 成对象，再逐张 `base64Decode`（每张 8MB → 6MB 二进制 + 中间串）。峰值轻松过 100MB；图片 100 张就是 800MB 写盘。
 - 影响：低端机 OOM 闪退，或者把存储写满。这是「一次请求就能打死 App」的路径。
 - 建议：body 上限降到 8MB；图片张数（如 ≤ 20）和总量（如 ≤ 32MB）双限；`_readBody` 边读边判总长，别先 `addAll`。
 
-### R34 图片解码与落盘在主 isolate（待修）
+### R34 图片解码与落盘在主 isolate（已修｜1.7.48）
 - 位置：`lan_payload.dart:150-161`（`base64Decode` + `writeAsBytesSync`）
 - 现象：接收/导入时在主线程解 base64 并同步写盘；单张最大 8MB。
 - 影响：接收一条带图菜谱时界面卡住几百毫秒到数秒；叠加 R33 直接 ANR。
 - 建议：`compute` / `Isolate.run` 里解码写盘，回到主线程只拿文件名。
 
-### R35 HTTP 接收端没有并发上限（待修）
+### R35 HTTP 接收端没有并发上限（已修｜1.7.48）
 - 位置：`lan_share.dart:180`（`http.listen(_handle)` 无排队）
 - 现象：每个连接一个 `_handle`，可以同时跑多个 `save()`，同时写同一个 sqlite 连接。
 - 影响：并发写库争用（sqlite 单写者），最坏部分请求 500；也给 R33 的放大攻击提供多路。
@@ -263,7 +263,7 @@
 - 影响：一个几 MB 的压缩炸弹可以解出几 GB 写进系统临时目录，把存储占满；用户点的还是一个「导入备份」的正常按钮。
 - 建议：传 `maxSize`（如 512MB）；解包前用 `File.lengthSync()` 做一次粗判。
 
-### R38 设备名对同网段无鉴权暴露（待修）
+### R38 设备名对同网段无鉴权暴露（已修｜1.7.48）
 - 位置：`lan_share.dart:194`（UDP 应答带 `deviceName`）、`lan_share.dart:226-229`（`GET /hello` 返回 `{'app':'recipe_book','name':deviceName}`）
 - 现象：任何同网设备发一个 `RECIPE_BOOK_V1` 包，就能拿到你的机型名和 HTTP 端口；`/hello` 还能再确认一次。
 - 影响：弱信息泄露（机型 ≈ 设备画像），也让 R32 的发现成本几乎为零。
@@ -285,7 +285,7 @@
 - 影响：调用方（导入流程）有回滚兜底，但如果将来别处直接调 `reopen()`，会拿到一个「看着正常、一查就抛 Database closed」的对象。
 - 建议：迁移成功后再赋值 `_db`（先 `next` 局部迁移，成功后 `_db = next`）。
 
-### R41 选图返回后直接 setState，没有 mounted（待修）
+### R41 选图返回后直接 setState，没有 mounted（已修｜1.7.48）
 - 位置：`lib/features/recipes/recipe_edit_page.dart:431-438`
 - 现象：`await _pickSourceImage()` 之后直接 `setState(() => _ocrBusy = false)`；同一个函数往下一行就是 `if (mounted) setState(...)`，口径不一致。
 - 影响：用户在选图界面停留期间这个页面被销毁（返回、被系统回收）→ 抛 `setState() called after dispose()`；debug 下红屏，release 下日志噪声 + 状态不一致。
@@ -368,7 +368,7 @@
 
 ## 四、P3：小项
 
-### R54 `textScale` 从库读取不 clamp（待修）
+### R54 `textScale` 从库读取不 clamp（已修｜1.7.48）
 - 位置：`app_settings.dart:107`
 - `double.tryParse(g('text_scale') ?? '1') ?? 1.0`：库被改坏（或旧版本写过 0）会让整站字号变成 0 或 10，界面直接不可用。
 - 建议：`.clamp(0.85, 1.35)`，和滑块范围一致。
