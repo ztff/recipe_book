@@ -1,6 +1,8 @@
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_settings.dart';
+import 'core/design_tokens.dart';
 import 'core/nav_intents.dart';
 import 'core/nav_pages.dart';
 import 'core/theme.dart';
@@ -29,10 +31,25 @@ class RecipeApp extends StatelessWidget {
         themeMode: s.flutterMode,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
-          return MediaQuery(
+          Widget content = MediaQuery(
             data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
             child: child ?? const SizedBox.shrink(),
           );
+          // 1.7.39：在 Material 之上再套一层 Expressive 主题。
+          // 这样两套树共存（Material 组件仍读 ThemeData，M3E 组件读 M3ETheme），
+          // 组件可以逐页替换，中途每一版都能发；最后一版再摘掉 MaterialApp。
+          if (kUseExpressiveTheme) {
+            content = M3ETheme(
+              data: buildExpressiveTheme(
+                Theme.of(context).brightness == Brightness.dark
+                    ? Brightness.dark
+                    : Brightness.light,
+                seed: s.seedColor,
+              ),
+              child: content,
+            );
+          }
+          return content;
         },
         home: const HomeShell(),
       ),
