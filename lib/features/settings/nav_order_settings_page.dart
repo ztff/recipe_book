@@ -5,6 +5,7 @@ import '../../core/nav_pages.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 设置 → 底部导航栏：用上下箭头调四个 tab 的先后。
 ///
@@ -56,7 +57,7 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
             child: Column(
               children: [
                 for (var i = 0; i < _order.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
+                  if (i > 0) const M3EDivider(),
                   AppListTile(
                     leading: Icon(navPageIcon(_order[i])),
                     title: Text(navPageLabel(_order[i])),

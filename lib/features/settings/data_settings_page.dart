@@ -17,6 +17,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
@@ -260,7 +261,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy || _backupBusy ? null : _backupNow,
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.upload_file_outlined),
                   title: const Text('导出整库备份'),
@@ -268,7 +269,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _export,
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.download_outlined),
                   title: const Text('从备份导入'),
@@ -276,7 +277,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _import,
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.restart_alt),
                   title: const Text('恢复示例菜谱'),
@@ -284,7 +285,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _reseed,
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
                   title: Text('清空全部数据', style: TextStyle(color: scheme.error)),

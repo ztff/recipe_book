@@ -9,6 +9,7 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -252,7 +253,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                                 bits.isEmpty ? '不分组，不补单位' : bits.join(' · '),
                                 style: const TextStyle(fontSize: 12),
                               ),
-                              trailing: Switch(
+                              trailing: M3ESwitch(
                                 value: r.enabled,
                                 onChanged: (v) {
                                   appDb.setIngredientRuleEnabled(r.id, v);

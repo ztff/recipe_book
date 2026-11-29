@@ -146,7 +146,7 @@ class _LanShareSheetState extends State<_LanShareSheet> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: _devices.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const M3EDivider(),
                   itemBuilder: (context, i) {
                     final d = _devices[i];
                     return AppListTile(

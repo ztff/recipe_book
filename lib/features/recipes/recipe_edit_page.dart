@@ -1063,7 +1063,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   }
 
   /// 识别置信度偏低时的小标，点一下收掉。
-  Widget _lowMark(VoidCallback onDismiss) => Tooltip(
+  Widget _lowMark(VoidCallback onDismiss) => M3ETooltip(
         message: '这行的字识别得没把握，核对一下',
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -1209,7 +1209,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 const Spacer(),
                 ReorderableDragStartListener(
                   index: index,
-                  child: const Tooltip(
+                  child: const M3ETooltip(
                     message: '按住拖动排序',
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),

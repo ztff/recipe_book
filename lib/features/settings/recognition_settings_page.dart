@@ -9,6 +9,7 @@ import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 识别：识别规则、重新套用、导出识别记录、OCR 说明。
 class RecognitionSettingsPage extends StatefulWidget {
@@ -102,14 +103,14 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                     ),
                   ),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.sync_outlined),
                   title: const Text('重新套用规则'),
                   subtitle: const Text('按当前规则重排已有用料的分组和单位'),
                   onTap: _reapplyRules,
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('导出识别记录'),

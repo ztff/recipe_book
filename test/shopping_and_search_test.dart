@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:recipe_book/core/units.dart';
 import 'package:recipe_book/data/db.dart';
@@ -7,6 +8,13 @@ import 'package:recipe_book/features/recipes/recipe_list_page.dart';
 import 'package:recipe_book/features/shopping/shopping_page.dart';
 import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/main.dart' as app;
+
+/// M3E 的提示气泡不是 Material 的 `Tooltip`，`find.byTooltip` 匹配不到，
+/// 按 message 自己找。
+Finder _byTip(String message) => find.byWidgetPredicate(
+      (w) => w is M3ETooltip && w.message == message,
+      description: 'tooltip "$message"',
+    );
 
 int _seed(AppDb db) => db.saveRecipe(
       RecipeDraft(
@@ -209,9 +217,9 @@ void main() {
       // 点卡片选中，再把份量从 2 人份加到 4 人份
       await tester.tap(find.text('红烧排骨'));
       await tester.pump();
-      await tester.tap(find.byTooltip('多一人份'));
+      await tester.tap(_byTip('多一人份'));
       await tester.pump();
-      await tester.tap(find.byTooltip('多一人份'));
+      await tester.tap(_byTip('多一人份'));
       await tester.pump();
       expect(find.text('4 人份'), findsWidgets);
 

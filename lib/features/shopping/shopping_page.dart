@@ -13,6 +13,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -384,7 +385,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     ),
                   ),
                 if (plan.isNotEmpty) const SizedBox(height: 2),
-                const Divider(height: 1),
+                const M3EDivider(),
                 // 下一级：清单本身，缩进一层挂在「本单」底下
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 8, 6),
@@ -499,63 +500,66 @@ class _ShoppingPageState extends State<ShoppingPage> {
               ' · 还差 ' +
               formatQtyCoarse(left, s.unit) +
               (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!);
-    // 这一行故意留着 Material 的 CheckboxListTile：它靠 title 的删除线
-    // 表示"已买"，副标题还是两行两色的（数量 + 还差多少），M3E 的列表项
-    // 只收一行纯文字，换过去这两件事都会丢。外面套一层透明 Material 是
-    // 因为卡片现在是 M3E 的 DecoratedBox，Material 的 ListTile 落在带底色的
-    // DecoratedBox 里会报"水波纹可能看不见"的断言。
-    return Material(
-      type: MaterialType.transparency,
-      child: CheckboxListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        value: s.checked,
-        onChanged: (v) => appDb.toggleShopping(s.id, v ?? false),
-        title: Text(
-          s.name,
-          style: s.checked
-              ? TextStyle(
-                  decoration: TextDecoration.lineThrough,
-                  color: scheme.outline,
-                )
-              : null,
-        ),
-        subtitle: qty.isEmpty && leftText == null
-            ? null
-            : Column(
+    // 勾选框 + 两行文字 + 右侧两个按钮，自己拼一行。
+    // 之前这里用的是 Material 的 CheckboxListTile（靠 title 删除线表示"已买"、
+    // 副标题两行两色），M3E 的列表项只收一行纯文字，索性换成 M3ECheckbox：
+    // 它的 label 也算在点击热区里，点名字就能勾。
+    return Row(
+      children: [
+        Expanded(
+          child: M3ECheckbox(
+            value: s.checked,
+            onChanged: (v) => appDb.toggleShopping(s.id, v ?? false),
+            label: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  Text(
+                    s.name,
+                    style: s.checked
+                        ? TextStyle(
+                            decoration: TextDecoration.lineThrough,
+                            color: scheme.outline,
+                          )
+                        : null,
+                  ),
                   if (qty.isNotEmpty)
-                    Text(qty, style: TextStyle(color: scheme.onSurfaceVariant)),
+                    Text(
+                      qty,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   if (leftText != null)
                     Text(
                       leftText,
                       style: TextStyle(
+                        fontSize: 12,
                         color: scheme.tertiary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                 ],
               ),
-        secondary: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIconButton(
-              dense: true,
-              tooltip: '改数量',
-              onPressed: () => _editItem(s),
-              icon: const Icon(Icons.edit_outlined),
             ),
-            AppIconButton(
-              dense: true,
-              tooltip: '删掉这一项',
-              onPressed: () => _deleteItem(s),
-              icon: const Icon(Icons.close),
-            ),
-          ],
+          ),
         ),
-      ),
+        AppIconButton(
+          dense: true,
+          tooltip: '改数量',
+          onPressed: () => _editItem(s),
+          icon: const Icon(Icons.edit_outlined),
+        ),
+        AppIconButton(
+          dense: true,
+          tooltip: '删掉这一项',
+          onPressed: () => _deleteItem(s),
+          icon: const Icon(Icons.close),
+        ),
+      ],
     );
   }
 }

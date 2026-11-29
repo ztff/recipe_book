@@ -15,6 +15,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -599,7 +600,7 @@ class _StepBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
+    return M3ETooltip(
       message: tooltip,
       child: InkResponse(
         onTap: onPressed,

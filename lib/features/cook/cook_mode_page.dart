@@ -120,7 +120,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
                       ],
                     ),
                   ),
-                  const Divider(height: 1),
+                  const M3EDivider(),
                   Flexible(
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),

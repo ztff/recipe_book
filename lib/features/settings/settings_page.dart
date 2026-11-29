@@ -12,6 +12,7 @@ import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_surfaces.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 设置首页：只放统计和分组入口，具体项目各自进二级页。
 ///
@@ -118,7 +119,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const AppearanceSettingsPage()),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.soup_kitchen_outlined),
                   title: const Text('烹饪模式'),
@@ -126,7 +127,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const CookSettingsPage()),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.tab_outlined),
                   title: const Text('底部导航栏'),
@@ -135,7 +136,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const NavOrderSettingsPage()),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.storage_outlined),
                   title: const Text('数据与备份'),
@@ -147,7 +148,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const DataSettingsPage()),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.document_scanner_outlined),
                   title: const Text('识别'),
@@ -155,7 +156,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const RecognitionSettingsPage()),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.info_outline),
                   title: const Text('关于'),

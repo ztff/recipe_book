@@ -136,7 +136,7 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                     ],
                   ),
-                  const VerticalDivider(width: 1),
+                  const M3EDivider(axis: M3EDividerAxis.vertical),
                   Expanded(
                     child: IndexedStack(index: index, children: pages),
                   ),

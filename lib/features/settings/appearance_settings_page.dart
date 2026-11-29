@@ -62,7 +62,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                     runSpacing: 8,
                     children: [
                       for (var i = 0; i < kSeedColors.length; i++)
-                        Tooltip(
+                        M3ETooltip(
                           message: kSeedColors[i].$2,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(20),
@@ -87,7 +87,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
+                const M3EDivider(),
                 AppListTile(
                   leading: const Icon(Icons.format_size),
                   title: Text('字号  ' + (s.textScale * 100).round().toString() + '%'),
@@ -96,7 +96,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 // 所以拿出来单独占一行，铺满整个卡片宽度。
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Slider(
+                  child: M3ESlider(
                     value: s.textScale,
                     min: 0.85,
                     max: 1.35,
