@@ -13,6 +13,7 @@ import '../../data/backup.dart';
 import '../../data/seed.dart';
 import '../../main.dart';
 import 'settings_common.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
@@ -191,8 +192,8 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         title: const Text('重置为示例菜谱？'),
         content: const Text('会删掉现有全部菜谱、记录、采购清单和图片文件。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('重置')),
+          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('重置')),
         ],
       ),
     );
@@ -219,8 +220,8 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         title: const Text('清空全部数据？'),
         content: const Text('菜谱、做菜记录、采购清单都会被删除，图片文件也会清掉。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
+          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
         ],
       ),
     );

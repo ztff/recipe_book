@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants.dart';
 import '../../data/db.dart';
 import '../../main.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -116,18 +117,18 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
           ),
           actions: [
             if (row != null && !row.builtin)
-              TextButton(
+              AppTextButton(
                 onPressed: () {
                   appDb.deleteIngredientRule(row.id);
                   Navigator.of(ctx).pop(false);
                 },
                 child: Text('删除', style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
               ),
-            TextButton(
+            AppTextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
               child: const Text('取消'),
             ),
-            FilledButton(
+            AppFilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('保存'),
             ),
@@ -154,11 +155,11 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
         title: const Text('恢复内置规则？'),
         content: const Text('你新增和改过的规则都会丢掉，回到出厂状态。'),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('取消'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => Navigator.pop(c, true),
             child: const Text('恢复'),
           ),

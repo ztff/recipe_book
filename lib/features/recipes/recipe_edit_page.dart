@@ -22,6 +22,7 @@ import '../../data/db.dart';
 import '../../data/ocr_raw_store.dart';
 import '../../main.dart';
 import '../../widgets/cover_actions.dart';
+import '../../widgets/app_buttons.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -360,7 +361,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           ),
         ),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: text));
               if (c.mounted) Navigator.pop(c);
@@ -368,7 +369,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
             },
             child: const Text('复制全部'),
           ),
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('关闭')),
+          AppTextButton(onPressed: () => Navigator.pop(c), child: const Text('关闭')),
         ],
       ),
     );
@@ -771,7 +772,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     )
                   : const Icon(Icons.document_scanner_outlined),
             ),
-          TextButton(onPressed: _save, child: const Text('保存')),
+          AppTextButton(onPressed: _save, child: const Text('保存')),
         ],
       ),
       body: CustomScrollView(
@@ -986,7 +987,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.tonal(onPressed: _addTag, child: const Text('加')),
+                  AppFilledButton.tonal(onPressed: _addTag, child: const Text('加')),
                 ],
               ),
               if (_tags.isNotEmpty)
@@ -1011,12 +1012,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   const SizedBox(width: 6),
                   Text('食材', style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
-                  TextButton.icon(
+                  AppTextButton.icon(
                     onPressed: _applyRulesToForm,
                     icon: const Icon(Icons.auto_fix_high, size: 18),
                     label: const Text('整理'),
                   ),
-                  TextButton.icon(
+                  AppTextButton.icon(
                     onPressed: () => setState(() => _ings.add(_IngEdit())),
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('加一行'),
@@ -1031,7 +1032,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   const SizedBox(width: 6),
                   Text('步骤', style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
-                  TextButton.icon(
+                  AppTextButton.icon(
                     onPressed: () => setState(() => _steps.add(_StepEdit())),
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('加一步'),
@@ -1262,7 +1263,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               ),
             Row(
               children: [
-                TextButton.icon(
+                AppTextButton.icon(
                   onPressed: () => _pickStepImage(index),
                   icon: const Icon(Icons.image_outlined, size: 16),
                   label: Text(
@@ -1408,7 +1409,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton(
+                    AppFilledButton(
                       onPressed: () {
                         final t = typed.trim();
                         if (t.isNotEmpty) Navigator.of(ctx).pop(t);
@@ -1488,11 +1489,11 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           ],
         ),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('取消'),
           ),
-          FilledButton(
+          AppFilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('确定'),
           ),

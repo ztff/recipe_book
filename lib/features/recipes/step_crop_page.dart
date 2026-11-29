@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 框一张图（步骤配图 / 封面）。
 ///
@@ -186,7 +187,7 @@ class _StepCropPageState extends State<StepCropPage> {
           widget.title ?? ('第 ' + (widget.stepIndex + 1).toString() + ' 步配图'),
         ),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.of(context).pop<Rect?>(Rect.zero),
             child: const Text('不要这张'),
           ),
@@ -323,12 +324,12 @@ class _StepCropPageState extends State<StepCropPage> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const Spacer(),
-                      OutlinedButton(
+                      AppOutlinedButton(
                         onPressed: _resetToAuto,
                         child: const Text('用自动的'),
                       ),
                       const SizedBox(width: 10),
-                      FilledButton(
+                      AppFilledButton(
                         onPressed: () {
                           final off = _lastOffset;
                           final t = math.min(_worldTop(off), _worldBottom(off));

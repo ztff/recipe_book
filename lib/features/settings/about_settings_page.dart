@@ -5,6 +5,7 @@ import '../../core/paths.dart';
 import '../../core/update_checker.dart';
 import '../../main.dart';
 import 'settings_common.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 关于：版本、获取更新、离线说明、数据路径。
 class AboutSettingsPage extends StatefulWidget {
@@ -66,7 +67,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                      TextButton(
+                      AppTextButton(
                         onPressed: _openRelease,
                         child: const Text('获取更新'),
                       ),

@@ -11,6 +11,7 @@ import 'random_pick_sheet.dart';
 import 'shopping_flow.dart';
 import 'shopping_page.dart';
 import 'shopping_plan.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -140,7 +141,7 @@ class _PickTabPageState extends State<PickTabPage> {
         title: const Text('选菜'),
         actions: [
           if (_servings.isNotEmpty)
-            TextButton(
+            AppTextButton(
               onPressed: () => setState(() {
                 _servings.clear();
                 _names.clear();
@@ -227,12 +228,12 @@ class _PickTabPageState extends State<PickTabPage> {
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
-                TextButton(
+                AppTextButton(
                   onPressed: _servings.isEmpty ? null : () => _submit(append: true),
                   child: const Text('追加'),
                 ),
                 const SizedBox(width: 4),
-                FilledButton.icon(
+                AppFilledButton.icon(
                   onPressed: _servings.isEmpty ? null : () => _submit(append: false),
                   icon: const Icon(Icons.receipt_long_outlined),
                   label: const Text('生成清单'),
@@ -265,7 +266,7 @@ class _PickTabPageState extends State<PickTabPage> {
           const SizedBox(width: 8),
           SizedBox(
             height: 46,
-            child: OutlinedButton.icon(
+            child: AppOutlinedButton.icon(
               onPressed: requestRecipeSearch,
               icon: const Icon(Icons.search, size: 18),
               label: const Text('搜菜谱'),
@@ -344,7 +345,7 @@ class _PickTabPageState extends State<PickTabPage> {
           const SizedBox(height: 10),
           Text('还没有菜谱', style: TextStyle(color: scheme.outline)),
           const SizedBox(height: 10),
-          TextButton(
+          AppTextButton(
             onPressed: requestRecipeSearch,
             child: const Text('去记一道菜'),
           ),

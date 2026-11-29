@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import './app_buttons.dart';
 
 /// 点开图片看大图，支持双指缩放。
 Future<void> showPhotoViewer(
@@ -38,7 +39,7 @@ Future<void> showPhotoViewer(
                 style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('关闭'),
           ),

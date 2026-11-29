@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/paths.dart';
 import 'step_crop_page.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 识别完成后让用户过一眼自动截的配图，不满意的可以重新框。
 ///
@@ -175,7 +176,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
               ),
             ),
             const SizedBox(width: 8),
-            TextButton(
+            AppTextButton(
               onPressed: _busy ? null : _adjustCover,
               child: Text(name == null ? '框选' : '调整'),
             ),
@@ -240,7 +241,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
       appBar: AppBar(
         title: const Text('检查配图'),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: _busy ? null : () => Navigator.of(context).pop(_crops),
             child: const Text('完成'),
           ),
@@ -331,7 +332,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                         const SizedBox(width: 8),
                         Column(
                           children: [
-                            TextButton(
+                            AppTextButton(
                               onPressed: _busy ? null : () => _adjust(idx),
                               child: Text(name == null ? '框选' : '调整'),
                             ),

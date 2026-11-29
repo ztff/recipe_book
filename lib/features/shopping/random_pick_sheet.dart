@@ -7,6 +7,7 @@ import '../../core/paths.dart';
 import '../../core/random_pick.dart';
 import '../../data/db.dart';
 import '../../main.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 「今天吃什么」：按口味权重随机挑几道，挑完可以直接拿去生成清单。
 ///
@@ -201,13 +202,13 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
             const SizedBox(height: 10),
             Row(
               children: [
-                TextButton.icon(
+                AppTextButton.icon(
                   onPressed: empty ? null : () => _roll(avoidLast: true),
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('换一批'),
                 ),
                 const Spacer(),
-                FilledButton(
+                AppFilledButton(
                   onPressed: empty ? null : () => Navigator.of(context).pop(_result),
                   child: const Text('就这些'),
                 ),

@@ -8,6 +8,7 @@ import '../recipes/recipe_detail_page.dart';
 import 'random_pick_sheet.dart';
 import 'shopping_flow.dart';
 import 'shopping_plan.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -142,8 +143,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
         title: const Text('清空整张清单？'),
         content: const Text('清空后可以重新选菜生成。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
+          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
         ],
       ),
     );
@@ -195,13 +196,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        FilledButton.icon(
+                        AppFilledButton.icon(
                           onPressed: _backToPick,
                           icon: const Icon(Icons.add),
                           label: const Text('去选菜'),
                         ),
                         const SizedBox(width: 10),
-                        OutlinedButton.icon(
+                        AppOutlinedButton.icon(
                           onPressed: _roll,
                           icon: const Icon(Icons.casino_outlined),
                           label: const Text('今天吃什么'),
@@ -244,7 +245,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ),
-                    FilledButton.icon(
+                    AppFilledButton.icon(
                       onPressed: _backToPick,
                       icon: const Icon(Icons.add),
                       label: const Text('继续加菜'),
@@ -385,7 +386,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             style: TextStyle(color: scheme.outline),
                           ),
                           const Spacer(),
-                          TextButton.icon(
+                          AppTextButton.icon(
                             onPressed: _addItem,
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('加一项'),
@@ -650,8 +651,8 @@ class _ItemDialogState extends State<_ItemDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
-        FilledButton(onPressed: _submit, child: const Text('好')),
+        AppTextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        AppFilledButton(onPressed: _submit, child: const Text('好')),
       ],
     );
   }

@@ -9,6 +9,7 @@ import '../../widgets/recipe_card.dart';
 import '../shopping/shopping_actions.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
+import '../../widgets/app_buttons.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -274,7 +275,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                             Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
                             const SizedBox(height: 12),
                             if (all.isEmpty)
-                              FilledButton.icon(
+                              AppFilledButton.icon(
                                 onPressed: () => _openEditor(),
                                 icon: const Icon(Icons.add),
                                 label: const Text('记第一道菜'),

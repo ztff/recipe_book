@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/lan_share.dart';
 import '../../data/lan_payload.dart';
 import '../../main.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 「发给附近设备」面板：找同一 Wi-Fi 下开着接收的本应用，点一下就把这道菜送过去。
 Future<void> showLanShareSheet(
@@ -166,7 +167,7 @@ class _LanShareSheetState extends State<_LanShareSheet> {
             if (_sentTo == null && _sending == null && !_scanning && _devices.isNotEmpty)
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton.icon(
+                child: AppTextButton.icon(
                   onPressed: _scan,
                   icon: const Icon(Icons.refresh),
                   label: const Text('重新找'),

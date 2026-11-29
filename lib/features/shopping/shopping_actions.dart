@@ -4,6 +4,7 @@ import '../../core/servings_scale.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import 'shopping_plan.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 「把这一道菜加到采购清单」——列表长按、详情页按钮共用。
 ///
@@ -115,16 +116,16 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('取消'),
         ),
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.of(context)
               .pop((servings: _servings, append: false)),
           child: const Text('替换'),
         ),
-        FilledButton(
+        AppFilledButton(
           onPressed: () =>
               Navigator.of(context).pop((servings: _servings, append: true)),
           child: const Text('追加'),

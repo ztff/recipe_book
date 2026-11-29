@@ -14,6 +14,7 @@ import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
 import 'recipe_edit_page.dart';
 import 'lan_share_sheet.dart';
+import '../../widgets/app_buttons.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -70,8 +71,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         title: const Text('删除这道菜？'),
         content: const Text('食材、步骤和做菜记录会一起删掉，不能恢复。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除')),
+          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('删除')),
         ],
       ),
     );
@@ -229,16 +230,15 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(
           children: [
-            OutlinedButton.icon(
+            AppOutlinedButton.icon(
               onPressed: () => addRecipeToShopping(context, r),
               icon: const Icon(Icons.add_shopping_cart),
               label: const Text('加清单'),
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 52)),
+              height: 52,
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: FilledButton.icon(
+              child: AppFilledButton.icon(
                 onPressed: d.steps.isEmpty
                     ? null
                     : () async {
@@ -249,8 +249,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                       },
                 icon: const Icon(Icons.local_fire_department),
                 label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52)),
+                height: 52,
               ),
             ),
           ],

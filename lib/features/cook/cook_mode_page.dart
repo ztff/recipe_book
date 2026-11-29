@@ -14,6 +14,7 @@ import '../../core/servings_scale.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../data/db.dart';
 import '../../main.dart';
+import '../../widgets/app_buttons.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -495,7 +496,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
                 const SizedBox(height: 12),
                 const Text('这道菜还没有步骤'),
                 const SizedBox(height: 12),
-                FilledButton(
+                AppFilledButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('返回'),
                 ),
@@ -591,7 +592,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
               child: Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AppOutlinedButton.icon(
                       onPressed: _index == 0 ? null : () => _goto(_index - 1),
                       icon: const Icon(Icons.chevron_left),
                       label: const Text('上一步'),
@@ -600,12 +601,12 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
                   const SizedBox(width: 10),
                   Expanded(
                     child: _index == _steps.length - 1
-                        ? FilledButton.icon(
+                        ? AppFilledButton.icon(
                             onPressed: _finish,
                             icon: const Icon(Icons.check),
                             label: const Text('做完了'),
                           )
-                        : FilledButton.icon(
+                        : AppFilledButton.icon(
                             onPressed: () => _goto(_index + 1),
                             icon: const Icon(Icons.chevron_right),
                             label: const Text('下一步'),
@@ -678,7 +679,7 @@ class _RateDialogState extends State<_RateDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppTextButton(
           // 跳过 = 这次不评价：记一次「做过」，但不写分数，
           // 否则 0 分会被当成有效评分算进平均分。
           onPressed: () => Navigator.pop<({int? rating, String? note})>(
@@ -687,7 +688,7 @@ class _RateDialogState extends State<_RateDialog> {
           ),
           child: const Text('跳过'),
         ),
-        FilledButton(
+        AppFilledButton(
           onPressed: () => Navigator.pop<({int? rating, String? note})>(
             context,
             (

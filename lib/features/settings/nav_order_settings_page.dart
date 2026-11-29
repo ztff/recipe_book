@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/nav_pages.dart';
+import '../../widgets/app_buttons.dart';
 
 /// 设置 → 底部导航栏：用上下箭头调四个 tab 的先后。
 ///
@@ -80,7 +81,7 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
+          AppOutlinedButton.icon(
             onPressed: atDefault ? null : _reset,
             icon: const Icon(Icons.restore),
             // 顺序照 kDefaultNavOrder 拼，将来默认顺序变了这里不会说错话
