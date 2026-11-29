@@ -15,6 +15,11 @@ if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
+// 测试包开关：构建前设 RECIPE_TEST_APP=1，就会换成测试包名和应用名，
+// 可以和正式包同时装在一台手机上做对比，彼此数据互不影响。
+// 正式构建不设这个变量，包名保持 com.yg.recipe_book 不变。
+val testApp = System.getenv("RECIPE_TEST_APP") == "1"
+
 android {
     namespace = "com.yg.recipe_book"
     compileSdk = flutter.compileSdkVersion
@@ -29,7 +34,9 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.yg.recipe_book"
+        applicationId = if (testApp) "com.yg.recipe_book.test" else "com.yg.recipe_book"
+        // 桌面上的名字也分开，装两台时一眼能认出哪个是测试包
+        manifestPlaceholders["appLabel"] = if (testApp) "食谱M3E测试" else "我的食谱"
         // ONNX Runtime 的 AAR 自带四个架构的 .so（约 98MB），
         // 不按构建目标裁掉会让每个 APK 都背上全部架构。
         //
