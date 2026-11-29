@@ -16,6 +16,7 @@ import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_selects.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -655,31 +656,27 @@ class _ItemDialogState extends State<_ItemDialog> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _unit.isEmpty ? null : _unit,
-                    decoration: const InputDecoration(labelText: '单位'),
+                  child: AppSelectField<String>(
+                    label: '单位',
+                    value: _unit,
                     items: [
-                      const DropdownMenuItem<String>(
-                        value: null,
-                        child: Text('不填'),
-                      ),
-                      for (final u in kUnits)
-                        DropdownMenuItem<String>(value: u, child: Text(u)),
+                      ('', '不填'),
+                      for (final u in kUnits) (u, u),
                     ],
-                    onChanged: (v) => setState(() => _unit = v ?? ''),
+                    onChanged: (v) => setState(() => _unit = v),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            DropdownButtonFormField<int>(
-              initialValue: _group,
-              decoration: const InputDecoration(labelText: '归到哪一组'),
+            AppSelectField<int>(
+              label: '归到哪一组',
+              value: _group,
               items: [
                 for (var i = 0; i < _groupNames.length; i++)
-                  DropdownMenuItem<int>(value: i, child: Text(_groupNames[i])),
+                  (i, _groupNames[i]),
               ],
-              onChanged: (v) => setState(() => _group = v ?? 0),
+              onChanged: (v) => setState(() => _group = v),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),

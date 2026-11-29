@@ -31,6 +31,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_selects.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -877,26 +878,20 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _cuisine,
-                      decoration: const InputDecoration(labelText: '菜系'),
-                      items: [
-                        for (final c in _cuisineOptions)
-                          DropdownMenuItem(value: c, child: Text(c)),
-                      ],
-                      onChanged: (v) => setState(() => _cuisine = v ?? '家常'),
+                    child: AppSelectField<String>(
+                      label: '菜系',
+                      value: _cuisine,
+                      items: [for (final c in _cuisineOptions) (c, c)],
+                      onChanged: (v) => setState(() => _cuisine = v),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _taste,
-                      decoration: const InputDecoration(labelText: '口味'),
-                      items: [
-                        for (final t in _tasteOptions)
-                          DropdownMenuItem(value: t, child: Text(t)),
-                      ],
-                      onChanged: (v) => setState(() => _taste = v ?? '咸鲜'),
+                    child: AppSelectField<String>(
+                      label: '口味',
+                      value: _taste,
+                      items: [for (final t in _tasteOptions) (t, t)],
+                      onChanged: (v) => setState(() => _taste = v),
                     ),
                   ),
                 ],
@@ -941,13 +936,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               const SizedBox(height: 16),
               Text('总用时（分钟）', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 6),
-              DropdownButtonFormField<int>(
-                initialValue: _minuteOptions.contains(_minutes) ? _minutes : null,
+              AppSelectField<int>(
+                label: '总用时',
+                value: _minuteOptions.contains(_minutes) ? _minutes : 30,
                 items: [
-                  for (final m in _minuteOptions)
-                    DropdownMenuItem(value: m, child: Text(m.toString() + ' 分钟')),
+                  for (final m in _minuteOptions) (m, m.toString() + ' 分钟'),
                 ],
-                onChanged: (v) => setState(() => _minutes = v ?? 30),
+                onChanged: (v) => setState(() => _minutes = v),
               ),
               const SizedBox(height: 16),
               Text('几人份', style: Theme.of(context).textTheme.labelLarge),
@@ -964,16 +959,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ),
                   // 数据层允许到 20（导入的菜谱常有 8、10 人份）。只给 1~6 的话
                   // 打开 8 人份的菜谱一个都不选中，也改不回去。
-                  DropdownButton<int>(
-                    value: _servings >= 7 ? _servings.clamp(7, 20) : null,
-                    hint: const Text('更多'),
+                  // 0 = 「没选」，只用来让这一项显示成「更多」。
+                  AppSelectInline<int>(
+                    value: _servings >= 7 ? _servings.clamp(7, 20) : 0,
+                    hint: '更多',
                     items: [
-                      for (var i = 7; i <= 20; i++)
-                        DropdownMenuItem(value: i, child: Text(i.toString() + ' 人')),
+                      for (var i = 7; i <= 20; i++) (i, i.toString() + ' 人'),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _servings = v);
-                    },
+                    onChanged: (v) => setState(() => _servings = v),
                   ),
                 ],
               ),

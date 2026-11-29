@@ -14,6 +14,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_selects.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -159,18 +160,18 @@ class _RecipeListPageState extends State<RecipeListPage> {
         context,
         title: '我的食谱',
         actions: [
-          PopupMenuButton<String>(
-            tooltip: '排序',
+          AppMenuButton<String>(
             icon: const Icon(Icons.sort),
-            initialValue: _sort,
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'recent', child: Text('最近更新')),
-              PopupMenuItem(value: 'cook', child: Text('做得多')),
-              PopupMenuItem(value: 'fast', child: Text('用时短')),
-              PopupMenuItem(value: 'rating', child: Text('评分高')),
-              PopupMenuItem(value: 'name', child: Text('按名称')),
+            tooltip: '排序',
+            selectedValue: _sort,
+            items: const [
+              ('recent', '最近更新'),
+              ('cook', '做得多'),
+              ('fast', '用时短'),
+              ('rating', '评分高'),
+              ('name', '按名称'),
             ],
+            onSelected: (v) => setState(() => _sort = v),
           ),
         ],
       ),

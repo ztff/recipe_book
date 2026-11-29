@@ -6,6 +6,7 @@ import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_selects.dart';
 
 /// 外观与列表：主题模式、主题色、字号、列表默认排序。
 class AppearanceSettingsPage extends StatefulWidget {
@@ -121,16 +122,10 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   .firstWhere((o) => o.$1 == s.defaultSort,
                       orElse: () => kSortOptions.first)
                   .$2),
-              trailing: DropdownButton<String>(
+              trailing: AppSelectInline<String>(
                 value: s.defaultSort,
-                underline: const SizedBox.shrink(),
-                items: [
-                  for (final o in kSortOptions)
-                    DropdownMenuItem(value: o.$1, child: Text(o.$2)),
-                ],
-                onChanged: (v) {
-                  if (v != null) _apply(s.copyWith(defaultSort: v));
-                },
+                items: kSortOptions,
+                onChanged: (v) => _apply(s.copyWith(defaultSort: v)),
               ),
             ),
           ),

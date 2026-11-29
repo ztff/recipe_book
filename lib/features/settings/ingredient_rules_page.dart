@@ -11,6 +11,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_selects.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -185,13 +186,15 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
         context,
         title: '识别规则',
         actions: [
-          PopupMenuButton<String>(
+          AppMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: '更多',
+            items: const [
+              ('reset', '恢复内置规则'),
+            ],
             onSelected: (v) {
               if (v == 'reset') _reset();
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'reset', child: Text('恢复内置规则')),
-            ],
           ),
         ],
       ),
