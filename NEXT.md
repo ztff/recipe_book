@@ -69,8 +69,10 @@
 5. `shopping_page` / `pick_tab_page` 底栏 `Material` → `DecoratedBox` + 顶部 `outlineVariant` 细线；采购清单 `_itemTile` 重排成一行（`AppTappable` 整行 + `M3ECheckbox` + 名称 + 数量 + 铅笔 + ×）；份量行 `SizedBox(26)` → `ConstrainedBox(minHeight: 26)`（135% 下会被压扁）
 6. `recipe_list_page` / `ingredient_rules_page` 横滑 chips 包 `AppEdgeFade`：**先用 `ShaderMask(dstIn)` 实拍完全看不出效果**，改成右侧 40dp「透明 → `colorScheme.surface`」覆盖层才可见
 7. `core/theme.dart` 删掉 `inputDecorationTheme`（场上已无 Material 输入框）
-8. 校验：`flutter analyze` 0 error（6 条 `core/` 里的历史 info）、`flutter test` 217 全绿、x64 包上 `medium_phone` 按 100% / 135% 两档复看
-9. 版本 1.7.43+79
+8. 详情页状态栏：这一页没有 `AppBar`，也就没人声明状态栏样式，图标一直留在「白色」——压在米色页头上基本看不见。改成 `AnnotatedRegion<SystemUiOverlayStyle>`：`_CoverHeaderDelegate` 每帧按 `t` 回报「现在是不是压在图上」，外层再用 post-frame 切 `light` / `dark`（不能在 build 里直接 setState）
+9. 胶囊文字发灰：M3E 把 `onPressed == null` 当禁用态，标签色压到 38% 白；而调用点传的 leading `Icon` 自带颜色不受影响，于是「图标深、文字浅」两截色。修法：`app_chips.dart` 里展示用的 `AppAssistChip` / 无回调的 `AppChoiceChip` 给一个空回调按正常态上色，外面包 `IgnorePointer` 让它点不动、也不出水波纹
+10. 校验：`flutter analyze` 0 error、`flutter test` 217 全绿、x64 包上 `medium_phone` 按 100% / 135% 两档复看
+11. 版本 1.7.43+79
 
 留在下一版：
 

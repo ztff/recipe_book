@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants.dart';
@@ -38,6 +39,19 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   int? _servingsOverride;
 
   int get _shownServings => _servingsOverride ?? _detail?.recipe.servings ?? 2;
+
+  /// 有封面图、且封面还没收起来时，状态栏压在图上，要用白色图标；
+  /// 收起后（或者根本没图）回到深色图标。不自己声明的话，页面没有
+  /// AppBar 就没人管状态栏样式，会留成白色图标压在米色底上 ── 看不见。
+  bool _lightStatusIcons = false;
+
+  void _syncStatusIcons(bool light) {
+    if (_lightStatusIcons == light) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _lightStatusIcons == light) return;
+      setState(() => _lightStatusIcons = light);
+    });
+  }
 
   @override
   void initState() {
@@ -110,188 +124,194 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     final scheme = Theme.of(context).colorScheme;
     final hasImage = r.imagePath != null && r.imagePath!.isNotEmpty;
     // 底栏（加清单 / 开始烹饪）内容高 52 + 上下 8/12，提示条要让开这 72。
-    return AppBottomBarInset(
-      height: 72,
-      child: Scaffold(
-        body: CustomScrollView(
-          slivers: [
-            // 1.7.43 起不再用 Material 的 SliverAppBar。封面要的效果是
-            // 「图铺在顶栏下面、上滑收成一条」，这里用一个自己写的
-            // SliverPersistentHeader 实现：图在最底层，上面盖一层随滚动加深的
-            // 面色 + 顶栏内容，收起后就是一条实底顶栏。
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _CoverHeaderDelegate(
-                imagePath: hasImage ? imageFullPath(r.imagePath!) : null,
-                title: r.name,
-                topInset: MediaQuery.paddingOf(context).top,
-                surface: scheme.surface,
-                onSurface: scheme.onSurface,
-                onSurfaceVariant: scheme.onSurfaceVariant,
-                placeholder: scheme.surfaceContainerHighest,
-                onBack: () => Navigator.of(context).maybePop(),
-                onShare: () => showLanShareSheet(
-                  context,
-                  recipeId: widget.recipeId,
-                  recipeName: r.name,
-                ),
-                onEdit: _edit,
-                onDelete: _delete,
-                onCoverTap: hasImage
-                    ? () => showPhotoViewer(
-                        context,
-                        imageFullPath(r.imagePath!),
-                        caption: r.name,
-                      )
-                    : null,
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          r.name,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                      ),
-                    ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _lightStatusIcons
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: AppBottomBarInset(
+        height: 72,
+        child: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              // 1.7.43 起不再用 Material 的 SliverAppBar。封面要的效果是
+              // 「图铺在顶栏下面、上滑收成一条」，这里用一个自己写的
+              // SliverPersistentHeader 实现：图在最底层，上面盖一层随滚动加深的
+              // 面色 + 顶栏内容，收起后就是一条实底顶栏。
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _CoverHeaderDelegate(
+                  imagePath: hasImage ? imageFullPath(r.imagePath!) : null,
+                  title: r.name,
+                  topInset: MediaQuery.paddingOf(context).top,
+                  surface: scheme.surface,
+                  onSurface: scheme.onSurface,
+                  onSurfaceVariant: scheme.onSurfaceVariant,
+                  placeholder: scheme.surfaceContainerHighest,
+                  onBack: () => Navigator.of(context).maybePop(),
+                  onShare: () => showLanShareSheet(
+                    context,
+                    recipeId: widget.recipeId,
+                    recipeName: r.name,
                   ),
-                  if (r.description != null && r.description!.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      r.description!,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _Meta(icon: Icons.restaurant, text: r.cuisine),
-                      _Meta(
-                        icon: Icons.local_fire_department_outlined,
-                        text: r.taste,
-                      ),
-                      _Meta(
-                        icon: Icons.schedule,
-                        text: r.minutes.toString() + ' 分钟',
-                      ),
-                      _Meta(
-                        icon: Icons.trending_up,
-                        text: difficultyLabel(r.difficulty),
-                      ),
-                      _Meta(
-                        icon: Icons.people_outline,
-                        text: _shownServings.toString() + ' 人份',
-                      ),
-                      if (r.kind.isNotEmpty)
-                        _Meta(
-                          icon: Icons.local_dining_outlined,
-                          text: dishKindLabel(
-                            dishKindFromCode(r.kind) ?? DishKind.unknown,
+                  onEdit: _edit,
+                  onDelete: _delete,
+                  onCoverTap: hasImage
+                      ? () => showPhotoViewer(
+                          context,
+                          imageFullPath(r.imagePath!),
+                          caption: r.name,
+                        )
+                      : null,
+                  onLightBarChanged: _syncStatusIcons,
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            r.name,
+                            style: Theme.of(context).textTheme.headlineSmall,
                           ),
                         ),
-                      if (r.cookCount > 0)
-                        _Meta(
-                          icon: Icons.repeat,
-                          text: '做过 ' + r.cookCount.toString() + ' 次',
-                        ),
-                    ],
-                  ),
-                  if (r.tags.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final t in r.tags) AppAssistChip(label: Text(t)),
                       ],
                     ),
-                  ],
-                  const SizedBox(height: 20),
-                  _sectionTitle(
-                    context,
-                    '食材',
-                    icon: Icons.egg_alt_outlined,
-                    trailing: _servingsStepper(context, d),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._ingredientGroups(context, d),
-                  const SizedBox(height: 20),
-                  _sectionTitle(
-                    context,
-                    '步骤',
-                    icon: Icons.format_list_numbered,
-                  ),
-                  const SizedBox(height: 8),
-                  ..._stepTiles(context, d),
-                  if (r.tips != null && r.tips!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    if (r.description != null && r.description!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        r.description!,
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _Meta(icon: Icons.restaurant, text: r.cuisine),
+                        _Meta(
+                          icon: Icons.local_fire_department_outlined,
+                          text: r.taste,
+                        ),
+                        _Meta(
+                          icon: Icons.schedule,
+                          text: r.minutes.toString() + ' 分钟',
+                        ),
+                        _Meta(
+                          icon: Icons.trending_up,
+                          text: difficultyLabel(r.difficulty),
+                        ),
+                        _Meta(
+                          icon: Icons.people_outline,
+                          text: _shownServings.toString() + ' 人份',
+                        ),
+                        if (r.kind.isNotEmpty)
+                          _Meta(
+                            icon: Icons.local_dining_outlined,
+                            text: dishKindLabel(
+                              dishKindFromCode(r.kind) ?? DishKind.unknown,
+                            ),
+                          ),
+                        if (r.cookCount > 0)
+                          _Meta(
+                            icon: Icons.repeat,
+                            text: '做过 ' + r.cookCount.toString() + ' 次',
+                          ),
+                      ],
+                    ),
+                    if (r.tags.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final t in r.tags) AppAssistChip(label: Text(t)),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 20),
                     _sectionTitle(
                       context,
-                      '小贴士',
-                      icon: Icons.lightbulb_outline,
+                      '食材',
+                      icon: Icons.egg_alt_outlined,
+                      trailing: _servingsStepper(context, d),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        r.tips!.trim(),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
-                  ],
-                  if (d.logs.isNotEmpty) ...[
+                    ..._ingredientGroups(context, d),
                     const SizedBox(height: 20),
-                    _sectionTitle(context, '做过的记录', icon: Icons.history),
+                    _sectionTitle(
+                      context,
+                      '步骤',
+                      icon: Icons.format_list_numbered,
+                    ),
                     const SizedBox(height: 8),
-                    for (final log in d.logs.take(5)) _logTile(context, log),
-                  ],
-                ]),
-              ),
-            ),
-          ],
-        ),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            children: [
-              AppOutlinedButton.icon(
-                onPressed: () => addRecipeToShopping(context, r),
-                icon: const Icon(Icons.add_shopping_cart),
-                label: const Text('加清单'),
-                height: 52,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppFilledButton.icon(
-                  onPressed: d.steps.isEmpty
-                      ? null
-                      : () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => CookModePage(detail: d),
-                            ),
-                          );
-                          if (mounted) _reload();
-                        },
-                  icon: const Icon(Icons.local_fire_department),
-                  label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
-                  height: 52,
+                    ..._stepTiles(context, d),
+                    if (r.tips != null && r.tips!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _sectionTitle(
+                        context,
+                        '小贴士',
+                        icon: Icons.lightbulb_outline,
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          r.tips!.trim(),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                    if (d.logs.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      _sectionTitle(context, '做过的记录', icon: Icons.history),
+                      const SizedBox(height: 8),
+                      for (final log in d.logs.take(5)) _logTile(context, log),
+                    ],
+                  ]),
                 ),
               ),
             ],
+          ),
+          bottomNavigationBar: SafeArea(
+            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(
+              children: [
+                AppOutlinedButton.icon(
+                  onPressed: () => addRecipeToShopping(context, r),
+                  icon: const Icon(Icons.add_shopping_cart),
+                  label: const Text('加清单'),
+                  height: 52,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppFilledButton.icon(
+                    onPressed: d.steps.isEmpty
+                        ? null
+                        : () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => CookModePage(detail: d),
+                              ),
+                            );
+                            if (mounted) _reload();
+                          },
+                    icon: const Icon(Icons.local_fire_department),
+                    label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
+                    height: 52,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -576,6 +596,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.onEdit,
     required this.onDelete,
     this.onCoverTap,
+    this.onLightBarChanged,
   });
 
   final String? imagePath;
@@ -590,6 +611,9 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onCoverTap;
+
+  /// 顶栏底色在「图」和「实底」之间切换时通知外层换状态栏图标色。
+  final ValueChanged<bool>? onLightBarChanged;
 
   static const double _toolbar = 56;
   static const double _cover = 200;
@@ -608,6 +632,8 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     final double range = maxExtent - minExtent;
     final double t = range <= 0 ? 1.0 : (shrinkOffset / range).clamp(0.0, 1.0);
+    // 半收起是个分界：之前白字压在图上（状态栏也用白图标），之后实底。
+    onLightBarChanged?.call(imagePath != null && t < 0.5);
     // 展开时（t=0）压在图上，用白字；收起后回到正常的前景色。
     final Color titleColor = Color.lerp(const Color(0xFFFFFFFF), onSurface, t)!;
     final Color iconColor = Color.lerp(

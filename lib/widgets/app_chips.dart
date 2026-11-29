@@ -3,6 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'widget_text.dart';
 
+/// M3E 没有「只展示、不能点」的胶囊：`onPressed` 为 null 就被当成 disabled，
+/// 标签色直接压到 38% 白，米色底上基本看不清。所以展示用的胶囊走
+/// 「给个空回调让它按正常态上色 + 外面包一层 IgnorePointer 让它点不动」——
+/// 既不会画出按下去的水波纹，也不会骗人说这里能点。
+void _noop() {}
+
+Widget _chipSurface({required bool interactive, required Widget child}) {
+  return interactive ? child : IgnorePointer(child: child);
+}
+
 /// 标签/筛选用的小胶囊（Material 的 ChoiceChip / FilterChip / InputChip /
 /// ActionChip）。
 ///
@@ -28,12 +38,15 @@ class AppChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSelected = this.onSelected;
-    return M3EChip(
-      type: M3EChipType.filter,
-      label: plainTextOf(label),
-      selected: selected,
-      leading: leading,
-      onPressed: onSelected == null ? null : () => onSelected(!selected),
+    return _chipSurface(
+      interactive: onSelected != null,
+      child: M3EChip(
+        type: M3EChipType.filter,
+        label: plainTextOf(label),
+        selected: selected,
+        leading: leading,
+        onPressed: () => onSelected?.call(!selected),
+      ),
     );
   }
 }
@@ -57,12 +70,15 @@ class AppFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSelected = this.onSelected;
-    return M3EChip(
-      type: M3EChipType.filter,
-      label: plainTextOf(label),
-      selected: selected,
-      leading: leading,
-      onPressed: onSelected == null ? null : () => onSelected(!selected),
+    return _chipSurface(
+      interactive: onSelected != null,
+      child: M3EChip(
+        type: M3EChipType.filter,
+        label: plainTextOf(label),
+        selected: selected,
+        leading: leading,
+        onPressed: () => onSelected?.call(!selected),
+      ),
     );
   }
 }
@@ -112,11 +128,15 @@ class AppAssistChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EChip(
-      type: M3EChipType.assist,
-      label: plainTextOf(label),
-      leading: leading,
-      onPressed: onPressed,
+    final onPressed = this.onPressed;
+    return _chipSurface(
+      interactive: onPressed != null,
+      child: M3EChip(
+        type: M3EChipType.assist,
+        label: plainTextOf(label),
+        leading: leading,
+        onPressed: onPressed ?? _noop,
+      ),
     );
   }
 }
