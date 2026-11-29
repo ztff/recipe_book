@@ -945,6 +945,48 @@ class AppDb {
     return kept;
   }
 
+  /// 把一批项并进现有清单（「追加」用的）。
+  ///
+  /// 同名同单位的并成一条、数量相加，并把勾去掉——又添了量说明还得再买；
+  /// 数量有一方为空时保留原来的量，不然会把「盐 适量」这种算成 0。
+  /// 返回（新增几条、合并了几条）。
+  ({int added, int merged}) appendShopping(
+      List<({String name, double? qty, String? unit, int group})> items) {
+    final existing = <String, ShoppingRow>{
+      for (final s in shoppingItems()) s.name + '|' + (s.unit ?? ''): s,
+    };
+    var added = 0;
+    var merged = 0;
+    _db.execute('BEGIN');
+    try {
+      for (final i in items) {
+        final key = i.name + '|' + (i.unit ?? '');
+        final old = existing[key];
+        if (old == null) {
+          _db.execute(
+            'INSERT INTO shopping_items (name, qty, unit, checked, sort_group) '
+            'VALUES (?,?,?,0,?)',
+            [i.name, i.qty, i.unit, i.group],
+          );
+          added++;
+        } else {
+          final qty = i.qty == null ? old.qty : (old.qty ?? 0) + i.qty!;
+          _db.execute(
+            'UPDATE shopping_items SET qty = ?, checked = 0 WHERE id = ?',
+            [qty, old.id],
+          );
+          merged++;
+        }
+      }
+      _db.execute('COMMIT');
+    } catch (e) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+    _ping();
+    return (added: added, merged: merged);
+  }
+
   /// 手动加一条（清单里塞个「垃圾袋」这种）。
   int addShoppingItem({
     required String name,

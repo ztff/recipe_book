@@ -1,19 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants.dart';
-import '../../core/servings_scale.dart';
 import '../../core/units.dart';
 import '../../data/db.dart';
 import '../../main.dart';
+import 'pick_recipes_page.dart';
+import 'random_pick_sheet.dart';
+import 'shopping_plan.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
 
-int _groupIndexOf(String grp) {
-  final i = kIngredientGroups.indexOf(grp);
-  return i < 0 ? kIngredientGroups.length : i;
-}
-
+/// 采购页：只管清单。挑菜搬到独立的选菜页（[_openPicker]），
+/// 「今天吃什么」随机挑几道直接生成。
 class ShoppingPage extends StatefulWidget {
   const ShoppingPage({super.key});
 
@@ -22,79 +21,65 @@ class ShoppingPage extends StatefulWidget {
 }
 
 class _ShoppingPageState extends State<ShoppingPage> {
-  /// 勾中的菜，以及「这次按几人份做」。份量默认取菜谱自己的份量，
-  /// 改了才记在 [_servings] 里——退出就丢，不改配方。
-  final Set<int> _selected = {};
-  final Map<int, int> _servings = {};
-
-  /// 同上：流只建一次，避免每次重建都重新订阅 + 重跑查询。
-  late final Stream<List<RecipeRow>> _recipes = appDb.watchRecipes();
+  /// 流只建一次：写在 build 里每重建一次都会重新订阅 + 重跑查询。
+  /// 底栏单独再建一条——库里的 watch 流是单订阅的，同一条流不能同时挂两个
+  /// StreamBuilder。
   late final Stream<List<ShoppingRow>> _shopping = appDb.watchShopping();
+  late final Stream<List<ShoppingRow>> _shoppingBar = appDb.watchShopping();
 
-  int _targetOf(RecipeRow r) {
-    final v = _servings[r.id];
-    if (v == null) return r.servings.clamp(kMinServings, kMaxServings);
-    return v.clamp(kMinServings, kMaxServings);
+  Future<void> _openPicker() async {
+    final res = await Navigator.of(context).push<PickResult>(
+      MaterialPageRoute(builder: (_) => const PickRecipesPage()),
+    );
+    if (res == null || !mounted) return;
+    _apply(res.dishes, append: res.append);
   }
 
-  void _bump(RecipeRow r, int delta) {
-    final base = r.servings.clamp(kMinServings, kMaxServings);
-    final next = _targetOf(r) + delta;
-    if (next < kMinServings || next > kMaxServings) return;
-    setState(() {
-      if (next == base) {
-        _servings.remove(r.id);
-      } else {
-        _servings[r.id] = next;
-      }
-    });
+  /// 随机挑几道，挑完直接按菜谱自己的份量生成清单。
+  Future<void> _roll() async {
+    final picked = await showRandomPickSheet(context);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    _apply(
+      [
+        for (final r in picked)
+          PickedDish(recipeId: r.id, name: r.name, servings: r.servings),
+      ],
+      append: false,
+    );
   }
 
-  void _generate([List<RecipeRow>? recipes]) {
-    if (_selected.isEmpty) {
-      _snack('先勾几道菜');
+  void _apply(List<PickedDish> dishes, {required bool append}) {
+    final rows = <RecipeRow>[];
+    for (final d in dishes) {
+      final r = appDb.recipeById(d.recipeId);
+      if (r != null) rows.add(r);
+    }
+    final items = planShopping(
+      recipes: rows,
+      servings: {for (final d in dishes) d.recipeId: d.servings},
+      ingredientsOf: appDb.ingredientsOf,
+    );
+    if (items.isEmpty) {
+      _snack('这几道菜都还没写用料');
       return;
     }
-    final all = recipes ?? appDb.allRecipes();
-    // 同名同单位合并成一条，数量相加；分组取第一次遇到的那一组。
-    final acc = <String, ({String name, double? qty, String? unit, int group})>{};
-    for (final r in all) {
-      if (!_selected.contains(r.id)) continue;
-      final base = r.servings <= 0 ? kMinServings : r.servings;
-      final target = _targetOf(r);
-      for (final i in appDb.ingredientsOf(r.id)) {
-        final name = i.name.trim();
-        if (name.isEmpty) continue;
-        final unit = (i.unit ?? '').trim();
-        final key = name + '|' + unit;
-        final qty = scaleQty(i.qty, base, target);
-        final old = acc[key];
-        if (old == null) {
-          acc[key] = (
-            name: name,
-            qty: qty,
-            unit: unit.isEmpty ? null : unit,
-            group: _groupIndexOf(i.grp),
-          );
-        } else if (qty != null) {
-          acc[key] = (
-            name: old.name,
-            qty: (old.qty ?? 0) + qty,
-            unit: old.unit,
-            group: old.group,
-          );
-        }
-      }
+    if (append) {
+      final r = appDb.appendShopping(items);
+      _snack(
+        '往清单里加了 ' +
+            r.added.toString() +
+            ' 条' +
+            (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : ''),
+      );
+    } else {
+      final kept = appDb.replaceShopping(items);
+      _snack(
+        '生成 ' +
+            items.length.toString() +
+            ' 条采购项' +
+            (kept > 0 ? '，保住了 ' + kept.toString() + ' 条已买' : ''),
+      );
     }
-    final items = acc.values.toList()
-      ..sort((a, b) {
-        final g = a.group.compareTo(b.group);
-        return g != 0 ? g : a.name.compareTo(b.name);
-      });
-    final kept = appDb.replaceShopping(items);
-    _snack(kept > 0
-        ? '生成 ' + items.length.toString() + ' 条采购项，保住了 ' + kept.toString() + ' 条已买'
-        : '生成 ' + items.length.toString() + ' 条采购项');
   }
 
   void _snack(String text) {
@@ -159,7 +144,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('清空整张清单？'),
-        content: const Text('清空后要重新勾菜生成。'),
+        content: const Text('清空后可以重新选菜生成。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
@@ -177,163 +162,123 @@ class _ShoppingPageState extends State<ShoppingPage> {
         title: const Text('采购清单'),
         actions: [
           IconButton(
+            tooltip: '今天吃什么',
+            onPressed: _roll,
+            icon: const Icon(Icons.casino_outlined),
+          ),
+          IconButton(
             tooltip: '清空清单',
             onPressed: _clearAll,
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
       ),
-      body: StreamBuilder<List<RecipeRow>>(
-        stream: _recipes,
-        builder: (context, recSnap) {
-          final recipes = recSnap.data ?? const <RecipeRow>[];
-          return StreamBuilder<List<ShoppingRow>>(
-            stream: _shopping,
-            builder: (context, shopSnap) {
-              final shop = shopSnap.data ?? const <ShoppingRow>[];
-              final done = shop.where((s) => s.checked).length;
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      body: StreamBuilder<List<ShoppingRow>>(
+        stream: _shopping,
+        builder: (context, shopSnap) {
+          final shop = shopSnap.data ?? const <ShoppingRow>[];
+          if (shop.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.shopping_basket_outlined,
+                        size: 52, color: scheme.outline),
+                    const SizedBox(height: 12),
+                    Text('清单是空的',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 6),
+                    Text(
+                      '挑几道菜，用料会自动合起来按份量算好',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _openPicker,
+                          icon: const Icon(Icons.add),
+                          label: const Text('选菜'),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          onPressed: _roll,
+                          icon: const Icon(Icons.casino_outlined),
+                          label: const Text('今天吃什么'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          final done = shop.where((s) => s.checked).length;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text('选几道菜', style: Theme.of(context).textTheme.titleMedium),
-                    ],
+                  Text('清单', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(width: 8),
+                  Text(
+                    done.toString() + ' / ' + shop.length.toString(),
+                    style: TextStyle(color: scheme.outline),
                   ),
-                  const SizedBox(height: 4),
-                  if (recipes.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text('还没有菜谱', style: TextStyle(color: scheme.outline)),
-                    )
-                  else
-                    for (final r in recipes) _recipeTile(context, r),
-                  const SizedBox(height: 8),
-                  const Divider(height: 28),
-                  Row(
-                    children: [
-                      Text('清单', style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(width: 8),
-                      if (shop.isNotEmpty)
-                        Text(done.toString() + ' / ' + shop.length.toString(),
-                            style: TextStyle(color: scheme.outline)),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: _addItem,
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('加一项'),
-                      ),
-                    ],
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: _addItem,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('加一项'),
                   ),
-                  if (shop.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Text('还没有采购项，勾几道菜点「生成清单」',
-                            style: TextStyle(color: scheme.outline)),
-                      ),
-                    )
-                  else
-                    ..._grouped(context, shop),
                 ],
-              );
-            },
+              ),
+              ..._grouped(context, shop),
+            ],
           );
         },
       ),
-      // 「生成清单」固定在底部：菜谱一多，它就不会被埋在列表最下面
-      bottomNavigationBar: Material(
-        color: scheme.surfaceContainerLow,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _selected.isEmpty
-                        ? '还没勾菜'
-                        : '已选 ' + _selected.length.toString() + ' 道',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _selected.isEmpty && _servings.isEmpty
-                      ? null
-                      : () => setState(() {
-                            _selected.clear();
-                            _servings.clear();
-                          }),
-                  child: const Text('清空选择'),
-                ),
-                const SizedBox(width: 4),
-                FilledButton.icon(
-                  onPressed: _generate,
-                  icon: const Icon(Icons.playlist_add_check),
-                  label: const Text('生成清单'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 选菜行：勾选后在右侧出现「几人份」步进，生成清单时按这个比例算。
-  Widget _recipeTile(BuildContext context, RecipeRow r) {
-    final selected = _selected.contains(r.id);
-    final target = _targetOf(r);
-    final changed = target != r.servings.clamp(kMinServings, kMaxServings);
-    return CheckboxListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      value: selected,
-      onChanged: (v) => setState(() {
-        if (v == true) {
-          _selected.add(r.id);
-        } else {
-          _selected.remove(r.id);
-          _servings.remove(r.id);
-        }
-      }),
-      title: Text(r.name),
-      subtitle: Text(
-        '菜谱 ' + r.servings.toString() + ' 人份',
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      secondary: selected
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 18,
-                  tooltip: '少一人份',
-                  onPressed: target > kMinServings ? () => _bump(r, -1) : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                Text(
-                  target.toString() + ' 人份',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: changed
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: changed ? FontWeight.w600 : null,
+      // 清单空的时候整条底栏收起来：空态里已经有「选菜」「今天吃什么」两个入口，
+      // 再压一条「还没有采购项 + 加菜」只是重复。
+      bottomNavigationBar: StreamBuilder<List<ShoppingRow>>(
+        stream: _shoppingBar,
+        builder: (context, snap) {
+          final shop = snap.data ?? const <ShoppingRow>[];
+          if (shop.isEmpty) return const SizedBox.shrink();
+          final done = shop.where((s) => s.checked).length;
+          return Material(
+            color: scheme.surfaceContainerLow,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '已买 ' +
+                            done.toString() +
+                            ' / ' +
+                            shop.length.toString(),
+                        style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _openPicker,
+                      icon: const Icon(Icons.add),
+                      label: const Text('加菜'),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 18,
-                  tooltip: '多一人份',
-                  onPressed: target < kMaxServings ? () => _bump(r, 1) : null,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ],
-            )
-          : null,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -390,7 +335,6 @@ class _ShoppingPageState extends State<ShoppingPage> {
         out.add(_itemTile(context, s));
       }
     }
-    // 落在未知分组里的（比如手动加的、分组值异常的），统一兜到「其他」
     return out;
   }
 

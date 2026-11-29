@@ -1,0 +1,131 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/servings_scale.dart';
+import '../../data/db.dart';
+import '../../main.dart';
+import 'shopping_plan.dart';
+
+/// 「把这一道菜加到采购清单」——列表长按、详情页按钮共用。
+///
+/// 先问份量，再问是并进现有清单还是替换掉。菜谱一多，从菜谱那边
+/// 顺手加一条比先去采购页再选一道要快。
+Future<void> addRecipeToShopping(BuildContext context, RecipeRow recipe) async {
+  final choice = await showDialog<({int servings, bool append})>(
+    context: context,
+    builder: (_) => _AddToShoppingDialog(recipe: recipe),
+  );
+  if (choice == null) return;
+
+  final items = planShopping(
+    recipes: [recipe],
+    servings: {recipe.id: choice.servings},
+    ingredientsOf: appDb.ingredientsOf,
+  );
+  if (items.isEmpty) {
+    _snack(context, '「' + recipe.name + '」还没写用料');
+    return;
+  }
+
+  if (choice.append) {
+    final r = appDb.appendShopping(items);
+    _snack(
+      context,
+      '已加入「' + recipe.name + '」：新增 ' +
+          r.added.toString() +
+          ' 条' +
+          (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : ''),
+    );
+  } else {
+    final kept = appDb.replaceShopping(items);
+    _snack(
+      context,
+      '清单已换成「' + recipe.name + '」：' +
+          items.length.toString() +
+          ' 条' +
+          (kept > 0 ? '，保住了 ' + kept.toString() + ' 条已买' : ''),
+    );
+  }
+}
+
+void _snack(BuildContext context, String text) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+class _AddToShoppingDialog extends StatefulWidget {
+  const _AddToShoppingDialog({required this.recipe});
+
+  final RecipeRow recipe;
+
+  @override
+  State<_AddToShoppingDialog> createState() => _AddToShoppingDialogState();
+}
+
+class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
+  late int _servings =
+      widget.recipe.servings.clamp(kMinServings, kMaxServings);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('加到采购清单'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.recipe.name),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text('按几人份算', style: TextStyle(color: scheme.onSurfaceVariant)),
+              const Spacer(),
+              IconButton(
+                tooltip: '少一人份',
+                onPressed: _servings > kMinServings
+                    ? () => setState(() => _servings--)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(_servings.toString() + ' 人份',
+                  style: Theme.of(context).textTheme.titleSmall),
+              IconButton(
+                tooltip: '多一人份',
+                onPressed: _servings < kMaxServings
+                    ? () => setState(() => _servings++)
+                    : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '追加：并进现有清单。替换：清掉旧清单只留这一道。',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: scheme.outline),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context)
+              .pop((servings: _servings, append: false)),
+          child: const Text('替换'),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context).pop((servings: _servings, append: true)),
+          child: const Text('追加'),
+        ),
+      ],
+    );
+  }
+}

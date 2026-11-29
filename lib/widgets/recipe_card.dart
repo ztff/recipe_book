@@ -7,10 +7,18 @@ import '../core/paths.dart';
 import '../data/db.dart';
 
 class RecipeCard extends StatelessWidget {
-  const RecipeCard({super.key, required this.recipe, required this.onTap});
+  const RecipeCard({
+    super.key,
+    required this.recipe,
+    required this.onTap,
+    this.onLongPress,
+  });
 
   final RecipeRow recipe;
   final VoidCallback onTap;
+
+  /// 长按：把这道菜加进采购清单。
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +29,7 @@ class RecipeCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(

@@ -10,6 +10,7 @@ import '../../core/servings_scale.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../cook/cook_mode_page.dart';
+import '../shopping/shopping_actions.dart';
 import 'recipe_edit_page.dart';
 import 'lan_share_sheet.dart';
 
@@ -219,18 +220,33 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton.icon(
-          onPressed: d.steps.isEmpty
-              ? null
-              : () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => CookModePage(detail: d)),
-                  );
-                  if (mounted) _reload();
-                },
-          icon: const Icon(Icons.local_fire_department),
-          label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        child: Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => addRecipeToShopping(context, r),
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text('加清单'),
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 52)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: d.steps.isEmpty
+                    ? null
+                    : () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => CookModePage(detail: d)),
+                        );
+                        if (mounted) _reload();
+                      },
+                icon: const Icon(Icons.local_fire_department),
+                label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52)),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -78,7 +78,7 @@ void main() {
       expect(db.shoppingItems(), isEmpty);
     });
 
-    testWidgets('勾两道菜、按份量生成，清单里分组和数量都对', (tester) async {
+    testWidgets('从采购页进选菜页、改份量、替换清单，分组和数量都对', (tester) async {
       tester.view.physicalSize = const Size(1200, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -87,17 +87,21 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: ShoppingPage()));
       await tester.pump();
 
-      // 勾上红烧排骨，并把份量从 2 人份加到 4 人份
-      await tester.tap(find.byType(Checkbox).first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('多一人份'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('多一人份'));
-      await tester.pump();
-      expect(find.text('4 人份'), findsOneWidget);
+      // 空清单上直接进选菜页
+      await tester.tap(find.widgetWithText(FilledButton, '选菜'));
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('生成清单'));
+      // 点卡片选中，再把份量从 2 人份加到 4 人份
+      await tester.tap(find.text('红烧排骨'));
       await tester.pump();
+      await tester.tap(find.byTooltip('多一人份'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('多一人份'));
+      await tester.pump();
+      expect(find.text('4 人份'), findsWidgets);
+
+      await tester.tap(find.text('替换清单'));
+      await tester.pumpAndSettle();
 
       final items = db.shoppingItems();
       final ribs = items.firstWhere((s) => s.name == '猪肋排');

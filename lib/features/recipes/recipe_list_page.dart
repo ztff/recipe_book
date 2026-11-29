@@ -5,6 +5,7 @@ import '../../core/constants.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/recipe_card.dart';
+import '../shopping/shopping_actions.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
 
@@ -266,6 +267,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
                                 builder: (_) => RecipeDetailPage(recipeId: r.id),
                               ),
                             ),
+                            // 长按直接把这道菜的用料加进清单，不用先进详情页
+                            onLongPress: () => addRecipeToShopping(context, r),
                           );
                         },
                       ),
