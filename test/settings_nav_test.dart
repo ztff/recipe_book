@@ -83,4 +83,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('二级页顶栏有返回键，能退回上一页；首页顶栏不该有', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tester.pump();
+
+    // M3E 的顶栏不会自己补返回键，首页没有上一页，也就不该出现
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+    await tester.tap(find.text('外观与列表'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // 退回设置首页：二级页里的内容没了，分组入口还在
+    expect(find.text('主题色'), findsNothing);
+    expect(find.text('外观与列表'), findsOneWidget);
+  });
 }

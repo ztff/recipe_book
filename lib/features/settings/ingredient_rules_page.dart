@@ -10,6 +10,7 @@ import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_bars.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -180,8 +181,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('识别规则'),
+      appBar: appTopBar(
+        context,
+        title: '识别规则',
         actions: [
           PopupMenuButton<String>(
             onSelected: (v) {

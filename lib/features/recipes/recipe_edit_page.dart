@@ -30,6 +30,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_feedback.dart';
+import '../../widgets/app_bars.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -760,8 +761,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     }
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isNew ? '记一道菜' : '编辑菜谱'),
+      appBar: appTopBar(
+        context,
+        title: _isNew ? '记一道菜' : '编辑菜谱',
         actions: [
           if (ocrAvailable)
             AppIconButton(

@@ -18,6 +18,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_bars.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
@@ -246,7 +247,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('数据与备份')),
+      appBar: appTopBar(context, title: '数据与备份'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

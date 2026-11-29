@@ -13,6 +13,7 @@ import 'recognition_settings_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_bars.dart';
 
 /// 设置首页：只放统计和分组入口，具体项目各自进二级页。
 ///
@@ -83,7 +84,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (s.timerVibrate) '震动',
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: appTopBar(context, title: '设置'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

@@ -18,6 +18,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_bars.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -93,7 +94,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     final d = _detail;
     if (d == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: appTopBar(context, title: '菜谱'),
         body: const Center(child: Text('这道菜已被删除')),
       );
     }
@@ -103,6 +104,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
+          // 这一条故意留着 Material 的 SliverAppBar：它要的是「封面图直接铺在
+          // 顶栏下面、上滑时慢慢收成一条」的效果（flexibleSpace + expandedHeight），
+          // M3E 的 sliver 顶栏没有 flexibleSpace，换过去封面图就没地方放了。
           SliverAppBar(
             pinned: true,
             expandedHeight: hasImage ? 230 : 0,

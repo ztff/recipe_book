@@ -4,6 +4,7 @@ import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_bars.dart';
 
 /// 做菜统计：数量、次数、平均分、最常做的菜、最近记录。
 ///
@@ -22,7 +23,7 @@ class _StatsPageState extends State<StatsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('统计')),
+      appBar: appTopBar(context, title: '统计'),
       body: StreamBuilder<StatsSummary>(
         stream: _stream,
         builder: (context, snap) {

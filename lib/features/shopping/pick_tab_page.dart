@@ -17,6 +17,7 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_feedback.dart';
+import '../../widgets/app_bars.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -140,8 +141,9 @@ class _PickTabPageState extends State<PickTabPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('选菜'),
+      appBar: appTopBar(
+        context,
+        title: '选菜',
         actions: [
           if (_servings.isNotEmpty)
             AppTextButton(

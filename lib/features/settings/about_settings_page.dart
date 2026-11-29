@@ -7,6 +7,7 @@ import '../../main.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_bars.dart';
 
 /// 关于：版本、获取更新、离线说明、数据路径。
 class AboutSettingsPage extends StatefulWidget {
@@ -49,7 +50,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('关于')),
+      appBar: appTopBar(context, title: '关于'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

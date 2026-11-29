@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_bars.dart';
 
 /// 烹饪模式：屏幕常亮、计时提示音、震动。
 class CookSettingsPage extends StatefulWidget {
@@ -21,7 +22,7 @@ class _CookSettingsPageState extends State<CookSettingsPage> {
   Widget build(BuildContext context) {
     final s = appSettings.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('烹饪模式')),
+      appBar: appTopBar(context, title: '烹饪模式'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

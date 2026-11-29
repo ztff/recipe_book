@@ -21,6 +21,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_feedback.dart';
+import '../../widgets/app_bars.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -482,7 +483,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
     // 空菜谱、或者进行中把步骤删光，都可能走到这里。给一个可读的退路。
     if (_steps.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.detail.recipe.name)),
+        appBar: appTopBar(context, title: widget.detail.recipe.name),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -505,8 +506,9 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
       );
     }
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.detail.recipe.name),
+      appBar: appTopBar(
+        context,
+        title: widget.detail.recipe.name,
         actions: [
           AppIconButton(
             onPressed: _openIngredients,

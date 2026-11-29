@@ -6,6 +6,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_bars.dart';
 
 /// 设置 → 底部导航栏：用上下箭头调四个 tab 的先后。
 ///
@@ -43,7 +44,7 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
     final scheme = Theme.of(context).colorScheme;
     final atDefault = _order.join(',') == kDefaultNavOrder.join(',');
     return Scaffold(
-      appBar: AppBar(title: const Text('底部导航栏')),
+      appBar: appTopBar(context, title: '底部导航栏'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_bars.dart';
 
 /// 外观与列表：主题模式、主题色、字号、列表默认排序。
 class AppearanceSettingsPage extends StatefulWidget {
@@ -25,7 +26,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     final scheme = Theme.of(context).colorScheme;
     final s = appSettings.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('外观与列表')),
+      appBar: appTopBar(context, title: '外观与列表'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

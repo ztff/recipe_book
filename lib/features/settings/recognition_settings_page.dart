@@ -10,6 +10,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_bars.dart';
 
 /// 识别：识别规则、重新套用、导出识别记录、OCR 说明。
 class RecognitionSettingsPage extends StatefulWidget {
@@ -84,7 +85,7 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('识别')),
+      appBar: appTopBar(context, title: '识别'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

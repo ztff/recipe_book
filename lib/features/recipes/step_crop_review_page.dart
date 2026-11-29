@@ -6,6 +6,7 @@ import '../../core/paths.dart';
 import 'step_crop_page.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_bars.dart';
 
 /// 识别完成后让用户过一眼自动截的配图，不满意的可以重新框。
 ///
@@ -239,8 +240,9 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
     final scheme = Theme.of(context).colorScheme;
     final kept = _crops.where((c) => c != null).length;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('检查配图'),
+      appBar: appTopBar(
+        context,
+        title: '检查配图',
         actions: [
           AppTextButton(
             onPressed: _busy ? null : () => Navigator.of(context).pop(_crops),

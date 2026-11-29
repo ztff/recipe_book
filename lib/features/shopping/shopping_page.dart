@@ -15,6 +15,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_feedback.dart';
+import '../../widgets/app_bars.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -157,8 +158,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('采购清单'),
+      appBar: appTopBar(
+        context,
+        title: '采购清单',
         actions: [
           AppIconButton(
             tooltip: '今天吃什么',

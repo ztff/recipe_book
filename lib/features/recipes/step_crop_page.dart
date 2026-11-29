@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_bars.dart';
 
 /// 框一张图（步骤配图 / 封面）。
 ///
@@ -182,10 +183,9 @@ class _StepCropPageState extends State<StepCropPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.title ?? ('第 ' + (widget.stepIndex + 1).toString() + ' 步配图'),
-        ),
+      appBar: appTopBar(
+        context,
+        title: widget.title ?? ('第 ' + (widget.stepIndex + 1).toString() + ' 步配图'),
         actions: [
           AppTextButton(
             onPressed: () => Navigator.of(context).pop<Rect?>(Rect.zero),

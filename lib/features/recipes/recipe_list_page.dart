@@ -13,6 +13,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_fields.dart';
+import '../../widgets/app_bars.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -154,8 +155,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('我的食谱'),
+      appBar: appTopBar(
+        context,
+        title: '我的食谱',
         actions: [
           PopupMenuButton<String>(
             tooltip: '排序',
