@@ -30,6 +30,7 @@ class AppSettings {
     this.defaultSort = 'recent',
     this.lanReceive = true,
     this.navOrder = kDefaultNavOrder,
+    this.reduceEffects = false,
   });
 
   final AppThemeMode themeMode;
@@ -49,6 +50,12 @@ class AppSettings {
 
   /// 底部导航四个页面的摆放顺序，在设置里调。
   final List<NavPage> navOrder;
+
+  /// 减少视觉效果：关掉毛玻璃这类每帧都要重绘的效果。
+  ///
+  /// 不是「动画开关」，动画那边走系统无障碍设置（见 `AppMotion.enabled`）。
+  /// 这个是给低端机留的出口：毛玻璃在老机器上会明显掉帧，关掉就退回纯色。
+  final bool reduceEffects;
 
   Color get seedColor {
     final i = seedIndex.clamp(0, kSeedColors.length - 1);
@@ -72,6 +79,7 @@ class AppSettings {
     String? defaultSort,
     bool? lanReceive,
     List<NavPage>? navOrder,
+    bool? reduceEffects,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -84,6 +92,7 @@ class AppSettings {
       defaultSort: defaultSort ?? this.defaultSort,
       lanReceive: lanReceive ?? this.lanReceive,
       navOrder: navOrder ?? this.navOrder,
+      reduceEffects: reduceEffects ?? this.reduceEffects,
     );
   }
 
@@ -111,6 +120,8 @@ class AppSettings {
       defaultSort: g('default_sort') ?? 'recent',
       lanReceive: (g('lan_receive') ?? '1') == '1',
       navOrder: parseNavOrder(g('nav_order')),
+      // 默认关闭：新机器不需要为了省电牺牲效果，老机器用户自己关
+      reduceEffects: (g('reduce_effects') ?? '0') == '1',
     );
   }
 
@@ -127,6 +138,7 @@ class AppSettings {
       db.setSetting('default_sort', defaultSort);
       db.setSetting('lan_receive', lanReceive ? '1' : '0');
       db.setSetting('nav_order', encodeNavOrder(navOrder));
+      db.setSetting('reduce_effects', reduceEffects ? '1' : '0');
     });
   }
 }

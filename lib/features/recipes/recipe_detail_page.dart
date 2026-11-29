@@ -25,6 +25,7 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/glass.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -428,10 +429,18 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
           )
         else
           ColoredBox(color: surface),
-        // 收起进度越高，这条越接近实底面色
-        IgnorePointer(
-          child: ColoredBox(color: surface.withValues(alpha: t)),
-        ),
+        // 收起进度越高，这条越接近实底面色。
+        // 1.8.2：收到只剩顶栏时改成毛玻璃——此时封面图正从这条下面滑过去，
+        // 模糊能看见；展开状态下（t≈0）不加，否则等于把封面自己糊掉。
+        if (t > 0.01)
+          IgnorePointer(
+            child: AppGlass(
+              sigma: 20 * t,
+              opacity: 0.72 * t,
+              color: surface,
+              child: const SizedBox.expand(),
+            ),
+          ),
         // 图上的压暗渐变，只为保证白字看得清
         if (imagePath != null && t < 1)
           Positioned(

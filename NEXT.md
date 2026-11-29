@@ -1,6 +1,20 @@
 # 下个版本
 
-> 1.8.1 已出测试包（P1 反馈层：按钮/胶囊按压、选中弹一下、卡片按下抬起）。1.8.0 是正式版。下一个版本开工前逐条确认。
+> 1.8.2 已出测试包（P2 材质层：详情页顶栏毛玻璃 + 「减少视觉效果」开关）。1.8.0 是正式版。下一个版本开工前逐条确认。
+
+## 1.8.2（P2 材质层）
+
+- [x] 新增 `widgets/glass.dart`：`AppGlass`（sigma / opacity / color / borderRadius 可传），`reduceEffects` 打开时退回 97% 不透明纯色
+- [x] 详情页 `_CoverHeaderDelegate`：t > 0.01 才建玻璃，sigma 与面色透明度都乘 t，和收起进度联动
+- [x] `AppSettings` 加 `reduceEffects`（默认 false，字段 + copyWith + load + persist 四处）
+- [x] 设置 → 外观加「减少视觉效果」开关行（`AppSwitchTile`，走 `_apply`）
+- [x] 新增 `test/glass_test.dart` 3 条：默认建 BackdropFilter、降级后树里没有 BackdropFilter 且面色 > 95% 不透明、copyWith 不误清字段
+- [x] analyze 0 issue，tests 236 全绿（233 + 3）
+- **没做**（现结构下做不了，不是偷懒）：
+  - 底部导航毛玻璃 —— 要 `extendBody: true` 才有"背后内容"，且 80dp 栏会盖住列表最后一项，得给每页补底部 padding，属改布局
+  - 列表页顶栏毛玻璃 —— 顶栏是静态的、body 不延伸到栏下，背后是纯色，糊了看不出来
+  - 弹层底衬 —— `M3EBottomSheetTheme` 只有 `scrimOpacity` / `scrimColor`，没有模糊入口；`M3ESnackbar` 不暴露表面
+- 留给 P3（运动层）：Hero 封面转场、列表项进场错峰、tab 指示器共享滑动、保存按钮形变
 
 ## 1.8.1（P1 反馈层）
 

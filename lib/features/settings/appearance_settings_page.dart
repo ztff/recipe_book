@@ -140,6 +140,48 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                     ),
                   ),
                 ),
+                const M3EDivider(),
+                // 低端机的出口：毛玻璃每帧都要重绘一遍背后内容，老机器会掉帧。
+                // 关掉之后所有 AppGlass 退化成 97% 不透明的纯色，位置和尺寸不变。
+                //
+                // 这行没走 AppSwitchTile：列表项自带一层不透明底色，套在卡片里
+                // 会露出一块颜色不一样的面板（跟 1.7.42 字号那行同一个坑），
+                // 所以照上面字号行的写法自己拼一行。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.blur_on, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '减少视觉效果',
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '关掉毛玻璃类效果，低端机更顺滑',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      MediaQuery.withNoTextScaling(
+                        child: M3ESwitch(
+                          value: s.reduceEffects,
+                          onChanged: (v) =>
+                              _apply(s.copyWith(reduceEffects: v)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
