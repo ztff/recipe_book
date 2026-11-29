@@ -6,6 +6,7 @@ import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 「发给附近设备」面板：找同一 Wi-Fi 下开着接收的本应用，点一下就把这道菜送过去。
 Future<void> showLanShareSheet(
@@ -13,10 +14,8 @@ Future<void> showLanShareSheet(
   required int recipeId,
   required String recipeName,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return M3EBottomSheet.show<void>(
+    context,
     builder: (_) => _LanShareSheet(recipeId: recipeId, recipeName: recipeName),
   );
 }

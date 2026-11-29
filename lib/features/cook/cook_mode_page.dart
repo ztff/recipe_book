@@ -17,6 +17,7 @@ import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -62,10 +63,8 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
 
   /// 手边看用料：点开抽屉，边调份量边看数量。
   void _openIngredients() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+    M3EBottomSheet.show<void>(
+      context,
       builder: (c) => StatefulBuilder(
         builder: (c, setSheet) {
           final scheme = Theme.of(c).colorScheme;

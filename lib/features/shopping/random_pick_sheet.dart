@@ -10,14 +10,14 @@ import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 「今天吃什么」：按口味权重随机挑几道，挑完可以直接拿去生成清单。
 ///
 /// 返回挑中的菜（点「就这些」），关掉则是 null。
 Future<List<RecipeRow>?> showRandomPickSheet(BuildContext context) {
-  return showModalBottomSheet<List<RecipeRow>>(
-    context: context,
-    isScrollControlled: true,
+  return M3EBottomSheet.show<List<RecipeRow>>(
+    context,
     builder: (_) => const _RandomPickSheet(),
   );
 }

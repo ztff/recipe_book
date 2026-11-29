@@ -113,23 +113,27 @@ class _HomeShellState extends State<HomeShell> {
             return Scaffold(
               body: Row(
                 children: [
-                  NavigationRail(
+                  M3ENavigationRail(
                     selectedIndex: index,
                     onDestinationSelected: (i) =>
                         setState(() => _current = order[i]),
-                    labelType: NavigationRailLabelType.all,
+                    labelBehavior: M3ENavigationRailLabelBehavior.alwaysShow,
                     leading: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Icon(Icons.menu_book,
                           color: Theme.of(context).colorScheme.primary),
                     ),
-                    destinations: [
-                      for (final p in order)
-                        NavigationRailDestination(
-                          icon: Icon(navPageIcon(p)),
-                          selectedIcon: Icon(navPageSelectedIcon(p)),
-                          label: Text(navPageLabel(p)),
-                        ),
+                    sections: [
+                      M3ENavigationRailSection(
+                        destinations: [
+                          for (final p in order)
+                            M3ENavigationRailDestination(
+                              icon: Icon(navPageIcon(p)),
+                              selectedIcon: Icon(navPageSelectedIcon(p)),
+                              label: navPageLabel(p),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                   const VerticalDivider(width: 1),
@@ -142,12 +146,12 @@ class _HomeShellState extends State<HomeShell> {
           }
           return Scaffold(
             body: IndexedStack(index: index, children: pages),
-            bottomNavigationBar: NavigationBar(
+            bottomNavigationBar: M3ENavigationBar(
               selectedIndex: index,
               onDestinationSelected: (i) => setState(() => _current = order[i]),
               destinations: [
                 for (final p in order)
-                  NavigationDestination(
+                  M3ENavigationBarDestination(
                     icon: Icon(navPageIcon(p)),
                     selectedIcon: Icon(navPageSelectedIcon(p)),
                     label: navPageLabel(p),

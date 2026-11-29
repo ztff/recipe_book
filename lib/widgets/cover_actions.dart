@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../widgets/app_surfaces.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 封面图能做的三件事。详情页不提供，只在编辑页点封面时弹出。
 enum CoverAction { camera, gallery, remove }
@@ -13,8 +14,8 @@ Future<CoverAction?> showCoverActions(
   required bool allowCamera,
   required bool hasImage,
 }) {
-  return showModalBottomSheet<CoverAction>(
-    context: context,
+  return M3EBottomSheet.show<CoverAction>(
+    context,
     builder: (c) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

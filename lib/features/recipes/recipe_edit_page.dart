@@ -26,6 +26,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -1362,9 +1363,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     // TextField 仍可能重建，控制器一 dispose 就会 "used after dispose"。
     // TextFormField 自己管控制器，值用 onChanged 接住。
     var typed = '';
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
+    final result = await M3EBottomSheet.show<String>(
+      context,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: SafeArea(
