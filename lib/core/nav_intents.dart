@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 
 /// 跨页跳转意图：选菜页点「搜菜谱」时，请 HomeShell 切到菜谱页、
 /// 菜谱页把搜索框聚焦起来。

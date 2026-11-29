@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 
 import '../../core/paths.dart';
 import 'step_crop_page.dart';

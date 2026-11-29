@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 
 /// 从一个 Widget 里取出纯文字。
 ///

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 
 import '../../core/lan_share.dart';
 import '../../data/lan_payload.dart';

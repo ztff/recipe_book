@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/paths.dart';

@@ -1,5 +1,5 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 
 /// 小控件（图标按钮、FAB、进度条）的统一出口。
 ///

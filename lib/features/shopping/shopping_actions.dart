@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 
 import '../../core/servings_scale.dart';
 import '../../data/db.dart';

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_surfaces.dart';
 

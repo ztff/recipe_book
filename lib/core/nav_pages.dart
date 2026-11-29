@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 
 /// 底部导航的四个页面。顺序存在设置里（存的是枚举的 name），
 /// 手机上按 NavigationBar 摆，宽屏按 NavigationRail 摆，两边同一份顺序。

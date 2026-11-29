@@ -5,7 +5,7 @@
 /// 新页面只能"挑一档"，没法再随手写 magic number。
 library;
 
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 
 /// 间距：只留 6 档，全部是 4 的倍数。
 abstract final class AppSpace {

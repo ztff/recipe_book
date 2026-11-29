@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
 import '../../core/dish_kind.dart';

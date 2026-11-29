@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 import '../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 

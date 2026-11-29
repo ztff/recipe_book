@@ -1,5 +1,5 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart';
+import '../platform/material_bridge.dart';
 
 /// 统一的按钮外壳：界面里只认这四个名字，底下换成什么由这里决定。
 ///

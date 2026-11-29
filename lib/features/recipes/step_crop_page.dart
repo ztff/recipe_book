@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../../platform/material_bridge.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_bars.dart';
 
