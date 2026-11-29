@@ -219,7 +219,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                   controller: _searchCtrl,
                   focusNode: _searchFocus,
                   onChanged: (v) => setState(() => _q = v),
-                  hint: '搜菜名、拼音首字母、标签或用料',
+                  hint: '搜菜名、拼音、标签、用料',
                   leading: const Icon(Icons.search),
                   trailing: _q.isEmpty
                       ? null

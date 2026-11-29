@@ -154,6 +154,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                   surface: scheme.surface,
                   onSurface: scheme.onSurface,
                   onSurfaceVariant: scheme.onSurfaceVariant,
+                  outlineVariant: scheme.outlineVariant,
                   placeholder: scheme.surfaceContainerHighest,
                   onBack: () => Navigator.of(context).maybePop(),
                   onShare: () => showLanShareSheet(
@@ -382,6 +383,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.surface,
     required this.onSurface,
     required this.onSurfaceVariant,
+    required this.outlineVariant,
     required this.placeholder,
     required this.onBack,
     required this.onShare,
@@ -398,6 +400,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Color surface;
   final Color onSurface;
   final Color onSurfaceVariant;
+  final Color outlineVariant;
   final Color placeholder;
   final VoidCallback onBack;
   final VoidCallback onShare;
@@ -465,7 +468,9 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
               child: const SizedBox.expand(),
             ),
           ),
-        // 图上的压暗渐变，只为保证白字看得清
+        // 图上的压暗渐变，只为保证白字看得清。
+        // 1.8.4：从两段改成三段——顶栏正下方那段不再立刻淡到 0，
+        // 浅色封面（比如白瓷盘）上白标题的对比度才稳。
         if (imagePath != null && t < 1)
           Positioned(
             top: 0,
@@ -478,11 +483,29 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
+                    stops: const [0, 0.55, 1],
                     colors: [
-                      const Color(0xFF000000).withValues(alpha: 0.45 * (1 - t)),
+                      const Color(0xFF000000).withValues(alpha: 0.58 * (1 - t)),
+                      const Color(0xFF000000).withValues(alpha: 0.26 * (1 - t)),
                       const Color(0xFF000000).withValues(alpha: 0),
                     ],
                   ),
+                ),
+              ),
+            ),
+          ),
+        // 1.8.4：玻璃顶栏和下面内容之间补一条细线。深色模式下封面本来
+        // 就暗，玻璃几乎是同色块，没有这条分界，标题区和正文会糊成一片。
+        if (t > 0.4)
+          Positioned(
+            top: minExtent - 1,
+            left: 0,
+            right: 0,
+            height: 1,
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: outlineVariant.withValues(
+                  alpha: 0.9 * ((t - 0.4) / 0.6).clamp(0.0, 1.0),
                 ),
               ),
             ),
@@ -545,5 +568,6 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
       old.surface != surface ||
       old.onSurface != onSurface ||
       old.onSurfaceVariant != onSurfaceVariant ||
+      old.outlineVariant != outlineVariant ||
       old.placeholder != placeholder;
 }
