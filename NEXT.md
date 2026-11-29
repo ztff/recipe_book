@@ -1,6 +1,21 @@
 # 下个版本
 
-> 1.8.0 已发正式版（全站 M3E + 第二轮审查 R32–R62 全修）。1.7.39 ~ 1.7.52 是这一版的测试包。下一个版本开工前逐条确认。
+> 1.8.1 已出测试包（P1 反馈层：按钮/胶囊按压、选中弹一下、卡片按下抬起）。1.8.0 是正式版。下一个版本开工前逐条确认。
+
+## 1.8.1（P1 反馈层）
+
+- [x] 新增 `core/motion.dart`：五档时长（pressIn 100 / pressOut 160 / state 190 / enter 220）、两档曲线、四个幅度；`AppMotion.enabled` 读系统「移除动画」
+- [x] 新增 `widgets/press_scale.dart`：`PressScale` 用 Listener（不抢手势）+ `HitTestBehavior.translucent`，滑动超过 12dp 复位；`SelectionPop` 用 TweenSequence 做 1 → 1.045 → 1
+- [x] 按钮（filled / tonal / text / outlined / icon）统一套 0.97；`onPressed == null` 不套
+- [x] 胶囊四种统一套 0.96 + 选中弹一下；纯展示的胶囊（IgnorePointer）不动
+- [x] 卡片：`theme.dart` 里给 M3ECardTheme 设 `filledPressedElevation = level2`（3dp），`AppCard(onPressed:)` 再叠 0.99
+- [x] 新增 `test/press_feedback_test.dart` 5 条：按下缩放、滑动复位、移除动画不缩放、enabled=false 无反应、选中弹回 1
+- [x] 233 项全绿（原 228 + 5），analyze 0 issue
+- 留在下一版（P2 材质层）：顶栏/底栏/弹层毛玻璃 + 滚动联动 + 低端机降级开关。**没做**：列表项进场错峰、Hero 转场、tab 指示器（P3）
+
+## 1.8.0（正式版）
+
+全站 Material 3 Expressive + 第二轮审查 R32–R62 全修，详见 CHANGELOG。1.7.39 ~ 1.7.52 是这一版的测试包。
 
 ## 1.7.52（R48 第二批：UI 两个大文件）
 

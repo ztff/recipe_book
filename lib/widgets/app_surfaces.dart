@@ -2,6 +2,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../platform/material_bridge.dart';
 
 import '../core/design_tokens.dart';
+import '../core/motion.dart';
+import 'press_scale.dart';
 import 'widget_text.dart';
 
 /// 卡片、列表项这类"容器"的统一出口。
@@ -57,7 +59,12 @@ class AppCard extends StatelessWidget {
       child: child,
     );
     final margin = this.margin;
-    return margin == null ? card : Padding(padding: margin, child: card);
+    // 可点的卡片补一层按下缩放（1.9 P1）。卡片面积大，幅度只能给到 0.99，
+    // 再大就是整块在晃；真正的"厚度变化"由卡片的 pressed 高度负责（见 theme）。
+    final Widget content = onPressed == null
+        ? card
+        : PressScale(scale: AppMotion.cardPressScale, child: card);
+    return margin == null ? content : Padding(padding: margin, child: content);
   }
 }
 

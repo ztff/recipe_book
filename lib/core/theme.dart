@@ -88,6 +88,18 @@ M3EThemeData buildExpressiveTheme(
   final data = M3EThemeData(
     colorScheme: M3EColorScheme.fromColorScheme(base),
     typography: M3ETypography.material3(),
+    // 卡片的三级高度（1.9 P1）：静止平铺，悬停抬一档，按下抬到 L2。
+    // M3E 默认按下是 level0——按下去只有一层淡淡的状态色，厚度没有变化，
+    // 摸起来"像贴纸"。给按下补一点真实高度，是这一版手感的主要来源；
+    // 抬起/落回都由卡片自己的 animationDuration 走，不用额外写动画。
+    cardTheme: const M3ECardTheme(
+      filledElevation: M3EElevation.level0,
+      filledHoverElevation: M3EElevation.level1,
+      filledPressedElevation: M3EElevation.level2,
+      outlinedElevation: M3EElevation.level0,
+      outlinedHoverElevation: M3EElevation.level1,
+      outlinedPressedElevation: M3EElevation.level2,
+    ),
   );
   _expressiveCache[key] = data;
   return data;

@@ -1,6 +1,8 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../platform/material_bridge.dart';
 
+import '../core/motion.dart';
+import 'press_scale.dart';
 import 'widget_text.dart';
 
 /// M3E 没有「只展示、不能点」的胶囊：`onPressed` 为 null 就被当成 disabled，
@@ -11,6 +13,29 @@ void _noop() {}
 
 Widget _chipSurface({required bool interactive, required Widget child}) {
   return interactive ? child : IgnorePointer(child: child);
+}
+
+/// 胶囊的按压与选中反馈（1.9 P1）。
+///
+/// M3E 的 chip 选中是直接换色、没有过渡，点起来像开关灯。外面补两层：
+/// - [PressScale] 0.96：按下时缩一点，和按钮同一套手感；
+/// - [SelectionPop]：选中那一瞬间顶到 1.045 再回来，把"被按了"和"变了"
+///   连成同一个动作。
+///
+/// 纯展示的胶囊（`interactive == false`）两层都不生效，保持完全静止。
+Widget _chipFeedback({
+  required bool selected,
+  required bool interactive,
+  required Widget child,
+}) {
+  return SelectionPop(
+    selected: selected,
+    child: PressScale(
+      scale: AppMotion.chipPressScale,
+      enabled: interactive,
+      child: child,
+    ),
+  );
 }
 
 /// 标签/筛选用的小胶囊（Material 的 ChoiceChip / FilterChip / InputChip /
@@ -40,12 +65,16 @@ class AppChoiceChip extends StatelessWidget {
     final onSelected = this.onSelected;
     return _chipSurface(
       interactive: onSelected != null,
-      child: M3EChip(
-        type: M3EChipType.filter,
-        label: plainTextOf(label),
+      child: _chipFeedback(
         selected: selected,
-        leading: leading,
-        onPressed: () => onSelected?.call(!selected),
+        interactive: onSelected != null,
+        child: M3EChip(
+          type: M3EChipType.filter,
+          label: plainTextOf(label),
+          selected: selected,
+          leading: leading,
+          onPressed: () => onSelected?.call(!selected),
+        ),
       ),
     );
   }
@@ -72,12 +101,16 @@ class AppFilterChip extends StatelessWidget {
     final onSelected = this.onSelected;
     return _chipSurface(
       interactive: onSelected != null,
-      child: M3EChip(
-        type: M3EChipType.filter,
-        label: plainTextOf(label),
+      child: _chipFeedback(
         selected: selected,
-        leading: leading,
-        onPressed: () => onSelected?.call(!selected),
+        interactive: onSelected != null,
+        child: M3EChip(
+          type: M3EChipType.filter,
+          label: plainTextOf(label),
+          selected: selected,
+          leading: leading,
+          onPressed: () => onSelected?.call(!selected),
+        ),
       ),
     );
   }
@@ -102,13 +135,17 @@ class AppInputChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EChip(
-      type: M3EChipType.input,
-      label: plainTextOf(label),
+    return _chipFeedback(
       selected: selected,
-      leading: leading,
-      onPressed: onPressed,
-      onDeleted: onDeleted,
+      interactive: onPressed != null || onDeleted != null,
+      child: M3EChip(
+        type: M3EChipType.input,
+        label: plainTextOf(label),
+        selected: selected,
+        leading: leading,
+        onPressed: onPressed,
+        onDeleted: onDeleted,
+      ),
     );
   }
 }
@@ -131,11 +168,15 @@ class AppAssistChip extends StatelessWidget {
     final onPressed = this.onPressed;
     return _chipSurface(
       interactive: onPressed != null,
-      child: M3EChip(
-        type: M3EChipType.assist,
-        label: plainTextOf(label),
-        leading: leading,
-        onPressed: onPressed ?? _noop,
+      child: _chipFeedback(
+        selected: false,
+        interactive: onPressed != null,
+        child: M3EChip(
+          type: M3EChipType.assist,
+          label: plainTextOf(label),
+          leading: leading,
+          onPressed: onPressed ?? _noop,
+        ),
       ),
     );
   }

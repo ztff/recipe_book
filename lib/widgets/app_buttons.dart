@@ -1,6 +1,9 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../platform/material_bridge.dart';
 
+import '../core/motion.dart';
+import 'press_scale.dart';
+
 /// 统一的按钮外壳：界面里只认这四个名字，底下换成什么由这里决定。
 ///
 /// 1.7.39 起底层是 Material 3 Expressive 的 [M3EButton]（按压有形状和
@@ -10,6 +13,19 @@ import '../platform/material_bridge.dart';
 /// 之所以包一层而不是直接写 `M3EButton(style: ...)`：M3E 的构造参数
 /// （style 枚举、size、shape、decoration）和 Material 的（child、style:
 /// ButtonStyle）对不上，逐个调用点改一遍既费事又容易漏。
+/// 按钮外面统一套的一层按压反馈（1.9 P1）。
+///
+/// M3E 自己的按压是"形状弹簧"——圆角在按下时变一点、阴影加一点，但整体尺寸
+/// 不动。补这层 0.97 的缩放之后，按钮真正像一块被按下去的实体：按下 100ms、
+/// 松手 160ms，松手稍慢，手感才不"弹手"。
+///
+/// `onPressed` 为 null 的按钮不套——禁用的东西不该对按压有反应。
+Widget _pressable(Widget button, {required bool enabled, double? height}) {
+  final Widget sized =
+      height == null ? button : SizedBox(height: height, child: button);
+  return PressScale(scale: AppMotion.pressScale, enabled: enabled, child: sized);
+}
+
 class AppFilledButton extends StatelessWidget {
   const AppFilledButton({
     super.key,
@@ -64,7 +80,7 @@ class AppFilledButton extends StatelessWidget {
       autofocus: autofocus,
       child: child,
     );
-    return height == null ? button : SizedBox(height: height, child: button);
+    return _pressable(button, enabled: onPressed != null, height: height);
   }
 }
 
@@ -108,7 +124,7 @@ class AppTextButton extends StatelessWidget {
       autofocus: autofocus,
       child: child,
     );
-    return height == null ? button : SizedBox(height: height, child: button);
+    return _pressable(button, enabled: onPressed != null, height: height);
   }
 }
 
@@ -152,7 +168,7 @@ class AppOutlinedButton extends StatelessWidget {
       autofocus: autofocus,
       child: child,
     );
-    return height == null ? button : SizedBox(height: height, child: button);
+    return _pressable(button, enabled: onPressed != null, height: height);
   }
 }
 
@@ -181,6 +197,6 @@ class _AppIconButton extends StatelessWidget {
       label: label,
       style: style,
     );
-    return height == null ? button : SizedBox(height: height, child: button);
+    return _pressable(button, enabled: onPressed != null, height: height);
   }
 }
