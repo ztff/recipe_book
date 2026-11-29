@@ -3,7 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/paths.dart';
 import '../../core/update_checker.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';

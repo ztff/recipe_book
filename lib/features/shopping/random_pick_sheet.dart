@@ -1,13 +1,12 @@
-import 'dart:io';
 
 import '../../platform/material_bridge.dart';
 
 import '../../core/dish_kind.dart';
-import '../../core/paths.dart';
+import '../../data/image_store.dart';
 import '../../core/random_pick.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
@@ -230,7 +229,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
               height: 46,
               child: hasImage
                   ? Image.file(
-                      File(imageFullPath(r.imagePath!)),
+                      imageFile(r.imagePath!),
                       fit: BoxFit.cover,
                       errorBuilder: (c, e, s) => _thumbPlaceholder(scheme),
                     )

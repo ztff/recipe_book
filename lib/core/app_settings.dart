@@ -1,7 +1,7 @@
 import '../platform/material_bridge.dart';
 
 import '../data/db.dart';
-import '../main.dart';
+import '../data/db_holder.dart';
 import 'lan_share.dart';
 import 'nav_pages.dart';
 import 'theme.dart';

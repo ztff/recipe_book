@@ -331,22 +331,26 @@
 
 ## 三、P2：结构
 
-### R48 四个巨型文件（观察）
+### R48 四个巨型文件（待修｜排到 1.7.51）
 - `recipe_edit_page.dart` 1552 行、`db.dart` 1185、`screenshot_parser.dart` 766、`recipe_detail_page.dart` 713。
 - 编辑页一个文件里同时有：表单、用料行、步骤卡、OCR 入口、裁图跳转、计时预设、撤销提示条。改一处要读一千多行。
 - 建议：按「表单 / 用料 / 步骤」拆三个 widget 文件，状态留在页面里；`db.dart` 拆出 `recipe_queries` / `shopping_queries` / `stats_queries`。
+- 1.7.50 未动：这批是纯搬代码，动到 1552 行编辑页的表单状态，得整页重做一遍实拍回归，单独排一版更划算。
 
-### R49 `app_settings.dart` 反向依赖 `main.dart`（待修）
+### R49 `app_settings.dart` 反向依赖 `main.dart`（已修｜1.7.50）
 - 位置：`lib/core/app_settings.dart:3-4`、`118-135`
 - 现象：`core` 层 import `main.dart` 只为拿全局 `appDb`，形成 `main → app → features → app_settings → main` 的环。
 - 影响：测试只能通过全局变量注入数据库；以后想把 core 单独抽包（比如 Windows 版复用）会被这个环卡住。
-- 建议：`appDb` 改成显式注入（构造参数或一个 `AppScope` InheritedWidget），`app_settings` 只接收 `AppDb`。
+- 1.7.50 修法：全局实例搬到 `lib/data/db_holder.dart`（`appDb` getter/setter + `hasAppDb`），`main.dart` 只做装配并 `export … show appDb` 兼容老测试；`lib` 内 17 个原本 `import '…/main.dart'` 取数据库的文件（core 1 个 + features 16 个）全部改指 `db_holder`。`test/ui_storage_guard_test.dart` 第 2 条守着「lib 里不许再 import main.dart」。
+- 未做：`app_settings` 仍是读全局、不是构造注入。显式注入需要 `AppScope` 铺到 40+ 调用点，收益要到「core 抽包」时才兑现，先记着。
 
-### R50 UI 层直接操作文件系统（观察）
+### R50 UI 层直接操作文件系统（已修｜1.7.50）
 - 位置：`step_crop_review_page.dart:223/233`（`deleteSync`）、`pick_image.dart`、`lan_payload.dart`、`image_migrate.dart`
 - 现象：文件增删散在页面和 core 里，没有 storage 层收口。
 - 影响：和刚做完的 material 收口是同一类问题——想改存储策略（换目录、加密、清理口径）要改十几处。
 - 建议：加 `lib/data/image_store.dart`，页面只调「存一张 / 删一张 / 按菜谱清」，文件路径不出这一层。
+- 1.7.50 修法：新增 `data/image_store.dart`（`imageFile` / `imageExists` / `deleteImage` / `deleteImages` / `clearAllImages` / `promoteTempImage` / `deleteTempFile`）；页面里 11 处 `File(imageFullPath(x))` 改 `imageFile(x)`，编辑页与「重裁确认」页的删图、临时 PNG 顶替、整目录清空全部收进来；导出备份的「打包到临时文件」搬到 `data/backup.dart` 的 `exportBackupForSave()`，页面只拿名字 + 字节交给系统对话框。守卫测试第 1 条禁掉 features/widgets 里的 `deleteSync/renameSync/createSync/writeAsBytes/writeAsString/Directory()/getTemporaryDirectory()/.delete()/.rename(`。
+
 
 ### R51 输入校验三处各写一遍（观察）
 - 位置：`shopping_page._submit`、`ingredient_rules_page._edit`、`recipe_edit_page._askChoice`

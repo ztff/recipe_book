@@ -2,7 +2,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';

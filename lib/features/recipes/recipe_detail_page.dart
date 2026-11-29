@@ -7,12 +7,13 @@ import '../../platform/material_bridge.dart';
 import '../../core/constants.dart';
 import '../../core/dish_kind.dart';
 import '../../core/paths.dart';
+import '../../data/image_store.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../core/pick_image.dart';
 import '../../core/servings_scale.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
 import 'recipe_edit_page.dart';
@@ -480,7 +481,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(10),
                             child: Image.file(
-                              File(imageFullPath(d.steps[i].imagePath!)),
+                              imageFile(d.steps[i].imagePath!),
                               width: double.infinity,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) =>

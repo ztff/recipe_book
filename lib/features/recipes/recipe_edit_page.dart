@@ -14,13 +14,14 @@ import '../../core/ocr_progress.dart';
 import 'step_crop_page.dart';
 import 'step_crop_review_page.dart';
 import '../../core/paths.dart';
+import '../../data/image_store.dart';
 import '../../core/pick_image.dart';
 import '../../core/pinyin.dart';
 import '../../core/ingredient_rules.dart';
 import '../../core/screenshot_parser.dart';
 import '../../data/db.dart';
 import '../../data/ocr_raw_store.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../../widgets/cover_actions.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
@@ -239,7 +240,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   Future<void> _pickImage({bool camera = false}) async {
     final name = await pickAndStoreImage(fromCamera: camera);
     if (name == null) return;
-    final file = File(imageFullPath(name));
+    final file = imageFile(name);
 
     // 裁剪页要知道原图尺寸才能算显示比例
     double w = 0;
@@ -320,11 +321,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     }
   }
 
-  void _discardImage(String name) {
-    try {
-      File(imageFullPath(name)).deleteSync();
-    } catch (_) {}
-  }
+  void _discardImage(String name) => deleteImage(name);
 
   /// 按框裁一张封面。流程和步骤图一样：先出 PNG，再让原生转 JPEG。
   Future<String?> _cropCover(File src, Rect rect, int sourceHeight) async {
@@ -341,14 +338,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     if (!ok) return null;
     final n = await shrinkToJpeg(tmp, finalPath);
     if (n == null) {
-      try {
-        File(tmp).renameSync(finalPath);
-      } catch (_) {}
+      promoteTempImage(tmp, name);
       return name;
     }
-    try {
-      File(tmp).deleteSync();
-    } catch (_) {}
+    deleteTempFile(tmp);
     return name;
   }
 
@@ -481,7 +474,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         prePicked: file,
         preserveSize: true,
       );
-      final src = stored == null ? file : File(imageFullPath(stored));
+      final src = stored == null ? file : imageFile(stored);
 
       // 原始行留档，出问题时能在设置里导出来看
       await OcrRawStore.save(
@@ -712,14 +705,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     final n = await shrinkToJpeg(tmp, finalPath);
     if (n == null) {
       // 转码失败就把 PNG 留下，图不能丢
-      try {
-        File(tmp).renameSync(finalPath);
-      } catch (_) {}
+      promoteTempImage(tmp, name);
       return name;
     }
-    try {
-      File(tmp).deleteSync();
-    } catch (_) {}
+    deleteTempFile(tmp);
     return name;
   }
 
@@ -905,7 +894,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                             fit: StackFit.expand,
                             children: [
                               Image.file(
-                                File(imageFullPath(_imagePath!)),
+                                imageFile(_imagePath!),
                                 fit: BoxFit.cover,
                                 errorBuilder: (c, e, s) => Container(),
                               ),
@@ -1332,7 +1321,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: Image.file(
-                      File(imageFullPath(s.imagePath!)),
+                      imageFile(s.imagePath!),
                       width: double.infinity,
                       height: 140,
                       fit: BoxFit.cover,

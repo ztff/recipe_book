@@ -3,7 +3,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/theme.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';

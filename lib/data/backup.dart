@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/paths.dart';
@@ -14,6 +16,32 @@ import 'db.dart';
 ///
 /// 库文件走 [AppDb.snapshotTo]（VACUUM INTO）而不是直接拷活动库：
 /// 裸拷在 WAL 或并发写入时可能拿到半截事务，打出来的包自己都打不开。
+/// 导出好的备份包：只带名字和字节，页面不再碰临时文件。
+class TempBackup {
+  const TempBackup({required this.name, required this.bytes});
+
+  final String name;
+  final Uint8List bytes;
+}
+
+/// 打包到临时目录再读成字节，读完就把临时文件删掉。
+/// 给「保存到文件」对话框用：UI 只需要名字 + 字节。
+Future<TempBackup> exportBackupForSave(AppDb db) async {
+  final stamp = DateTime.now().toIso8601String().substring(0, 10);
+  final name = 'recipe_book_' + stamp + '.zip';
+  final tmpDir = await getTemporaryDirectory();
+  final tmp = File(p.join(tmpDir.path, name));
+  try {
+    await exportBackup(db, tmp.path);
+    final bytes = await tmp.readAsBytes();
+    return TempBackup(name: name, bytes: bytes);
+  } finally {
+    try {
+      if (await tmp.exists()) await tmp.delete();
+    } catch (_) {}
+  }
+}
+
 /// 手动导出和自动备份必须是同一套口径，否则「手动备份能用、自动备份坏」
 /// 这种问题排查起来最费劲。
 Future<String> exportBackup(AppDb db, String destPath) async {

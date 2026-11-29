@@ -13,13 +13,17 @@ import 'core/paths.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
+import 'data/db_holder.dart';
 import 'data/lan_payload.dart';
 import 'data/seed.dart';
 import 'widgets/app_buttons.dart';
 import 'widgets/app_dialogs.dart';
 import 'widgets/app_feedback.dart';
 
-late final AppDb appDb;
+/// `appDb` 已搬到 `data/db_holder.dart`；这里只做转发，
+/// 老代码（含测试里的 `app.appDb = db`）继续可用，但 `lib` 内部不再需要
+/// 为了拿数据库去 import 入口文件。
+export 'data/db_holder.dart' show appDb, hasAppDb;
 
 /// 启动期日志：写到可执行文件旁边，便于排查"窗口一闪就没"的问题。
 void _log(String msg) {

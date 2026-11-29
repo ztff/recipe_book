@@ -2,7 +2,7 @@ import 'dart:io';
 
 import '../../platform/material_bridge.dart';
 
-import '../../core/paths.dart';
+import '../../data/image_store.dart';
 import 'step_crop_page.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
@@ -92,10 +92,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
           _rects[i] = null;
         });
         if (old != null) {
-          try {
-            final f = File(imageFullPath(old));
-            if (f.existsSync()) await f.delete();
-          } catch (_) {}
+          deleteImage(old);
         }
       } else {
         final old = _crops[i];
@@ -107,10 +104,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
         });
         // 重裁成功才删旧的，失败时还能用原来的
         if (name != null && old != null && old != name) {
-          try {
-            final f = File(imageFullPath(old));
-            if (f.existsSync()) await f.delete();
-          } catch (_) {}
+          deleteImage(old);
         }
       }
     } finally {
@@ -146,7 +140,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                         ),
                       )
                     : Image.file(
-                        File(imageFullPath(name)),
+                        imageFile(name),
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => ColoredBox(
                           color: scheme.surfaceContainerHighest,
@@ -219,9 +213,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
         box[0] = null;
         widget.onCoverChanged?.call(null);
         if (old != null) {
-          try {
-            File(imageFullPath(old)).deleteSync();
-          } catch (_) {}
+          deleteImage(old);
         }
       } else {
         final name = await widget.onRecrop(r, -1);
@@ -229,9 +221,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
         box[0] = name;
         widget.onCoverChanged?.call(name);
         if (name != null && old != null && old != name) {
-          try {
-            File(imageFullPath(old)).deleteSync();
-          } catch (_) {}
+          deleteImage(old);
         }
       }
     } finally {
@@ -303,7 +293,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                     ),
                                   )
                                 : Image.file(
-                                    File(imageFullPath(name)),
+                                    imageFile(name),
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => ColoredBox(
                                       color: scheme.surfaceContainerHighest,

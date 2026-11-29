@@ -3,7 +3,7 @@ import '../../platform/material_bridge.dart';
 import '../../core/app_settings.dart';
 import '../../core/backup.dart';
 import '../../core/nav_pages.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import 'about_settings_page.dart';
 import 'appearance_settings_page.dart';
 import 'cook_settings_page.dart';

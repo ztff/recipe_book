@@ -3,7 +3,7 @@ import '../../platform/material_bridge.dart';
 import 'package:path/path.dart' as p;
 
 import '../../data/ocr_raw_store.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import 'ingredient_rules_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';

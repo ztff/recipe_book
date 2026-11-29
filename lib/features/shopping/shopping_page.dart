@@ -4,7 +4,7 @@ import '../../core/constants.dart';
 import '../../core/theme.dart';
 import '../../core/units.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../recipes/recipe_detail_page.dart';
 import 'random_pick_sheet.dart';
 import 'shopping_flow.dart';

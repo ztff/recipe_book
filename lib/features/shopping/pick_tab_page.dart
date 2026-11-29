@@ -1,13 +1,12 @@
-import 'dart:io';
 
 import '../../platform/material_bridge.dart';
 
 import '../../core/nav_intents.dart';
-import '../../core/paths.dart';
+import '../../data/image_store.dart';
 import '../../core/servings_scale.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import 'random_pick_sheet.dart';
 import 'shopping_flow.dart';
 import 'shopping_page.dart';
@@ -508,7 +507,7 @@ class _PickCard extends StatelessWidget {
                 children: [
                   if (hasImage)
                     Image.file(
-                      File(imageFullPath(recipe.imagePath!)),
+                      imageFile(recipe.imagePath!),
                       fit: BoxFit.cover,
                       errorBuilder: (c, e, s) => _placeholder(scheme),
                     )

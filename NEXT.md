@@ -1,6 +1,16 @@
 # 下个版本
 
-> 1.7.49 已出测试包（迁移事务化 + schema 版本号、备份写入顺序、解包限体积、关云备份）。下一个版本开工前逐条确认。
+> 1.7.50 已出测试包（R49 拆掉 core→main 环、R50 图片存储层 + 结构守卫测试）。下一个版本开工前逐条确认。
+
+## 1.7.50（按 CODE_REVIEW 第二轮 R49/R50 修）
+
+- [x] R49 全局数据库搬到 `data/db_holder.dart`；lib 内 17 处 `import '…/main.dart'` 改指 `db_holder`；`main.dart` 只做装配并转发 `appDb`（老测试零改动）
+- [x] R50 新增 `data/image_store.dart`：`imageFile` / `deleteImage(s)` / `clearAllImages` / `promoteTempImage` / `deleteTempFile`
+- [x] R50 编辑页、重裁确认页里的删图 / 临时 PNG 顶替 / 整目录清空都收进 image_store；11 处 `File(imageFullPath(x))` 换成 `imageFile(x)`
+- [x] R50 导出备份的「打包到临时目录再读字节」搬到 `data/backup.dart` 的 `exportBackupForSave()`，设置页不再碰 File
+- [x] 新增守卫测试 `test/ui_storage_guard_test.dart` 2 条：UI 层禁写文件系统、lib 内禁 import main.dart
+- [x] 228 项全绿（原 226 + 2）
+- 留在下一版：R48 拆巨型文件（编辑页 1552 行 / db.dart 1185 行等），要单独一版做，配整页实拍回归
 
 ## 1.7.49（按 CODE_REVIEW 第二轮 R36/R37/R39/R40/R44/R45/R55 修）
 

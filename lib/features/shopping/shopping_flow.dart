@@ -1,5 +1,5 @@
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import 'shopping_plan.dart';
 
 /// 把选好的菜落成清单，返回给用户看的一句提示；全都没写用料时返回 null。

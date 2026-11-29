@@ -1,9 +1,8 @@
-import 'dart:io';
 
 import '../platform/material_bridge.dart';
 
 import '../core/constants.dart';
-import '../core/paths.dart';
+import '../data/image_store.dart';
 import '../data/db.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
@@ -45,7 +44,7 @@ class RecipeCard extends StatelessWidget {
                   height: 84,
                   child: hasImage
                       ? Image.file(
-                          File(imageFullPath(recipe.imagePath!)),
+                          imageFile(recipe.imagePath!),
                           fit: BoxFit.cover,
                           errorBuilder: (c, e, s) => _placeholder(scheme),
                         )

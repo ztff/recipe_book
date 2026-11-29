@@ -10,11 +10,12 @@ import '../../core/constants.dart';
 import '../../core/cook_notify.dart';
 import '../../core/cook_timer.dart';
 import '../../core/paths.dart';
+import '../../data/image_store.dart';
 import '../../core/servings_scale.dart';
 import '../../core/theme.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
@@ -604,7 +605,7 @@ class _CookModePageState extends State<CookModePage>
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(14),
                                     child: Image.file(
-                                      File(imageFullPath(_steps[i].imagePath!)),
+                                      imageFile(_steps[i].imagePath!),
                                       width: double.infinity,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) =>

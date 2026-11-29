@@ -2,7 +2,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/servings_scale.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';

@@ -4,7 +4,7 @@ import '../../core/app_settings.dart';
 import '../../core/constants.dart';
 import '../../core/nav_intents.dart';
 import '../../data/db.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
 import '../../widgets/recipe_card.dart';
 import '../shopping/shopping_actions.dart';
 import 'recipe_detail_page.dart';

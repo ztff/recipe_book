@@ -2,16 +2,14 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import '../../platform/material_bridge.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../core/backup.dart';
 import '../../core/app_settings.dart';
 import '../../core/lan_share.dart';
-import '../../core/paths.dart';
 import '../../data/backup.dart';
 import '../../data/seed.dart';
-import '../../main.dart';
+import '../../data/db_holder.dart';
+import '../../data/image_store.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
@@ -102,19 +100,13 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
 
   Future<void> _export() async {
     setState(() => _busy = true);
-    File? tmp;
     try {
-      final stamp = DateTime.now().toIso8601String().substring(0, 10);
-      final name = 'recipe_book_' + stamp + '.zip';
-      // 先打包到临时目录，再交给系统「保存到文件」对话框，由用户决定落在哪
-      final tmpDir = await getTemporaryDirectory();
-      tmp = File(p.join(tmpDir.path, name));
-      await exportBackup(appDb, tmp.path);
-      final bytes = await tmp.readAsBytes();
+      // 打包 + 读字节 + 清临时文件都在 data 层做完，页面只负责交给系统对话框
+      final b = await exportBackupForSave(appDb);
       final uri = await FilePicker.saveFile(
         dialogTitle: '保存备份文件',
-        fileName: name,
-        bytes: bytes,
+        fileName: b.name,
+        bytes: b.bytes,
         mimeType: 'application/zip',
       );
       if (!mounted) return;
@@ -126,9 +118,6 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     } catch (e) {
       if (mounted) showSnack(context, '导出失败：' + e.toString());
     } finally {
-      try {
-        if (tmp != null && await tmp.exists()) await tmp.delete();
-      } catch (_) {}
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -206,13 +195,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     if (ok != true) return;
     setState(() => _busy = true);
     await reseed(appDb);
-    if (await appImageDir.exists()) {
-      for (final f in appImageDir.listSync().whereType<File>()) {
-        try {
-          await f.delete();
-        } catch (_) {}
-      }
-    }
+    await clearAllImages();
     if (mounted) {
       setState(() => _busy = false);
       showSnack(context, '已恢复示例数据');
@@ -233,13 +216,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     );
     if (ok != true) return;
     appDb.wipeAll();
-    if (await appImageDir.exists()) {
-      for (final f in appImageDir.listSync().whereType<File>()) {
-        try {
-          await f.delete();
-        } catch (_) {}
-      }
-    }
+    await clearAllImages();
     if (mounted) showSnack(context, '已清空');
   }
 
