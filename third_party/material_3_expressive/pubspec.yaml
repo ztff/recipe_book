@@ -1,0 +1,26 @@
+# 本项目 vendor 的第三方包，原始来源见 VENDORED.md。
+# 仅供本工程使用，不发布。
+name: material_3_expressive
+description: >-
+  A faithful Flutter implementation of the Material 3 Expressive component set,
+  exposed as direct M3E component widgets.
+version: 1.2.3
+homepage: https://github.com/paadevelopments/material_3_expressive
+repository: https://github.com/paadevelopments/material_3_expressive
+issue_tracker: https://github.com/paadevelopments/material_3_expressive/issues
+
+publish_to: 'none'
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  collection: ^1.19.1
+  cupertino_ui: ^1.1.7
+  dynamic_color: ^2.1.0
+  flutter:
+    sdk: flutter
+  material_new_shapes: ^1.0.0
+  material_ui: ^1.11.1
+  motor: ^1.1.0

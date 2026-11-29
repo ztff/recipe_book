@@ -480,10 +480,9 @@ packages:
   material_3_expressive:
     dependency: "direct main"
     description:
-      name: material_3_expressive
-      sha256: "9df0b005c204362849309c34ca5d612bb3a22eedc7642249047aee37d0534ce9"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "third_party/material_3_expressive"
+      relative: true
+    source: path
     version: "1.2.3"
   material_color_utilities:
     dependency: transitive

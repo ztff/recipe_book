@@ -3,6 +3,8 @@ analyzer:
     - build/**
     - android/**
     - windows/**
+    # vendor 进来的第三方包不在本项目 lint 范围内（其 lib/foundations/m3e_icons.dart 有几千条 constant_identifier_names info）
+    - third_party/**
 include: package:flutter_lints/flutter.yaml
 
 linter:
