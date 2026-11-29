@@ -9,6 +9,7 @@ import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/features/shopping/shopping_page.dart';
 import 'package:recipe_book/features/shopping/shopping_plan.dart';
 import 'package:recipe_book/main.dart' as app;
+import 'package:recipe_book/widgets/app_controls.dart';
 
 int _ribs(AppDb db) => db.saveRecipe(
       RecipeDraft(
@@ -276,7 +277,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: ShoppingPage()));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('今天吃什么'));
+      await tester.tap(find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '今天吃什么'));
       await tester.pumpAndSettle();
       expect(find.text('就这些'), findsOneWidget);
 

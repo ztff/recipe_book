@@ -9,6 +9,7 @@ import 'random_pick_sheet.dart';
 import 'shopping_flow.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -158,12 +159,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
       appBar: AppBar(
         title: const Text('采购清单'),
         actions: [
-          IconButton(
+          AppIconButton(
             tooltip: '今天吃什么',
             onPressed: _roll,
             icon: const Icon(Icons.casino_outlined),
           ),
-          IconButton(
+          AppIconButton(
             tooltip: '清空清单',
             onPressed: _clearAll,
             icon: const Icon(Icons.delete_sweep_outlined),
@@ -511,16 +512,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
       secondary: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            iconSize: 18,
+          AppIconButton(
+            dense: true,
             tooltip: '改数量',
             onPressed: () => _editItem(s),
             icon: const Icon(Icons.edit_outlined),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            iconSize: 18,
+          AppIconButton(
+            dense: true,
             tooltip: '删掉这一项',
             onPressed: () => _deleteItem(s),
             icon: const Icon(Icons.close),

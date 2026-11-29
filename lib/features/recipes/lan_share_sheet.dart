@@ -4,6 +4,7 @@ import '../../core/lan_share.dart';
 import '../../data/lan_payload.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 「发给附近设备」面板：找同一 Wi-Fi 下开着接收的本应用，点一下就把这道菜送过去。
 Future<void> showLanShareSheet(
@@ -119,7 +120,7 @@ class _LanShareSheetState extends State<_LanShareSheet> {
                 child: Row(
                   children: [
                     const SizedBox(
-                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                        width: 18, height: 18, child: AppProgress.circular(size: 18, strokeWidth: 2)),
                     const SizedBox(width: 12),
                     Expanded(child: Text('正在发给 ' + _sending!.label + '…')),
                   ],
@@ -131,7 +132,7 @@ class _LanShareSheetState extends State<_LanShareSheet> {
                 child: Row(
                   children: [
                     const SizedBox(
-                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                        width: 18, height: 18, child: AppProgress.circular(size: 18, strokeWidth: 2)),
                     const SizedBox(width: 12),
                     const Expanded(child: Text('正在找附近设备…')),
                   ],

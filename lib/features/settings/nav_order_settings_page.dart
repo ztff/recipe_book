@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_settings.dart';
 import '../../core/nav_pages.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 设置 → 底部导航栏：用上下箭头调四个 tab 的先后。
 ///
@@ -62,12 +63,12 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
+                        AppIconButton(
                           tooltip: '上移',
                           onPressed: i == 0 ? null : () => _move(i, -1),
                           icon: const Icon(Icons.arrow_upward),
                         ),
-                        IconButton(
+                        AppIconButton(
                           tooltip: '下移',
                           onPressed:
                               i == _order.length - 1 ? null : () => _move(i, 1),

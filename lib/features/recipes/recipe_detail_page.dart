@@ -15,6 +15,7 @@ import '../shopping/shopping_actions.dart';
 import 'recipe_edit_page.dart';
 import 'lan_share_sheet.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -104,7 +105,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
             pinned: true,
             expandedHeight: hasImage ? 230 : 0,
             actions: [
-              IconButton(
+              AppIconButton(
                 tooltip: '发给附近设备',
                 onPressed: () => showLanShareSheet(
                   context,
@@ -113,8 +114,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 ),
                 icon: const Icon(Icons.share_outlined),
               ),
-              IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined)),
-              IconButton(onPressed: _delete, icon: const Icon(Icons.delete_outline)),
+              AppIconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined)),
+              AppIconButton(onPressed: _delete, icon: const Icon(Icons.delete_outline)),
             ],
             flexibleSpace: hasImage
                 ? FlexibleSpaceBar(
@@ -281,11 +282,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
+        AppIconButton(
+          dense: true,
           onPressed: cur > kMinServings ? () => _bumpServings(-1) : null,
           icon: const Icon(Icons.remove_circle_outline),
           tooltip: '减少份量',
@@ -298,20 +296,14 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               ),
         ),
         if (changed)
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 34),
-            padding: EdgeInsets.zero,
-            iconSize: 16,
+          AppIconButton(
+            dense: true,
             onPressed: () => setState(() => _servingsOverride = null),
             icon: const Icon(Icons.restart_alt),
             tooltip: '回到原始份量',
           ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
+        AppIconButton(
+          dense: true,
           onPressed: cur < kMaxServings ? () => _bumpServings(1) : null,
           icon: const Icon(Icons.add_circle_outline),
           tooltip: '增加份量',

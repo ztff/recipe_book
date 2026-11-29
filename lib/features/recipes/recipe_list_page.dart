@@ -10,6 +10,7 @@ import '../shopping/shopping_actions.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -169,16 +170,16 @@ class _RecipeListPageState extends State<RecipeListPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: AppExtendedFab(
         onPressed: () => _openEditor(),
         icon: const Icon(Icons.add),
-        label: const Text('记一道菜'),
+        label: '记一道菜',
       ),
       body: StreamBuilder<List<RecipeRow>>(
         stream: _stream,
         builder: (context, snap) {
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AppProgress.circular());
           }
           final all = snap.data!;
           // 用料索引和标签列表跟着这一批菜谱刷新一次，供下面的搜索/筛选用
@@ -197,7 +198,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _q.isEmpty
                         ? null
-                        : IconButton(
+                        : AppIconButton(
                             icon: const Icon(Icons.clear),
                             onPressed: () {
                               _searchCtrl.clear();

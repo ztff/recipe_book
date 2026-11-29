@@ -12,6 +12,7 @@ import 'shopping_flow.dart';
 import 'shopping_page.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -155,7 +156,7 @@ class _PickTabPageState extends State<PickTabPage> {
         stream: _stream,
         builder: (context, snap) {
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AppProgress.circular());
           }
           final rows = _sorted(snap.data!);
           return Column(

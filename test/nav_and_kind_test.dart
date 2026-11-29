@@ -10,6 +10,7 @@ import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/recipes/recipe_edit_page.dart';
 import 'package:recipe_book/features/settings/nav_order_settings_page.dart';
 import 'package:recipe_book/main.dart' as app;
+import 'package:recipe_book/widgets/app_controls.dart';
 
 int _dish(AppDb db, String name, List<String> ingredients) => db.saveRecipe(
       RecipeDraft(
@@ -211,7 +212,7 @@ void main() {
 
       expect(appSettings.value.navOrder.first, NavPage.recipes);
 
-      await tester.tap(find.byTooltip('下移').first);
+      await tester.tap(find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '下移').first);
       await tester.pumpAndSettle();
 
       expect(appSettings.value.navOrder.first, NavPage.pick);

@@ -15,6 +15,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -84,16 +85,15 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
                         Text('食材',
                             style: Theme.of(c).textTheme.titleMedium),
                         const Spacer(),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
+                        AppIconButton(
+                          dense: true,
                           onPressed: cur > kMinServings
                               ? () {
                                   setSheet(() => _bumpServings(-1));
                                   setState(() {});
                                 }
                               : null,
-                          icon: const Icon(Icons.remove_circle_outline),
-                          iconSize: 20,
+                          icon: const Icon(Icons.remove_circle_outline, size: 20),
                         ),
                         Text(
                           cur.toString() + ' 人份',
@@ -105,16 +105,15 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
                                     cur != base ? FontWeight.w600 : null,
                               ),
                         ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
+                        AppIconButton(
+                          dense: true,
                           onPressed: cur < kMaxServings
                               ? () {
                                   setSheet(() => _bumpServings(1));
                                   setState(() {});
                                 }
                               : null,
-                          icon: const Icon(Icons.add_circle_outline),
-                          iconSize: 20,
+                          icon: const Icon(Icons.add_circle_outline, size: 20),
                         ),
                       ],
                     ),
@@ -461,7 +460,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
               label: const Text('继续'),
             ),
           const SizedBox(width: 6),
-          IconButton(
+          AppIconButton(
             onPressed: t == null ? null : () => _resetTimer(),
             icon: const Icon(Icons.restart_alt),
             tooltip: '重置',
@@ -510,7 +509,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
       appBar: AppBar(
         title: Text(widget.detail.recipe.name),
         actions: [
-          IconButton(
+          AppIconButton(
             onPressed: _openIngredients,
             icon: const Icon(Icons.egg_alt_outlined),
             tooltip: '看食材',
@@ -529,9 +528,9 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
         onKeyEvent: _onKey,
         child: Column(
           children: [
-            LinearProgressIndicator(
+            AppProgress.linear(
               value: (_index + 1) / _steps.length,
-              minHeight: 4,
+              height: 4,
             ),
             _otherTimersBar(context),
             Expanded(
@@ -659,7 +658,7 @@ class _RateDialogState extends State<_RateDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 1; i <= 5; i++)
-                IconButton(
+                AppIconButton(
                   onPressed: () => setState(() => _rating = i),
                   icon: Icon(
                     i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded,

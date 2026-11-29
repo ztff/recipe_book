@@ -4,6 +4,7 @@ import '../../core/constants.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -187,12 +188,12 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: AppFab(
         onPressed: () => _edit(),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: AppProgress.circular())
           : Column(
               children: [
                 Padding(

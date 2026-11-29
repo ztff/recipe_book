@@ -14,6 +14,7 @@ import '../../data/seed.dart';
 import '../../main.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
@@ -153,7 +154,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: AppProgress.circular(size: 22, strokeWidth: 2),
               ),
               SizedBox(width: 16),
               Expanded(child: Text('正在导入备份，请不要离开…')),
@@ -314,7 +315,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
           if (_busy)
             const Padding(
               padding: EdgeInsets.only(top: 20),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AppProgress.circular()),
             ),
         ],
       ),

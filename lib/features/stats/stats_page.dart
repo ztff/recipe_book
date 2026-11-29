@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
 import '../../main.dart';
+import '../../widgets/app_controls.dart';
 
 /// 做菜统计：数量、次数、平均分、最常做的菜、最近记录。
 ///
@@ -26,7 +27,7 @@ class _StatsPageState extends State<StatsPage> {
         builder: (context, snap) {
           final s = snap.data;
           if (s == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: AppProgress.circular());
           }
           return _body(context, s);
         },

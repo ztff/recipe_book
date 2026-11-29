@@ -23,6 +23,7 @@ import '../../data/ocr_raw_store.dart';
 import '../../main.dart';
 import '../../widgets/cover_actions.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -753,7 +754,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: AppProgress.circular()));
     }
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
@@ -761,14 +762,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         title: Text(_isNew ? '记一道菜' : '编辑菜谱'),
         actions: [
           if (ocrAvailable)
-            IconButton(
+            AppIconButton(
               tooltip: '从图片识别菜谱',
               onPressed: _ocrBusy ? null : _importFromImage,
               icon: _ocrBusy
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AppProgress.circular(size: 18, strokeWidth: 2),
                     )
                   : const Icon(Icons.document_scanner_outlined),
             ),
@@ -793,7 +794,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(
+                        child: AppProgress.circular(size: 16, 
                           strokeWidth: 2,
                           color: scheme.onSecondaryContainer,
                         ),
@@ -838,7 +839,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                             Positioned(
                               right: 8,
                               top: 8,
-                              child: IconButton.filledTonal(
+                              child: AppIconButton(variant: AppIconButtonVariant.tonal, 
                                 onPressed: () => setState(() => _imagePath = null),
                                 icon: const Icon(Icons.close),
                               ),
@@ -1152,7 +1153,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               ),
             ),
           ),
-          IconButton(
+          AppIconButton(
             onPressed: () {
               setState(() {
                 _ings.removeAt(index);
@@ -1213,7 +1214,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ),
                   ),
                 ),
-                IconButton(
+                AppIconButton(
                   onPressed: () => setState(() {
                     _steps.removeAt(index);
                     s.dispose();
@@ -1251,8 +1252,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     child: Material(
                       color: scheme.surface.withValues(alpha: 0.85),
                       shape: const CircleBorder(),
-                      child: IconButton(
-                        visualDensity: VisualDensity.compact,
+                      child: AppIconButton(
+                        dense: true,
                         icon: const Icon(Icons.close, size: 16),
                         tooltip: '去掉这一步的配图',
                         onPressed: () => setState(() => s.imagePath = null),

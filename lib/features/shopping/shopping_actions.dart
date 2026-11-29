@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../main.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 
 /// 「把这一道菜加到采购清单」——列表长按、详情页按钮共用。
 ///
@@ -87,7 +88,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
             children: [
               Text('按几人份算', style: TextStyle(color: scheme.onSurfaceVariant)),
               const Spacer(),
-              IconButton(
+              AppIconButton(
                 tooltip: '少一人份',
                 onPressed: _servings > kMinServings
                     ? () => setState(() => _servings--)
@@ -96,7 +97,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
               ),
               Text(_servings.toString() + ' 人份',
                   style: Theme.of(context).textTheme.titleSmall),
-              IconButton(
+              AppIconButton(
                 tooltip: '多一人份',
                 onPressed: _servings < kMaxServings
                     ? () => setState(() => _servings++)
