@@ -15,6 +15,8 @@ import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/lan_payload.dart';
 import 'data/seed.dart';
+import 'widgets/app_buttons.dart';
+import 'widgets/app_dialogs.dart';
 import 'widgets/app_feedback.dart';
 
 late final AppDb appDb;
@@ -58,13 +60,61 @@ Future<void> main() async {
   }
 }
 
-/// 局域网分享的接收端：跟着设置开关启停，收到就落库并弹一条提示。
+/// 局域网分享的接收端：跟着设置开关启停，收到先问「收不收」，收下才落库。
 /// 收菜谱不走任何服务器，只是同一 Wi-Fi 下两台设备直连。
 void _setupLanShare() {
   final rx = LanReceiver.instance;
   rx.save = (json) async => saveIncomingRecipe(appDb, json);
-  rx.onArrived = (name) {
-    appSnack('收到菜谱「' + name + '」');
+  // 1.7.48：落库之前必须过用户这一关。同一 Wi-Fi 下的任何设备都能往这里发，
+  // 以前是「收到就存」，等于把写库权限开放给整个网段。
+  rx.askAccept = (req) async {
+    final ctx = rootNavigatorKey.currentContext;
+    // 界面还没起来（或已经销毁）：不收。宁可丢一条，也不能绕过用户改数据。
+    if (ctx == null || !ctx.mounted) return false;
+    final detail = StringBuffer();
+    if (req.ingredientCount > 0) detail.write(req.ingredientCount.toString() + ' 样料');
+    if (req.stepCount > 0) {
+      if (detail.isNotEmpty) detail.write(' · ');
+      detail.write(req.stepCount.toString() + ' 步');
+    }
+    if (req.imageCount > 0) {
+      if (detail.isNotEmpty) detail.write(' · ');
+      detail.write(req.imageCount.toString() + ' 张图');
+    }
+    final ok = await showAppDialog<bool>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (_) => AppAlertDialog(
+        title: const Text('收到一道菜谱'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('来自「' + req.label + '」'),
+            const SizedBox(height: 6),
+            Text(req.name.isEmpty ? '（没有名字）' : req.name),
+            if (detail.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(detail.toString()),
+            ],
+          ],
+        ),
+        actions: [
+          AppTextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('不接收'),
+          ),
+          AppFilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('收下'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  };
+  rx.onArrived = (name, req) {
+    appSnack('收到「' + req.label + '」发来的「' + name + '」');
   };
   rx.sync(appSettings.value.lanReceive);
 }

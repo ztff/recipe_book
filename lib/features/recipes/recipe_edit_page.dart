@@ -434,7 +434,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     try {
       final file = await _pickSourceImage();
       if (file == null) {
-        setState(() => _ocrBusy = false);
+        // 选图期间页面可能已经被销毁（返回、被系统回收），这一处以前漏了判断
+        if (mounted) setState(() => _ocrBusy = false);
         return;
       }
       if (mounted) setState(() => _ocrStatus = '正在读取图片…');

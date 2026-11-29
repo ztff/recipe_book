@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +33,7 @@ void main() {
     return 'cover_src.jpg';
   }
 
-  test('编码再解码回来，菜谱、食材、步骤、图片都在', () {
+  test('编码再解码回来，菜谱、食材、步骤、图片都在', () async {
     final cover = seedWithCover();
     File(imageFullPath('step_src.jpg')).writeAsBytesSync(List<int>.filled(512, 7));
     db.saveRecipe(
@@ -65,7 +66,7 @@ void main() {
     expect((payload['steps'] as List).length, 2);
     expect(payload['cover'], isNotNull);
 
-    final saved = saveIncomingRecipe(db, payload);
+    final saved = await saveIncomingRecipe(db, payload);
     expect(saved.name, '糖醋里脊 2', reason: '本机原来的那道还在，收到的是新的一道');
     final got = db.detail(saved.id)!;
     expect(got.recipe.cuisine, '鲁菜');
@@ -81,7 +82,7 @@ void main() {
     expect(got.recipe.imagePath, isNot(cover), reason: '要存成新文件名，别覆盖本机的图');
   });
 
-  test('手动定的荤/素/主食跟着分享出去，对方不用再自己猜', () {
+  test('手动定的荤/素/主食跟着分享出去，对方不用再自己猜', () async {
     db.saveRecipe(
       RecipeDraft(
         name: '自制汉堡',
@@ -93,11 +94,11 @@ void main() {
     );
     final payload = encodeRecipeForShare(db, db.allRecipes().single.id)!;
     expect(payload['kind'], '荤');
-    final got = db.detail(saveIncomingRecipe(db, payload).id)!;
+    final got = db.detail((await saveIncomingRecipe(db, payload)).id)!;
     expect(got.recipe.kind, '荤');
   });
 
-  test('重名的菜自动加编号', () {
+  test('重名的菜自动加编号', () async {
     final payload = {
       'name': '蛋炒饭',
       'ingredients': [
@@ -107,21 +108,41 @@ void main() {
         {'text': '炒'},
       ],
     };
-    expect(saveIncomingRecipe(db, payload).name, '蛋炒饭');
-    expect(saveIncomingRecipe(db, payload).name, '蛋炒饭 2');
-    expect(saveIncomingRecipe(db, payload).name, '蛋炒饭 3');
+    expect((await saveIncomingRecipe(db, payload)).name, '蛋炒饭');
+    expect((await saveIncomingRecipe(db, payload)).name, '蛋炒饭 2');
+    expect((await saveIncomingRecipe(db, payload)).name, '蛋炒饭 3');
   });
 
-  test('空菜谱直接报错，不往库里塞垃圾', () {
-    expect(
-      () => saveIncomingRecipe(db, {'name': '', 'ingredients': [], 'steps': []}),
+  test('空菜谱直接报错，不往库里塞垃圾', () async {
+    await expectLater(
+      saveIncomingRecipe(db, {'name': '', 'ingredients': [], 'steps': []}),
       throwsA(isA<FormatException>()),
     );
-    expect(
-      () => saveIncomingRecipe(db, {'name': '空气', 'ingredients': [], 'steps': []}),
+    await expectLater(
+      saveIncomingRecipe(db, {'name': '空气', 'ingredients': [], 'steps': []}),
       throwsA(isA<FormatException>()),
     );
     expect(db.allRecipes(), isEmpty);
+  });
+
+  test('一条菜谱超过 20 张图直接拒收', () async {
+    final steps = <Map<String, Object>>[
+      for (var i = 0; i < kMaxIncomingImages; i++)
+        {'text': '步骤 ' + i.toString(), 'image': base64Encode([1, 2, 3])},
+    ];
+    final payload = <String, Object?>{
+      'name': '图特别多',
+      'cover': base64Encode([4, 5, 6]),
+      'ingredients': [
+        {'name': '水', 'qty': 1, 'unit': '杯'},
+      ],
+      'steps': steps,
+    };
+    await expectLater(
+      saveIncomingRecipe(db, payload),
+      throwsA(isA<FormatException>()),
+    );
+    expect(db.allRecipes(), isEmpty, reason: '拒收就不能留半份数据');
   });
 
   test('真发一次：HTTP 送过去，对方落库', () async {
@@ -138,6 +159,7 @@ void main() {
 
     final rx = LanReceiver.instance;
     rx.save = (json) async => saveIncomingRecipe(db, json);
+    rx.askAccept = (_) async => true;
     await rx.start(forceLoopback: true);
     addTearDown(rx.stop);
     expect(rx.port, isNotNull);
@@ -159,6 +181,7 @@ void main() {
     final rx = LanReceiver.instance;
     await rx.start(forceLoopback: true);
     addTearDown(rx.stop);
+    rx.askAccept = (_) async => true;
     rx.save = (json) async => throw StateError('磁盘满了');
     await expectLater(
       sendRecipeTo(
@@ -167,5 +190,77 @@ void main() {
       ),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('没人点接收就不落库，发送端拿到「对方没有接收」', () async {
+    final rx = LanReceiver.instance;
+    rx.save = (json) async => saveIncomingRecipe(db, json);
+    // 没注入 askAccept，等于「没有界面可问」
+    rx.askAccept = null;
+    await rx.start(forceLoopback: true);
+    addTearDown(rx.stop);
+
+    await expectLater(
+      sendRecipeTo(
+        FoundDevice(name: '测试机', host: '127.0.0.1', port: rx.port!),
+        {
+          'name': '不该进来的菜',
+          'ingredients': [
+            {'name': '盐', 'qty': 1, 'unit': '克'},
+          ],
+          'steps': [
+            {'text': '撒'},
+          ],
+        },
+      ),
+      throwsA(predicate((e) => e.toString().contains('没有接收'))),
+    );
+    expect(db.allRecipes(), isEmpty);
+  });
+
+  test('用户点了拒绝，同网的发送端也只会收到失败', () async {
+    final rx = LanReceiver.instance;
+    rx.save = (json) async => saveIncomingRecipe(db, json);
+    rx.askAccept = (_) async => false;
+    await rx.start(forceLoopback: true);
+    addTearDown(rx.stop);
+
+    await expectLater(
+      sendRecipeTo(
+        FoundDevice(name: '测试机', host: '127.0.0.1', port: rx.port!),
+        {
+          'name': '被拒绝的菜',
+          'ingredients': [
+            {'name': '盐', 'qty': 1, 'unit': '克'},
+          ],
+          'steps': [
+            {'text': '撒'},
+          ],
+        },
+      ),
+      throwsA(isA<Exception>()),
+    );
+    expect(db.allRecipes(), isEmpty);
+  });
+
+  test('/hello 只报应用名，不回设备名', () async {
+    final rx = LanReceiver.instance;
+    rx.askAccept = (_) async => true;
+    await rx.start(forceLoopback: true);
+    addTearDown(rx.stop);
+
+    final client = HttpClient();
+    try {
+      final req = await client.getUrl(
+        Uri.parse('http://127.0.0.1:' + rx.port!.toString() + '/hello'),
+      );
+      final res = await req.close();
+      final body = jsonDecode(await res.transform(utf8.decoder).join())
+          as Map<String, dynamic>;
+      expect(body['app'], 'recipe_book');
+      expect(body.containsKey('name'), isFalse);
+    } finally {
+      client.close(force: true);
+    }
   });
 }

@@ -26,6 +26,48 @@ class FoundDevice {
   String get label => name.isEmpty ? host : name;
 }
 
+/// 一条待确认的来菜谱。
+///
+/// 1.7.48 起接收不再「收到就存」：先把这条信息交给界面，用户点了接收才落库。
+/// 里面只放「判断要不要收」需要的字段，不放整份 JSON —— 界面拿不到原始数据，
+/// 也就不可能在确认阶段误写库。
+class IncomingRecipe {
+  const IncomingRecipe({
+    required this.from,
+    required this.name,
+    required this.ingredientCount,
+    required this.stepCount,
+    required this.imageCount,
+    required this.host,
+  });
+
+  /// 发送端设备名（对方没报名字时为空）。
+  final String from;
+
+  /// 菜名，可能是空串（坏包）。
+  final String name;
+
+  final int ingredientCount;
+  final int stepCount;
+  final int imageCount;
+
+  /// 来源 IP，用于「同一台机器又发了一次」这类判断。
+  final String host;
+
+  String get label => from.isEmpty ? host : from;
+}
+
+/// 本机设备名缓存：发送时每次调用 MethodChannel 太浪费。
+String? _selfName;
+
+Future<String> selfDeviceName() async {
+  final cached = _selfName;
+  if (cached != null) return cached;
+  final n = await detectDeviceName();
+  _selfName = n;
+  return n;
+}
+
 /// 本机设备名：安卓取机型（Build.MODEL），桌面取主机名。
 Future<String> detectDeviceName() async {
   if (Platform.isAndroid) {
@@ -110,12 +152,16 @@ Future<List<InternetAddress>> _broadcastTargets() async {
 }
 
 /// 把一份菜谱 JSON 发给对方，失败抛异常（消息里带对方给的原因）。
+///
+/// 请求头里会带本机设备名（URL 编码，避免中文塞不进 header），
+/// 对方的确认弹窗要显示「谁发来的」。
 Future<void> sendRecipeTo(FoundDevice device, Map<String, dynamic> payload) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
   try {
     final uri = Uri.parse('http://' + device.host + ':' + device.port.toString() + '/recipe');
     final req = await client.postUrl(uri);
     req.headers.contentType = ContentType.json;
+    req.headers.set('x-device-name', Uri.encodeComponent(await selfDeviceName()));
     final bytes = utf8.encode(jsonEncode(payload));
     req.contentLength = bytes.length;
     req.add(bytes);
@@ -145,8 +191,17 @@ class LanReceiver {
   String deviceName = '';
   bool _starting = false;
 
-  /// 收到并落库后调用，参数是最终存下来的菜名（重名时带了后缀）。
-  void Function(String name)? onArrived;
+  /// 收到并落库后调用：菜名（重名时带了后缀）+ 这条请求的来源信息。
+  void Function(String name, IncomingRecipe request)? onArrived;
+
+  /// 落库**之前**的确认闸门：返回 true 才存。由界面注入（见 `app.dart`）。
+  ///
+  /// 没注入（App 还没起界面 / 测试里没设）一律当拒绝：宁可丢一条别人发来的菜谱，
+  /// 也不能让同网段的设备绕过用户直接改数据。
+  Future<bool> Function(IncomingRecipe request)? askAccept;
+
+  /// 同一时刻只处理一条：并发写库会争用，也会让确认弹窗叠一屏。
+  bool _busy = false;
 
   /// 把收到的 JSON 存进库，由外层注入（这里不碰数据库）。
   Future<({int id, String name})> Function(Map<String, dynamic> json)? save;
@@ -222,52 +277,120 @@ class LanReceiver {
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
     try {
+      // 1.7.48：/hello 只报「这里是什么应用」，不再回机型名。
+      // 设备名属于弱指纹，没必要让同网段随便谁都能读。
       if (req.method == 'GET' && req.uri.path == '/hello') {
         res.headers.contentType = ContentType.json;
-        res.write(jsonEncode({'app': 'recipe_book', 'name': deviceName}));
+        res.write(jsonEncode({'app': 'recipe_book'}));
         await res.close();
         return;
       }
       if (req.method == 'POST' && req.uri.path == '/recipe') {
-        final bytes = await _readBody(req);
-        if (bytes == null) {
-          res.statusCode = 413;
-          res.headers.contentType = ContentType.json;
-          res.write(jsonEncode({'ok': false, 'error': '文件太大'}));
-          await res.close();
+        if (_busy) {
+          await _reply(res, 429, {'ok': false, 'error': '对方正在接收另一条，稍后再试'});
           return;
         }
-        final map = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
-        final save = this.save;
-        if (save == null) throw StateError('接收还没准备好');
-        final r = await save(map);
-        res.headers.contentType = ContentType.json;
-        res.write(jsonEncode({'ok': true, 'id': r.id, 'name': r.name}));
-        await res.close();
+        final bytes = await _readBody(req);
+        if (bytes == null) {
+          await _reply(res, 413, {'ok': false, 'error': '文件太大（上限 8MB）'});
+          return;
+        }
+        _busy = true;
         try {
-          onArrived?.call(r.name);
-        } catch (_) {}
-        return;
+          final map = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+          final save = this.save;
+          if (save == null) throw StateError('接收还没准备好');
+
+          // 用户确认。没有界面可问、超时、用户点了拒绝，都算不收。
+          final req0 = _describe(map, req);
+          final ask = askAccept;
+          var accepted = false;
+          if (ask != null) {
+            try {
+              accepted = await ask(req0).timeout(const Duration(seconds: 30));
+            } catch (_) {
+              accepted = false;
+            }
+          }
+          if (!accepted) {
+            await _reply(res, 403, {'ok': false, 'error': '对方没有接收这道菜'});
+            return;
+          }
+
+          final r = await save(map);
+          await _reply(res, 200, {'ok': true, 'id': r.id, 'name': r.name});
+          try {
+            onArrived?.call(r.name, req0);
+          } catch (_) {}
+          return;
+        } finally {
+          _busy = false;
+        }
       }
-      res.statusCode = 404;
-      await res.close();
+      await _reply(res, 404, {'ok': false, 'error': '不认识这个地址'});
     } catch (e) {
       try {
-        res.statusCode = 500;
-        res.headers.contentType = ContentType.json;
-        res.write(jsonEncode({'ok': false, 'error': e.toString()}));
-        await res.close();
+        await _reply(res, 500, {'ok': false, 'error': e.toString()});
       } catch (_) {}
     }
   }
 
-  /// 读请求体，超过 32MB 直接拒绝，避免一个坏包把内存吃光。
+  Future<void> _reply(HttpResponse res, int code, Map<String, Object?> body) async {
+    res.statusCode = code;
+    res.headers.contentType = ContentType.json;
+    res.write(jsonEncode(body));
+    await res.close();
+  }
+
+  /// 从原始 JSON 里挑出「要不要收」要看的几个数。坏包也不能在这里抛。
+  IncomingRecipe _describe(Map<String, dynamic> json, HttpRequest req) {
+    var ingredients = 0;
+    var steps = 0;
+    var images = 0;
+    final rawIngs = json['ingredients'];
+    if (rawIngs is List) ingredients = rawIngs.length;
+    final rawSteps = json['steps'];
+    if (rawSteps is List) {
+      steps = rawSteps.length;
+      for (final s in rawSteps) {
+        if (s is Map && s['image'] is String && (s['image'] as String).isNotEmpty) {
+          images++;
+        }
+      }
+    }
+    if (json['cover'] is String && (json['cover'] as String).isNotEmpty) images++;
+    String from = '';
+    final raw = req.headers.value('x-device-name');
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        from = Uri.decodeComponent(raw).trim();
+      } catch (_) {
+        from = raw;
+      }
+    }
+    final name = (json['name'] as String?)?.trim() ?? '';
+    return IncomingRecipe(
+      from: from,
+      name: name,
+      ingredientCount: ingredients,
+      stepCount: steps,
+      imageCount: images,
+      host: req.connectionInfo?.remoteAddress.address ?? '',
+    );
+  }
+
+  /// 读请求体，超过 8MB 直接拒绝。
+  ///
+  /// 1.7.48 把上限从 32MB 收到 8MB：一份正常菜谱（含几张压过的图）远用不到，
+  /// 而 32MB 会让「一次请求」就能把低端机的内存顶穿。
   Future<List<int>?> _readBody(HttpRequest req) async {
-    const max = 32 * 1024 * 1024;
+    const max = 8 * 1024 * 1024;
     final chunks = <int>[];
+    var total = 0;
     await for (final c in req) {
+      total += c.length;
+      if (total > max) return null;
       chunks.addAll(c);
-      if (chunks.length > max) return null;
     }
     return chunks;
   }

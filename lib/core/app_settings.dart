@@ -102,7 +102,8 @@ class AppSettings {
         orElse: () => AppThemeMode.system,
       ),
       seedIndex: int.tryParse(g('seed_index') ?? '0') ?? 0,
-      textScale: double.tryParse(g('text_scale') ?? '1') ?? 1.0,
+      // 库里的值可能来自旧版本或被改坏：跟滑块范围对齐，别让 0 或 10 把整站排版搞崩
+      textScale: (double.tryParse(g('text_scale') ?? '1') ?? 1.0).clamp(0.85, 1.35),
       keepAwake: (g('keep_awake') ?? '1') == '1',
       timerSound: (g('timer_sound') ?? '1') == '1',
       timerVibrate: (g('timer_vibrate') ?? '1') == '1',

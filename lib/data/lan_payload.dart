@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../core/paths.dart';
@@ -14,6 +16,12 @@ import 'db.dart';
 
 /// 单张图上限：8MB 原文件（base64 后约 11MB），超过就不带图，别让一条消息卡住。
 const int _maxImageBytes = 8 * 1024 * 1024;
+
+/// 一条菜谱最多带几张图（封面 + 步骤图合计）。
+///
+/// 1.7.48 加的：以前只限单张大小、不限张数，一条 8MB 的请求里塞几十张图
+/// 就能把手机存储写满。20 张对「截图识别 + 自己拍照」的正常用法够用。
+const int kMaxIncomingImages = 20;
 
 Map<String, dynamic>? encodeRecipeForShare(AppDb db, int recipeId) {
   final d = db.detail(recipeId);
@@ -58,39 +66,44 @@ String? _readImage(String? fileName) {
 
 /// 把收到的菜谱存进库。重名自动加后缀，图片落盘后改名。
 /// 名字是空的、或者根本不像一份菜谱，直接抛错让发送端看到原因。
-({int id, String name}) saveIncomingRecipe(
+///
+/// 1.7.48 起这里是异步的：图片解码 + 落盘搬到后台 isolate，不再卡主线程。
+/// 顺序也改了——先把文字部分解析校验完、确认不是坏包，才动图片，
+/// 免得一个必然失败的请求在磁盘上留一堆孤儿图。
+Future<({int id, String name})> saveIncomingRecipe(
   AppDb db,
   Map<String, dynamic> json,
-) {
+) async {
   final rawName = (json['name'] as String?)?.trim() ?? '';
   if (rawName.isEmpty) throw const FormatException('收到的菜谱没有名字');
-  final name = _uniqueName(db, rawName);
 
-  final cover = _writeImage(json['cover']);
-  final steps = <DraftStep>[];
+  final parsedSteps = <({String text, int? timer, String? image})>[];
   final rawSteps = json['steps'];
   if (rawSteps is List) {
     for (final s in rawSteps) {
       if (s is! Map) continue;
       final text = (s['text'] as String?)?.trim() ?? '';
       if (text.isEmpty) continue;
-      steps.add(DraftStep(
+      parsedSteps.add((
         text: text,
-        timerSeconds: (s['timer'] as num?)?.toInt(),
-        imagePath: _writeImage(s['image']),
+        timer: (s['timer'] as num?)?.toInt(),
+        image: s['image'] is String && (s['image'] as String).isNotEmpty
+            ? s['image'] as String
+            : null,
       ));
     }
   }
-  final ingredients = <DraftIngredient>[];
-  final rawIngs = json['ingredients'];
-  if (rawIngs is List) {
-    for (final i in rawIngs) {
+
+  final parsedIngredients = <({String name, String grp, double? qty, String? unit})>[];
+  final rawIngredients = json['ingredients'];
+  if (rawIngredients is List) {
+    for (final i in rawIngredients) {
       if (i is! Map) continue;
       final n = (i['name'] as String?)?.trim() ?? '';
       if (n.isEmpty) continue;
       final grp = (i['grp'] as String?)?.trim() ?? '';
       final unit = (i['unit'] as String?)?.trim() ?? '';
-      ingredients.add(DraftIngredient(
+      parsedIngredients.add((
         name: n,
         grp: grp.isEmpty ? '主料' : grp,
         qty: (i['qty'] as num?)?.toDouble(),
@@ -98,8 +111,20 @@ String? _readImage(String? fileName) {
       ));
     }
   }
-  if (ingredients.isEmpty && steps.isEmpty) {
+
+  if (parsedIngredients.isEmpty && parsedSteps.isEmpty) {
     throw const FormatException('收到的菜谱是空的');
+  }
+
+  final images = _ImageWriter();
+  final cover = await images.write(json['cover']);
+  final steps = <DraftStep>[];
+  for (final s in parsedSteps) {
+    steps.add(DraftStep(
+      text: s.text,
+      timerSeconds: s.timer,
+      imagePath: await images.write(s.image),
+    ));
   }
 
   final tags = <String>[];
@@ -110,6 +135,7 @@ String? _readImage(String? fileName) {
     }
   }
 
+  final name = _uniqueName(db, rawName);
   final id = db.saveRecipe(
     RecipeDraft(
       name: name,
@@ -123,7 +149,10 @@ String? _readImage(String? fileName) {
       tips: _str(json['tips']),
       tags: tags,
       kind: _str(json['kind']) ?? '',
-      ingredients: ingredients,
+      ingredients: [
+        for (final i in parsedIngredients)
+          DraftIngredient(name: i.name, grp: i.grp, qty: i.qty, unit: i.unit),
+      ],
       steps: steps,
     ),
     searchKey(name),
@@ -147,15 +176,25 @@ String _uniqueName(AppDb db, String base) {
   return base + ' ' + DateTime.now().millisecondsSinceEpoch.toString();
 }
 
-String? _writeImage(Object? b64) {
-  if (b64 is! String || b64.isEmpty) return null;
-  try {
-    final bytes = base64Decode(b64);
-    if (bytes.length > _maxImageBytes) return null;
-    final n = const Uuid().v4() + '.jpg';
-    File(imageFullPath(n)).writeAsBytesSync(bytes, flush: true);
-    return n;
-  } catch (_) {
-    return null;
+/// 收图：限张数、后台 isolate 解码落盘。
+class _ImageWriter {
+  int _count = 0;
+
+  Future<String?> write(Object? b64) async {
+    if (b64 is! String || b64.isEmpty) return null;
+    if (_count >= kMaxIncomingImages) {
+      throw const FormatException(
+        '图片太多：一条菜谱最多 20 张，请分成两次发',
+      );
+    }
+    _count++;
+    final dir = appImageDir.path;
+    return Isolate.run(() {
+      final bytes = base64Decode(b64);
+      if (bytes.length > _maxImageBytes) return null;
+      final n = const Uuid().v4() + '.jpg';
+      File(p.join(dir, n)).writeAsBytesSync(bytes, flush: true);
+      return n;
+    });
   }
 }
