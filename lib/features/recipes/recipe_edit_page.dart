@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+
 import '../../platform/material_bridge.dart';
+
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -11,6 +13,7 @@ import '../../core/dish_kind.dart';
 import '../../core/image_tool.dart';
 import '../../core/ocr.dart';
 import '../../core/ocr_progress.dart';
+import 'recipe_edit_widgets.dart';
 import 'step_crop_page.dart';
 import 'step_crop_review_page.dart';
 import '../../core/paths.dart';
@@ -26,7 +29,6 @@ import '../../widgets/cover_actions.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
-import '../../widgets/app_surfaces.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -35,46 +37,6 @@ import '../../widgets/app_fields.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
-
-class _IngEdit {
-  _IngEdit({
-    String name = '',
-    String qty = '',
-    this.grp = '主料',
-    this.unit = '克',
-    this.low = false,
-  }) : nameCtrl = TextEditingController(text: name),
-       qtyCtrl = TextEditingController(text: qty);
-
-  final TextEditingController nameCtrl;
-  final TextEditingController qtyCtrl;
-  String grp;
-  String unit;
-
-  /// 识别置信度偏低，卡片上会标出来提醒核对。
-  bool low;
-
-  void dispose() {
-    nameCtrl.dispose();
-    qtyCtrl.dispose();
-  }
-}
-
-class _StepEdit {
-  _StepEdit({
-    String text = '',
-    this.timerSeconds,
-    this.imagePath,
-    this.low = false,
-  }) : textCtrl = TextEditingController(text: text);
-
-  final TextEditingController textCtrl;
-  int? timerSeconds;
-  String? imagePath;
-  bool low;
-
-  void dispose() => textCtrl.dispose();
-}
 
 class RecipeEditPage extends StatefulWidget {
   const RecipeEditPage({super.key, this.recipeId});
@@ -132,8 +94,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   /// 「不要封面」和「还没设封面」都是 `_imagePath == null`，区分不出来。
   bool _coverDecided = false;
   final List<String> _tags = [];
-  final List<_IngEdit> _ings = [];
-  final List<_StepEdit> _steps = [];
+  final List<IngEdit> _ings = [];
+  final List<StepEdit> _steps = [];
   bool _loading = true;
   bool _ocrBusy = false;
   String _ocrStatus = '';
@@ -180,7 +142,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         _tags.addAll(d.recipe.tags);
         for (final i in d.ingredients) {
           _ings.add(
-            _IngEdit(
+            IngEdit(
               name: i.name,
               qty: i.qty == null ? '' : _trimNum(i.qty!),
               grp: i.grp,
@@ -190,7 +152,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         }
         for (final s in d.steps) {
           _steps.add(
-            _StepEdit(
+            StepEdit(
               text: s.text,
               timerSeconds: s.timerSeconds,
               imagePath: s.imagePath,
@@ -199,8 +161,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         }
       }
     }
-    if (_ings.isEmpty) _ings.add(_IngEdit());
-    if (_steps.isEmpty) _steps.add(_StepEdit());
+    if (_ings.isEmpty) _ings.add(IngEdit());
+    if (_steps.isEmpty) _steps.add(StepEdit());
     setState(() => _loading = false);
   }
 
@@ -360,9 +322,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               if (downscaled) ...[
                 Text(
                   '图很长，已压缩识别；如有漏字，分两段截会更准',
-                  style: Theme.of(c).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(c).colorScheme.error,
-                  ),
+                  style: Theme.of(c).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(c).colorScheme.error),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -370,9 +331,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 child: SingleChildScrollView(
                   child: SelectableText(
                     text,
-                    style: Theme.of(
-                      c,
-                    ).textTheme.bodyMedium?.copyWith(height: 1.4),
+                    style: Theme.of(c).textTheme.bodyMedium
+                        ?.copyWith(height: 1.4),
                   ),
                 ),
               ),
@@ -566,7 +526,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         _ings.clear();
         for (final i in parsed.ingredients) {
           _ings.add(
-            _IngEdit(
+            IngEdit(
               name: i.name,
               qty: i.qty == null ? '' : _trimNum(i.qty!),
               grp: i.group.isEmpty ? '主料' : i.group,
@@ -581,15 +541,15 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         _steps.clear();
         for (var i = 0; i < parsed.steps.length; i++) {
           _steps.add(
-            _StepEdit(
+            StepEdit(
               text: parsed.steps[i].text,
               imagePath: i < crops.length ? crops[i] : null,
               low: parsed.steps[i].low,
             ),
           );
         }
-        if (_ings.isEmpty) _ings.add(_IngEdit());
-        if (_steps.isEmpty) _steps.add(_StepEdit());
+        if (_ings.isEmpty) _ings.add(IngEdit());
+        if (_steps.isEmpty) _steps.add(StepEdit());
         // 检查配图页里用户已经表过态（包括「不要这张」），别拿源图盖掉
         _imagePath = resolveCoverAfterOcr(
           stored: stored,
@@ -645,7 +605,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       for (final raw in ings) {
         final v = raw as List;
         _ings.add(
-          _IngEdit(
+          IngEdit(
             name: v[0] as String,
             qty: v[1] as String,
             grp: v[3] as String,
@@ -662,7 +622,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       for (final raw in steps) {
         final v = raw as List;
         _steps.add(
-          _StepEdit(
+          StepEdit(
             text: v[0] as String,
             timerSeconds: v[1] as int?,
             imagePath: v[2] as String?,
@@ -672,8 +632,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       }
       _imagePath = snap[4] as String?;
       _tipsCtrl.text = snap[5] as String;
-      if (_ings.isEmpty) _ings.add(_IngEdit());
-      if (_steps.isEmpty) _steps.add(_StepEdit());
+      if (_ings.isEmpty) _ings.add(IngEdit());
+      if (_steps.isEmpty) _steps.add(StepEdit());
     });
     _snack('已还原到导入前');
   }
@@ -1081,7 +1041,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       label: const Text('整理'),
                     ),
                     AppTextButton.icon(
-                      onPressed: () => setState(() => _ings.add(_IngEdit())),
+                      onPressed: () => setState(() => _ings.add(IngEdit())),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('加一行'),
                     ),
@@ -1100,7 +1060,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     Text('步骤', style: Theme.of(context).textTheme.titleMedium),
                     const Spacer(),
                     AppTextButton.icon(
-                      onPressed: () => setState(() => _steps.add(_StepEdit())),
+                      onPressed: () => setState(() => _steps.add(StepEdit())),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('加一步'),
                     ),
@@ -1126,119 +1086,35 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     );
   }
 
-  /// 识别置信度偏低时的小标，点一下收掉。
-  Widget _lowMark(VoidCallback onDismiss) => M3ETooltip(
-    message: '这行的字识别得没把握，核对一下',
-    child: AppTappable(
-      onTap: onDismiss,
-      borderRadius: BorderRadius.circular(10),
-      child: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 2),
-        child: Icon(Icons.error_outline, size: 16, color: Color(0xFFE69138)),
-      ),
-    ),
-  );
-
   Widget _ingRow(int index) {
     final e = _ings[index];
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (e.low) _lowMark(() => setState(() => e.low = false)),
-          GestureDetector(
-            onTap: () async {
-              final picked = await _askChoice(
-                title: '用料分组',
-                options: kIngredientGroups,
-                current: e.grp,
-                hint: '自定义分组',
-              );
-              if (picked != null && mounted) setState(() => e.grp = picked);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                e.grp,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 4,
-            child: AppTextField(
-              controller: e.nameCtrl,
-              hint: '名称',
-              // 识别没把握：整块换成淡橙底。原来是一圈 Material 的橙线，
-              // 换 M3E 后没有逐点边框，用底色表达同一件事。
-              tint: e.low ? const Color(0x1FE69138) : null,
-            ),
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 58,
-            child: AppTextField(
-              controller: e.qtyCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              hint: '数量',
-            ),
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 86,
-            child: AppTappable(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                final picked = await _askChoice(
-                  title: '单位',
-                  options: kUnits,
-                  current: e.unit,
-                  hint: '自定义单位',
-                  allowEmpty: true,
-                );
-                if (picked != null && mounted) setState(() => e.unit = picked);
-              },
-              child: Container(
-                height: appFieldHeight(context),
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  e.unit.isEmpty ? '无' : e.unit,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ),
-          AppIconButton(
-            onPressed: () {
-              setState(() {
-                _ings.removeAt(index);
-                e.dispose();
-                if (_ings.isEmpty) _ings.add(_IngEdit());
-              });
-            },
-            icon: const Icon(Icons.remove_circle_outline, size: 20),
-          ),
-        ],
-      ),
+    return IngredientEditRow(
+      value: e,
+      onPickGroup: () async {
+        final picked = await _askChoice(
+          title: '用料分组',
+          options: kIngredientGroups,
+          current: e.grp,
+          hint: '自定义分组',
+        );
+        if (picked != null && mounted) setState(() => e.grp = picked);
+      },
+      onPickUnit: () async {
+        final picked = await _askChoice(
+          title: '单位',
+          options: kUnits,
+          current: e.unit,
+          hint: '自定义单位',
+          allowEmpty: true,
+        );
+        if (picked != null && mounted) setState(() => e.unit = picked);
+      },
+      onRemove: () => setState(() {
+        _ings.removeAt(index);
+        e.dispose();
+        if (_ings.isEmpty) _ings.add(IngEdit());
+      }),
+      onClearLow: () => setState(() => e.low = false),
     );
   }
 
@@ -1256,129 +1132,19 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   Widget _stepCard(int index) {
     final s = _steps[index];
-    final scheme = Theme.of(context).colorScheme;
-    return AppCard(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      color: scheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    (index + 1).toString(),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
-                if (s.low) ...[
-                  const SizedBox(width: 6),
-                  _lowMark(() => setState(() => s.low = false)),
-                ],
-                const Spacer(),
-                ReorderableDragStartListener(
-                  index: index,
-                  child: const M3ETooltip(
-                    message: '按住拖动排序',
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                      child: Icon(Icons.drag_handle, size: 18),
-                    ),
-                  ),
-                ),
-                AppIconButton(
-                  onPressed: () => setState(() {
-                    _steps.removeAt(index);
-                    s.dispose();
-                    if (_steps.isEmpty) _steps.add(_StepEdit());
-                  }),
-                  icon: const Icon(Icons.remove_circle_outline, size: 18),
-                ),
-              ],
-            ),
-            AppTextField(
-              controller: s.textCtrl,
-              maxLines: null,
-              minLines: 2,
-              hint: '这一步做什么…',
-              // 直接写在卡片上，不要输入框自己的底色和圆角。
-              borderless: true,
-            ),
-            if (s.imagePath != null)
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      imageFile(s.imagePath!),
-                      width: double.infinity,
-                      height: 140,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
-                  ),
-                  Positioned(
-                    right: 4,
-                    top: 4,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.85),
-                        shape: BoxShape.circle,
-                      ),
-                      child: AppIconButton(
-                        dense: true,
-                        icon: const Icon(Icons.close, size: 16),
-                        tooltip: '去掉这一步的配图',
-                        onPressed: () => setState(() => s.imagePath = null),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            Row(
-              children: [
-                AppTextButton.icon(
-                  onPressed: () => _pickStepImage(index),
-                  icon: const Icon(Icons.image_outlined, size: 16),
-                  label: Text(s.imagePath == null ? '配图' : '换图'),
-                ),
-                const Spacer(),
-              ],
-            ),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final opt in _timerPresets)
-                  AppChoiceChip(
-                    label: Text(opt == null ? '不用计时' : _timerLabel(opt)),
-                    selected: s.timerSeconds == opt,
-                    onSelected: (_) => setState(() => s.timerSeconds = opt),
-                  ),
-                AppChoiceChip(
-                  label: Text(
-                    _isCustomTimer(s.timerSeconds)
-                        ? _timerLabel(s.timerSeconds!) + ' 自定义'
-                        : '自定义',
-                  ),
-                  selected: _isCustomTimer(s.timerSeconds),
-                  onSelected: (_) => _pickCustomTimer(index),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return StepEditCard(
+      index: index,
+      value: s,
+      onPickImage: () => _pickStepImage(index),
+      onClearImage: () => setState(() => s.imagePath = null),
+      onTimerSelected: (opt) => setState(() => s.timerSeconds = opt),
+      onCustomTimer: () => _pickCustomTimer(index),
+      onRemove: () => setState(() {
+        _steps.removeAt(index);
+        s.dispose();
+        if (_steps.isEmpty) _steps.add(StepEdit());
+      }),
+      onClearLow: () => setState(() => s.low = false),
     );
   }
 
@@ -1510,11 +1276,6 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     setState(() => _steps[index].imagePath = stored);
   }
 
-  /// 常用时长：1 / 3 / 5 / 10 / 30 分钟，其余的走最后那个「自定义」。
-  static const List<int?> _timerPresets = [null, 60, 180, 300, 600, 1800];
-
-  bool _isCustomTimer(int? sec) => sec != null && !_timerPresets.contains(sec);
-
   Future<void> _pickCustomTimer(int index) async {
     final current = _steps[index].timerSeconds ?? 300;
     // 同样不手搓 controller：对话框退场期间输入框还会重建，提前
@@ -1575,21 +1336,6 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     final s = int.tryParse(sText.trim()) ?? 0;
     final total = (h * 3600 + m * 60 + s).clamp(5, 24 * 3600);
     if (mounted) setState(() => _steps[index].timerSeconds = total);
-  }
-
-  String _timerLabel(int sec) {
-    if (sec < 60) return sec.toString() + ' 秒';
-    if (sec >= 3600) {
-      final h = sec ~/ 3600;
-      final m = (sec % 3600) ~/ 60;
-      final s = sec % 60;
-      final out = h.toString() + ' 时';
-      if (m == 0 && s == 0) return out;
-      if (s == 0) return out + ' ' + m.toString() + ' 分';
-      return out + ' ' + m.toString() + ' 分 ' + s.toString() + ' 秒';
-    }
-    if (sec % 60 == 0) return (sec ~/ 60).toString() + ' 分';
-    return (sec ~/ 60).toString() + ' 分 ' + (sec % 60).toString() + ' 秒';
   }
 }
 

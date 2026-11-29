@@ -1,6 +1,16 @@
 # 下个版本
 
-> 1.7.51 已出测试包（R48 第一批：db.dart 拆清单扩展、screenshot_parser 拆两个 part）。下一个版本开工前逐条确认。
+> 1.7.52 已出测试包（R48 收尾：编辑页用料行 / 步骤卡、详情页四块内容提成独立 widget）。第二轮审查 R32–R62 全部处理完。下一个版本开工前逐条确认。
+
+## 1.7.52（R48 第二批：UI 两个大文件）
+
+- [x] 新增 `features/recipes/recipe_edit_widgets.dart`（338 行）：`IngEdit` / `StepEdit` 模型、`IngredientEditRow`、`StepEditCard`、计时预设与 `lowConfidenceMark`
+- [x] 页面的 `_ingRow` / `_stepCard` 变成薄包装：选分组 / 选单位 / 自定义计时三个弹窗做成回调传进去，页面只剩 `_askChoice` + `setState`
+- [x] 新增 `features/recipes/recipe_detail_sections.dart`（260 行）：小节标题、份量调节、食材分组、步骤、做过的记录、时长格式化
+- [x] 份量加减不再直接改 `_servingsOverride`，改成 `onMinus` / `onPlus` / `onReset` 回调
+- [x] 编辑页 1608 → 1354 行，详情页 746 → 515 行
+- [x] 228 项全绿；模拟器实拍：详情页胶囊/食材/份量、份量 +1 后数量联动、编辑页用料行与步骤卡（含「2 分钟 自定义」选中态）均与旧版一致
+- 留在下一版：`_importFromImage`（约 210 行 OCR 流程，读写 8 个表单字段）还没搬，要先把表单字段抽成 `RecipeDraft` 草稿对象；这条不着急，等下次动 OCR 时顺手做
 
 ## 1.7.51（按 CODE_REVIEW 第二轮 R48 拆第一批）
 

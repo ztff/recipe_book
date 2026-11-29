@@ -331,14 +331,16 @@
 
 ## 三、P2：结构
 
-### R48 四个巨型文件（部分已修｜1.7.51，余下待修）
-- 现状：`recipe_edit_page.dart` 1608 行、`db.dart` 1359、`screenshot_parser.dart` 837、`recipe_detail_page.dart` 746。编辑页一个文件里同时有：表单、用料行、步骤卡、OCR 入口、裁图跳转、计时预设、撤销提示条。
-- 1.7.51 已拆（行为零变化，228 测试全绿）：
-  - `db.dart` 1359 → 1081 行，采购清单那套 SQL（约 280 行：清单读取 / 生成 / 勾选 / 手动增删 / 清空 + 计划菜）搬到 `data/db_shopping.dart` 的 `extension ShoppingQueries on AppDb`。用 extension 是为了调用点一行不改；`db.dart` 里 `export` 它，用的人只 import db.dart。为让扩展能用，`AppDb` 加了三个公开入口 `raw` / `ping()` / `watchRows()`，注释里写明「页面别用 raw，绕过 ping 界面不刷新」。
-  - `screenshot_parser.dart` 837 → 602 行，拆出 `screenshot_parser_rules.dart`（133 行：广告/界面关键词、步骤与用量正则、中文数字表）和 `screenshot_parser_lines.dart`（119 行：续行合并、同行左右碎片拼合）。这两个用 `part`：内容全是私有符号，分库就互相看不见，等于没拆。
-- 余下待修（要单独一版 + 整页实拍回归）：
-  - `recipe_edit_page.dart`：`part` 拆不了（类的方法不能跨文件），必须做真正的 widget 提取——`_ingRow`（约 105 行）、`_stepCard`（约 130 行）各自要 10 个以上回调参数，建议先定一个 `StepEditCallbacks` / `IngCallbacks` 参数束，再搬出去；OCR 那段（`_importFromImage` 约 210 行）读写了 8 个表单字段，得先抽一个 `RecipeDraft` 式的草稿对象再搬。
-  - `recipe_detail_page.dart`：`build`（约 205 行）+ `_ingredientGroups`（约 137 行）按「封面头 / 食材 / 步骤 / 记录」提成 4 个 StatelessWidget，只传数据 + 回调。
+### R48 四个巨型文件（已修｜1.7.51 + 1.7.52）
+- 起点：`recipe_edit_page.dart` 1608 行、`db.dart` 1359、`screenshot_parser.dart` 837、`recipe_detail_page.dart` 746。编辑页一个文件里同时有：表单、用料行、步骤卡、OCR 入口、裁图跳转、计时预设、撤销提示条。
+- 现状：编辑页 1354、db 1081（+ `db_shopping` 290）、parser 602（+ rules 133 + lines 119）、详情页 515（+ sections 260）、编辑页的用料行/步骤卡 338。
+- 1.7.51：
+  - `db.dart` 拆出采购清单那套 SQL（约 280 行）→ `data/db_shopping.dart` 的 `extension ShoppingQueries on AppDb`。调用点零改动，`db.dart` 里 `export` 它。为让扩展能用，`AppDb` 加了 `raw` / `ping()` / `watchRows()` 三个公开入口，注释写明「页面别用 raw，绕过 ping 界面不刷新」。
+  - `screenshot_parser.dart` 拆出 `screenshot_parser_rules.dart`（133 行：关键词常量、用量正则、中文数字表）、`screenshot_parser_lines.dart`（119 行：续行合并、同行碎片拼合）。这两个用 `part`：内容全是私有符号，分库就互相看不见。
+- 1.7.52：
+  - `recipe_edit_widgets.dart`（338 行）：`IngEdit` / `StepEdit` 两个模型 + `IngredientEditRow` / `StepEditCard` 两个 StatelessWidget + `timerPresets` / `timerLabel` / `isCustomTimer` / `lowConfidenceMark`。三个弹窗动作（选分组 / 选单位 / 自定义计时）变成参数回调，页面留一层薄包装负责 `_askChoice` 和 `setState`。
+  - `recipe_detail_sections.dart`（260 行）：`detailSectionTitle` / `servingsStepper` / `ingredientGroups` / `stepTiles` / `cookLogTile` / `fmtDuration`。份量加减原来直接改 `_servingsOverride`，换成 `onMinus` / `onPlus` / `onReset` 三个回调。
+- 验收：analyze 0 issue、228 测试全绿；模拟器覆盖安装后实拍详情页（胶囊 / 食材 / 份量）、份量 +1（数量联动缩放、出现重置按钮）、编辑页（用料行、步骤卡、自定义计时选中态）全部与 1.7.50 一致。
 
 
 ### R49 `app_settings.dart` 反向依赖 `main.dart`（已修｜1.7.50）
