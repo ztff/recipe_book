@@ -84,9 +84,8 @@ class _PhotoViewerPage extends StatelessWidget {
                 child: Text(
                   caption!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xB3FFFFFF),
-                    fontSize: 13,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: const Color(0xB3FFFFFF),
                   ),
                 ),
               ),

@@ -367,8 +367,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               if (downscaled) ...[
                 Text(
                   '图很长，已压缩识别；如有漏字，分两段截会更准',
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: Theme.of(c).textTheme.bodySmall?.copyWith(
                     color: Theme.of(c).colorScheme.error,
                   ),
                 ),
@@ -378,7 +377,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 child: SingleChildScrollView(
                   child: SelectableText(
                     text,
-                    style: const TextStyle(fontSize: 13, height: 1.4),
+                    style: Theme.of(
+                      c,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.4),
                   ),
                 ),
               ),
@@ -1173,7 +1174,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(e.grp, style: const TextStyle(fontSize: 12)),
+              child: Text(
+                e.grp,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -1281,7 +1287,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   ),
                   child: Text(
                     (index + 1).toString(),
-                    style: const TextStyle(fontSize: 11),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
                 if (s.low) ...[
@@ -1353,10 +1361,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 AppTextButton.icon(
                   onPressed: () => _pickStepImage(index),
                   icon: const Icon(Icons.image_outlined, size: 16),
-                  label: Text(
-                    s.imagePath == null ? '配图' : '换图',
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                  label: Text(s.imagePath == null ? '配图' : '换图'),
                 ),
                 const Spacer(),
               ],
@@ -1375,7 +1380,6 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     _isCustomTimer(s.timerSeconds)
                         ? _timerLabel(s.timerSeconds!) + ' 自定义'
                         : '自定义',
-                    style: const TextStyle(fontSize: 12),
                   ),
                   selected: _isCustomTimer(s.timerSeconds),
                   onSelected: (_) => _pickCustomTimer(index),

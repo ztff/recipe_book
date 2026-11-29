@@ -1,5 +1,7 @@
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_controls.dart';
@@ -130,10 +132,9 @@ class _StatsPageState extends State<StatsPage> {
             children: [
               Text(
                 value,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: appTypeEmphasized(
+                  M3ETypeRole.headlineSmall,
+                ).copyWith(color: scheme.primary),
               ),
               const SizedBox(height: 4),
               Text(label, style: Theme.of(context).textTheme.bodySmall),

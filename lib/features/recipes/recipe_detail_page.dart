@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants.dart';
@@ -9,6 +10,7 @@ import '../../core/paths.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../core/pick_image.dart';
 import '../../core/servings_scale.dart';
+import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../cook/cook_mode_page.dart';
@@ -353,10 +355,13 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         ),
         Text(
           cur.toString() + ' 人份',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: changed ? scheme.primary : scheme.onSurfaceVariant,
-            fontWeight: changed ? FontWeight.w600 : null,
-          ),
+          style:
+              (changed
+                      ? appTypeEmphasized(M3ETypeRole.labelLarge)
+                      : Theme.of(context).textTheme.labelLarge!)
+                  .copyWith(
+                    color: changed ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
         ),
         if (changed)
           AppIconButton(
@@ -452,8 +457,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 ),
                 child: Text(
                   (i + 1).toString(),
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
@@ -498,10 +502,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                             const SizedBox(width: 4),
                             Text(
                               _fmt(d.steps[i].timerSeconds!),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.primary,
-                              ),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: scheme.primary),
                             ),
                           ],
                         ),
@@ -702,11 +704,9 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: titleColor,
-                    ),
+                    style: appTypeEmphasized(
+                      M3ETypeRole.titleLarge,
+                    ).copyWith(color: titleColor),
                   ),
                 ),
                 AppIconButton(

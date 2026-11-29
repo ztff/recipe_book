@@ -1,6 +1,6 @@
 # 下个版本
 
-> 1.7.44 已出测试包（135% 字号下的输入框 / 份量行两处挤压修掉，深色模式全站走查过）。下一个版本开工前逐条确认。
+> 1.7.45 已出测试包（全站文字收进 M3E 的 15 档字号表，散落的临时字号清零）。下一个版本开工前逐条确认。
 
 ## 需求池（未排期，2026-11-29 记）
 
@@ -59,6 +59,15 @@
 - 解析结果全部落在编辑页草稿里，不改原库
 
 **明确不做**：登录下厨房账号批量抓收藏、绕反爬、把别人的图批量搬进来。
+
+## 1.7.45：排版收口到 M3E 的 15 档（+15 档强调）
+
+1. 病根：`buildTheme()` 一直没设 `textTheme`，页面里的 `Theme.of(context).textTheme.*` 吃的是 Flutter 自带的 Typography，而 M3E 组件内部吃 `M3ETypography.material3()`——两套表并存，`letterSpacing`、`height`（M3E 用绝对行高 ÷ 字号）、`leadingDistribution: even` 都不同，所以同一屏里「页面写的 14 号」和「胶囊里的 14 号」看起来不一样高
+2. 修法：`ThemeData.textTheme` 直接由 `M3ETypeScale.baseline().apply(color: onSurface).toTextTheme()` 生成；同时导出 `appTypeScale` / `appTypeScaleEmphasized` 和 `appTypeEmphasized(role)`，强调文字（标题、统计数字、「第 N 步」）改用 700 字重的强调档，替掉散落的 `fontWeight: w600`（w600 不在 M3 的 30 档里）
+3. 清掉的临时字号：11 / 12 / 13 / 15 / 18 / 26 / 30 全部映射到标准档（labelSmall 11、labelMedium 12、bodyMedium 14、bodyLarge 16、titleLarge 22、headlineSmall 24、headlineMedium 28）；共 15 个文件、约 40 处
+4. 其中几处 `TextStyle(fontSize: 12)` 本来就没生效——M3E 的 chip / 列表项只收 `String`（`plainTextOf` 拆出来），样式根本传不进去，顺手删掉
+5. 校验：analyze 0、217 测试全绿、x64 包在 100% / 135% × 浅色 / 深色下逐页看过（首页、详情、编辑、烹饪、选菜、清单、统计、设置、外观、关于）
+6. 版本 1.7.45+81
 
 ## 1.7.44：135% 字号下的两处挤压
 

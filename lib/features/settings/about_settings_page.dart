@@ -89,11 +89,15 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                   const SizedBox(height: 10),
                   Text(
                     '数据库：' + (appDb.dbFilePath ?? '内存库'),
-                    style: TextStyle(fontSize: 11, color: scheme.outline),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.outline,
+                    ),
                   ),
                   Text(
                     '图片目录：' + appImageDir.path,
-                    style: TextStyle(fontSize: 11, color: scheme.outline),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.outline,
+                    ),
                   ),
                 ],
               ),

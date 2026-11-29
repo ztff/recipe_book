@@ -116,7 +116,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                       const SizedBox(width: 16),
                       Text(
                         '字号  ' + (s.textScale * 100).round().toString() + '%',
-                        style: TextStyle(fontSize: 15, color: scheme.onSurface),
+                        style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     ],
                   ),

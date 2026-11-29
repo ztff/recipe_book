@@ -138,9 +138,11 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                     ? ColoredBox(
                         color: scheme.surfaceContainerHighest,
                         child: Center(
-                          child: Text('无图',
-                              style: TextStyle(
-                                  fontSize: 12, color: scheme.outline)),
+                          child: Text(
+                            '无图',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: scheme.outline),
+                          ),
                         ),
                       )
                     : Image.file(
@@ -149,9 +151,11 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                         errorBuilder: (_, __, ___) => ColoredBox(
                           color: scheme.surfaceContainerHighest,
                           child: Center(
-                            child: Text('读不到',
-                                style: TextStyle(
-                                    fontSize: 12, color: scheme.error)),
+                            child: Text(
+                              '读不到',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: scheme.error),
+                            ),
                           ),
                         ),
                       ),
@@ -289,10 +293,13 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                 ? ColoredBox(
                                     color: scheme.surfaceContainerHighest,
                                     child: Center(
-                                      child: Text('无图',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: scheme.outline)),
+                                      child: Text(
+                                        '无图',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(color: scheme.outline),
+                                      ),
                                     ),
                                   )
                                 : Image.file(
@@ -301,10 +308,13 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                     errorBuilder: (_, __, ___) => ColoredBox(
                                       color: scheme.surfaceContainerHighest,
                                       child: Center(
-                                        child: Text('读不到',
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                color: scheme.error)),
+                                        child: Text(
+                                          '读不到',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(color: scheme.error),
+                                        ),
                                       ),
                                     ),
                                   ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants.dart';
+import '../../core/theme.dart';
 import '../../core/units.dart';
 import '../../data/db.dart';
 import '../../main.dart';
@@ -547,11 +548,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   if (leftText != null)
                     Text(
                       leftText,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.tertiary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: appTypeEmphasized(
+                        M3ETypeRole.labelMedium,
+                      ).copyWith(color: scheme.tertiary),
                     ),
                 ],
               ),
@@ -561,8 +560,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 padding: const EdgeInsets.only(left: 8, right: 2),
                 child: Text(
                   qty,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),

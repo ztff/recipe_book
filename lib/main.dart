@@ -169,7 +169,10 @@ class BootErrorApp extends StatelessWidget {
             children: [
               const Icon(Icons.error_outline, size: 40),
               const SizedBox(height: 12),
-              const Text('启动失败', style: TextStyle(fontSize: 20)),
+              Text(
+                '启动失败',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               SelectableText(message),
               const SizedBox(height: 16),

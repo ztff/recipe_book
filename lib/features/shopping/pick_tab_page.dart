@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/nav_intents.dart';
 import '../../core/paths.dart';
 import '../../core/servings_scale.dart';
+import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import 'random_pick_sheet.dart';
@@ -447,7 +448,6 @@ class _PickTabPageState extends State<PickTabPage> {
               child: AppInputChip(
                 label: Text(
                   (_names[e.key] ?? '菜谱') + ' · ' + e.value.toString() + ' 人份',
-                  style: const TextStyle(fontSize: 12),
                 ),
                 onDeleted: () => setState(() {
                   _servings.remove(e.key);
@@ -548,8 +548,7 @@ class _PickCard extends StatelessWidget {
                           recipe.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                          style: appTypeEmphasized(M3ETypeRole.titleSmall),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -578,11 +577,9 @@ class _PickCard extends StatelessWidget {
                                 ),
                                 Text(
                                   servings.toString() + ' 人份',
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: scheme.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  style: appTypeEmphasized(
+                                    M3ETypeRole.labelMedium,
+                                  ).copyWith(color: scheme.primary),
                                 ),
                                 _StepBtn(
                                   icon: Icons.add,

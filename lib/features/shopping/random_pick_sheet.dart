@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dish_kind.dart';
 import '../../core/paths.dart';
 import '../../core/random_pick.dart';
+import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
@@ -254,13 +255,12 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(r.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w600)),
+                      child: Text(
+                        r.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: appTypeEmphasized(M3ETypeRole.titleSmall),
+                      ),
                     ),
                     const SizedBox(width: 6),
                     _kindTag(_kindOf(r), scheme),

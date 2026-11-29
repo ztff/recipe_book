@@ -11,6 +11,7 @@ import '../../core/cook_notify.dart';
 import '../../core/cook_timer.dart';
 import '../../core/paths.dart';
 import '../../core/servings_scale.dart';
+import '../../core/theme.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../data/db.dart';
 import '../../main.dart';
@@ -105,12 +106,14 @@ class _CookModePageState extends State<CookModePage>
                         ),
                         Text(
                           cur.toString() + ' 人份',
-                          style: Theme.of(c).textTheme.labelLarge?.copyWith(
-                            color: cur != base
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                            fontWeight: cur != base ? FontWeight.w600 : null,
-                          ),
+                          style: (cur != base
+                                  ? appTypeEmphasized(M3ETypeRole.labelLarge)
+                                  : Theme.of(c).textTheme.labelLarge!)
+                              .copyWith(
+                                color: cur != base
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
                         ),
                         AppIconButton(
                           dense: true,
@@ -441,9 +444,7 @@ class _CookModePageState extends State<CookModePage>
           const SizedBox(width: 10),
           Text(
             _fmt(shown),
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
+            style: appTypeEmphasized(M3ETypeRole.headlineMedium).copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
               color: scheme.onSurface,
             ),
@@ -453,7 +454,9 @@ class _CookModePageState extends State<CookModePage>
               padding: const EdgeInsets.only(left: 8),
               child: Text(
                 '已暂停',
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           const Spacer(),
@@ -584,10 +587,9 @@ class _CookModePageState extends State<CookModePage>
                           children: [
                             Text(
                               '第 ' + (i + 1).toString() + ' 步',
-                              style: TextStyle(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: appTypeEmphasized(
+                                M3ETypeRole.labelLarge,
+                              ).copyWith(color: scheme.primary),
                             ),
                             const SizedBox(height: 14),
                             if (_steps[i].imagePath != null)
@@ -613,10 +615,10 @@ class _CookModePageState extends State<CookModePage>
                               ),
                             Text(
                               _steps[i].text,
-                              style: const TextStyle(
-                                fontSize: 26,
-                                height: 1.55,
-                              ),
+                              style: Theme.of(c)
+                                  .textTheme
+                                  .headlineSmall
+                                  ?.copyWith(height: 1.55),
                             ),
                           ],
                         ),
@@ -661,7 +663,9 @@ class _CookModePageState extends State<CookModePage>
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   '↑↓ 或 ←→ 翻步 · 空格 计时 · Esc 结束',
-                  style: TextStyle(fontSize: 11, color: scheme.outline),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: scheme.outline),
                 ),
               ),
           ],

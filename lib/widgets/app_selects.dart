@@ -61,17 +61,14 @@ class AppSelectField<T> extends StatelessWidget {
                     if (label != null)
                       Text(
                         label!,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     Text(
                       text,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: enabled
                             ? scheme.onSurface
                             : scheme.onSurface.withValues(alpha: 0.38),
@@ -162,8 +159,7 @@ class AppSelectInline<T> extends StatelessWidget {
             children: [
               Text(
                 text ?? hint ?? '',
-                style: TextStyle(
-                  fontSize: 14,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: enabled ? scheme.onSurface : scheme.outline,
                 ),
               ),

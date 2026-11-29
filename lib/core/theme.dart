@@ -13,6 +13,19 @@ const kSeedColors = <(Color, String)>[
   (Color(0xFF2F8A86), '青瓷青'),
 ];
 
+/// M3E 的 15 档排版（baseline）和 15 档强调排版（emphasized）。
+///
+/// 1.7.45 起页面里的 `Text` 也吃这一套：`ThemeData.textTheme` 直接由
+/// [appTypeScale] 生成，M3E 组件内部用的是同一批 token，两边字号/行高/字重
+/// 不再各说各话（此前 Material 侧走的是 Flutter 自带的 Typography）。
+final M3ETypeScale appTypeScale = M3ETypeScale.baseline();
+final M3ETypeScale appTypeScaleEmphasized = M3ETypeScale.emphasized();
+
+/// 取一档「强调」排版：标题、关键数字用它，而不是随手写 `fontWeight: w600`
+/// ——w600 不在 M3 那 30 档里。颜色不在这里定，由调用点 `copyWith` 或继承。
+TextStyle appTypeEmphasized(M3ETypeRole role) =>
+    appTypeScaleEmphasized.roleStyle(role);
+
 /// Material 侧的主题。
 ///
 /// 1.7.39 起里面的数值都取自 [design_tokens]，不再就地写 magic number；
@@ -30,6 +43,9 @@ ThemeData buildTheme(
   );
   return ThemeData(
     colorScheme: scheme,
+    // 排版整条链交给 M3E 的 15 档：页面里 `textTheme.titleMedium` 这类写法
+    // 拿到的大小/行高/字距/字重，和 M3E 组件自己画出来的完全同一套。
+    textTheme: appTypeScale.apply(color: scheme.onSurface).toTextTheme(),
     scaffoldBackgroundColor: scheme.surface,
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,

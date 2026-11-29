@@ -258,7 +258,6 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                               title: Text(r.name),
                               subtitle: Text(
                                 bits.isEmpty ? '不分组，不补单位' : bits.join(' · '),
-                                style: const TextStyle(fontSize: 12),
                               ),
                               trailing: M3ESwitch(
                                 value: r.enabled,
