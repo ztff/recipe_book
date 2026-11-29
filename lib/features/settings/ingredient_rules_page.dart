@@ -7,6 +7,8 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_fields.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -65,10 +67,10 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
     var grp = row?.grp ?? '调料';
     var unit = row?.unit ?? '';
 
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
+        builder: (ctx, setLocal) => AppAlertDialog(
           title: Text(row == null ? '新增规则' : '编辑规则'),
           content: SingleChildScrollView(
             child: Column(
@@ -152,9 +154,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
   }
 
   Future<void> _reset() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('恢复内置规则？'),
         content: const Text('你新增和改过的规则都会丢掉，回到出厂状态。'),
         actions: [
@@ -200,13 +202,10 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: TextField(
+                  child: AppTextField(
                     controller: _search,
-                    decoration: const InputDecoration(
-                      hintText: '搜食材名',
-                      prefixIcon: Icon(Icons.search),
-                      isDense: true,
-                    ),
+                    hint: '搜食材名',
+                    leading: const Icon(Icons.search),
                     onChanged: (_) => _load(),
                   ),
                 ),

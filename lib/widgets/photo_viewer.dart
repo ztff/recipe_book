@@ -9,6 +9,8 @@ Future<void> showPhotoViewer(
   String filePath, {
   String? caption,
 }) {
+  // 看大图这里故意留着 Material 的 Dialog：它要的是全屏黑底 + 透明面板，
+  // M3E 的弹窗是带面色和留白的卡片，套上去反而把图挤小。
   return showDialog<void>(
     context: context,
     barrierColor: Colors.black87,

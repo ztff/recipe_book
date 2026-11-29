@@ -18,6 +18,8 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_fields.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -350,7 +352,7 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
     _ticker = null;
     _timers.clear();
     CookTimerNotify.cancelAll();
-    final result = await showDialog<({int? rating, String? note})>(
+    final result = await showAppDialog<({int? rating, String? note})>(
       context: context,
       builder: (c) => _RateDialog(recipeName: widget.detail.recipe.name),
     );
@@ -648,7 +650,7 @@ class _RateDialogState extends State<_RateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppAlertDialog(
       title: Text('这次做得怎么样？'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -667,12 +669,10 @@ class _RateDialogState extends State<_RateDialog> {
                 ),
             ],
           ),
-          TextField(
+          AppTextField(
             controller: _noteCtrl,
             maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: '下次改进一句话（可不填）',
-            ),
+            hint: '下次改进一句话（可不填）',
           ),
         ],
       ),

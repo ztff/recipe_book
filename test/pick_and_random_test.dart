@@ -259,7 +259,7 @@ void main() {
       await tester.pump();
 
       // 搜索归菜谱页：本页不该出现搜索输入框
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(EditableText), findsNothing);
 
       final before = recipeSearchRequests.value;
       await tester.tap(find.text('搜菜谱'));

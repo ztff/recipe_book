@@ -11,6 +11,8 @@ import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_fields.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -88,7 +90,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
   }
 
   Future<void> _addItem() async {
-    final v = await showDialog<_ItemDraft>(
+    final v = await showAppDialog<_ItemDraft>(
       context: context,
       builder: (_) => const _ItemDialog(),
     );
@@ -102,7 +104,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
   }
 
   Future<void> _editItem(ShoppingRow s) async {
-    final v = await showDialog<_ItemDraft>(
+    final v = await showAppDialog<_ItemDraft>(
       context: context,
       builder: (_) => _ItemDialog(existing: s),
     );
@@ -138,9 +140,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
   }
 
   Future<void> _clearAll() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('清空整张清单？'),
         content: const Text('清空后可以重新选菜生成。'),
         actions: [
@@ -629,30 +631,28 @@ class _ItemDialogState extends State<_ItemDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppAlertDialog(
       title: Text(widget.existing == null ? '加一项' : '改这一项'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            AppTextField(
               controller: _name,
               autofocus: widget.existing == null,
-              decoration: const InputDecoration(
-                labelText: '名称',
-                hintText: '比如 垃圾袋',
-              ),
+              label: '名称',
+              hint: '比如 垃圾袋',
             ),
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: AppTextField(
                     controller: _qty,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: '数量（可空）'),
+                    label: '数量（可空）',
                   ),
                 ),
                 const SizedBox(width: 10),

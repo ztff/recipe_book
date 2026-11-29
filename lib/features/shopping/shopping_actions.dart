@@ -6,13 +6,14 @@ import '../../main.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_dialogs.dart';
 
 /// 「把这一道菜加到采购清单」——列表长按、详情页按钮共用。
 ///
 /// 先问份量，再问是并进现有清单还是替换掉。菜谱一多，从菜谱那边
 /// 顺手加一条比先去采购页再选一道要快。
 Future<void> addRecipeToShopping(BuildContext context, RecipeRow recipe) async {
-  final choice = await showDialog<({int servings, bool append})>(
+  final choice = await showAppDialog<({int servings, bool append})>(
     context: context,
     builder: (_) => _AddToShoppingDialog(recipe: recipe),
   );
@@ -76,7 +77,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppAlertDialog(
       title: const Text('加到采购清单'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

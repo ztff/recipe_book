@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_settings.dart';
 import '../../core/theme.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_fields.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 外观与列表：主题模式、主题色、字号、列表默认排序。
 class AppearanceSettingsPage extends StatefulWidget {
@@ -38,12 +40,12 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                  child: SegmentedButton<AppThemeMode>(
+                  child: AppSegmentedButton<AppThemeMode>(
                     showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(value: AppThemeMode.system, label: Text('跟随系统')),
-                      ButtonSegment(value: AppThemeMode.light, label: Text('浅色')),
-                      ButtonSegment(value: AppThemeMode.dark, label: Text('深色')),
+                      M3ESegment(value: AppThemeMode.system, label: '跟随系统'),
+                      M3ESegment(value: AppThemeMode.light, label: '浅色'),
+                      M3ESegment(value: AppThemeMode.dark, label: '深色'),
                     ],
                     selected: {s.themeMode},
                     onSelectionChanged: (v) => _apply(s.copyWith(themeMode: v.first)),

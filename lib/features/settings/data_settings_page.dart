@@ -16,6 +16,7 @@ import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_dialogs.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
@@ -144,12 +145,13 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     // 「Database has been closed」。用一层不可关闭的遮罩把这几百毫秒挡在
     // UI 之外，别让用户在这个空窗里点出别的页面。
     final nav = Navigator.of(context, rootNavigator: true);
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const PopScope(
         canPop: false,
-        child: AlertDialog(
+        child: AppAlertDialog(
+          title: Text('正在导入备份'),
           content: Row(
             children: [
               SizedBox(
@@ -158,7 +160,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                 child: AppProgress.circular(size: 22, strokeWidth: 2),
               ),
               SizedBox(width: 16),
-              Expanded(child: Text('正在导入备份，请不要离开…')),
+              Expanded(child: Text('请不要离开…')),
             ],
           ),
         ),
@@ -188,9 +190,9 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   }
 
   Future<void> _reseed() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('重置为示例菜谱？'),
         content: const Text('会删掉现有全部菜谱、记录、采购清单和图片文件。'),
         actions: [
@@ -216,9 +218,9 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   }
 
   Future<void> _wipe() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('清空全部数据？'),
         content: const Text('菜谱、做菜记录、采购清单都会被删除，图片文件也会清掉。'),
         actions: [

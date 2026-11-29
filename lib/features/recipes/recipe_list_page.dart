@@ -12,6 +12,7 @@ import 'recipe_edit_page.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/app_fields.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -190,23 +191,21 @@ class _RecipeListPageState extends State<RecipeListPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                child: TextField(
+                child: AppTextField(
                   controller: _searchCtrl,
                   focusNode: _searchFocus,
                   onChanged: (v) => setState(() => _q = v),
-                  decoration: InputDecoration(
-                    hintText: '搜菜名、拼音首字母、标签或用料',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _q.isEmpty
-                        ? null
-                        : AppIconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _q = '');
-                            },
-                          ),
-                  ),
+                  hint: '搜菜名、拼音首字母、标签或用料',
+                  leading: const Icon(Icons.search),
+                  trailing: _q.isEmpty
+                      ? null
+                      : AppIconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _q = '');
+                          },
+                        ),
                 ),
               ),
               SizedBox(

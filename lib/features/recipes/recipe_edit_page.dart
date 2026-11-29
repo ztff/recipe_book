@@ -27,6 +27,8 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_fields.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -336,9 +338,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   Future<void> _showRawText(String text, {bool downscaled = false}) async {
     final lines = text.split('\n').length;
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('识别到的原始文字'),
         content: SizedBox(
           width: double.maxFinite,
@@ -852,27 +854,25 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
+              AppTextField(
                 controller: _nameCtrl,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: '菜名', hintText: '例如 西红柿炒鸡蛋'),
+                label: '菜名',
+                hint: '例如 西红柿炒鸡蛋',
               ),
               const SizedBox(height: 12),
-              TextField(
+              AppTextField(
                 controller: _descCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: '一句话说明（可选）'),
+                label: '一句话说明（可选）',
               ),
               const SizedBox(height: 12),
-              TextField(
+              AppTextField(
                 controller: _tipsCtrl,
                 maxLines: 4,
                 minLines: 1,
-                decoration: const InputDecoration(
-                  labelText: '小贴士（可选）',
-                  hintText: '火候、替换食材、翻车教训都写这儿',
-                  alignLabelWithHint: true,
-                ),
+                label: '小贴士（可选）',
+                hint: '火候、替换食材、翻车教训都写这儿',
               ),
               const SizedBox(height: 16),
               Row(
@@ -905,13 +905,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               const SizedBox(height: 16),
               Text('类型', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 6),
-              SegmentedButton<String>(
+              AppSegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: '', label: Text('自动')),
-                  ButtonSegment(value: 'meat', label: Text('荤')),
-                  ButtonSegment(value: 'veg', label: Text('素')),
-                  ButtonSegment(value: 'staple', label: Text('主食')),
+                  M3ESegment(value: '', label: '自动'),
+                  M3ESegment(value: 'meat', label: '荤'),
+                  M3ESegment(value: 'veg', label: '素'),
+                  M3ESegment(value: 'staple', label: '主食'),
                 ],
                 selected: {_kind},
                 onSelectionChanged: (s) => setState(() => _kind = s.first),
@@ -931,10 +931,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               const SizedBox(height: 16),
               Text('难度', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 6),
-              SegmentedButton<int>(
+              AppSegmentedButton<int>(
                 segments: [
                   for (var i = 0; i < kDifficultyLabels.length; i++)
-                    ButtonSegment(value: i + 1, label: Text(kDifficultyLabels[i])),
+                    M3ESegment(value: i + 1, label: kDifficultyLabels[i]),
                 ],
                 selected: {_difficulty},
                 onSelectionChanged: (s) => setState(() => _difficulty = s.first),
@@ -984,9 +984,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: _tagCtrl,
-                      decoration: const InputDecoration(hintText: '快手 / 下饭 / 招待…'),
+                      hint: '快手 / 下饭 / 招待…',
                       onSubmitted: (_) => _addTag(),
                     ),
                   ),
@@ -1121,11 +1121,11 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           const SizedBox(width: 6),
           SizedBox(
             width: 58,
-            child: TextField(
+            child: AppTextField(
               controller: e.qtyCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              decoration: const InputDecoration(hintText: '数量'),
+              hint: '数量',
             ),
           ),
           const SizedBox(width: 6),
@@ -1456,9 +1456,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     var hText = (current ~/ 3600).toString();
     var mText = ((current % 3600) ~/ 60).toString();
     var sText = (current % 60).toString().padLeft(2, '0');
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AppAlertDialog(
         title: const Text('自定义计时'),
         content: Row(
           mainAxisSize: MainAxisSize.min,

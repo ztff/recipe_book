@@ -8,6 +8,7 @@ import 'ingredient_rules_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/app_dialogs.dart';
 
 /// 识别：识别规则、重新套用、导出识别记录、OCR 说明。
 class RecognitionSettingsPage extends StatefulWidget {
@@ -28,9 +29,9 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
   }
 
   Future<void> _reapplyRules() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('重新套用识别规则？'),
         content: const Text('会按当前规则重排所有菜谱的用料分组和单位，你手改过的会被覆盖。'),
         actions: [

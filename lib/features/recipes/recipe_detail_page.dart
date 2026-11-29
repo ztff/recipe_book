@@ -17,6 +17,7 @@ import 'lan_share_sheet.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/app_dialogs.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -67,9 +68,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   Future<void> _delete() async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppAlertDialog(
         title: const Text('删除这道菜？'),
         content: const Text('食材、步骤和做菜记录会一起删掉，不能恢复。'),
         actions: [

@@ -258,13 +258,13 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
       await tester.pump();
 
-      await tester.enterText(find.byType(TextField), '生抽');
+      await tester.enterText(find.byType(EditableText), '生抽');
       await tester.pump();
       expect(find.text('红烧排骨'), findsOneWidget);
       expect(find.text('清炒生菜'), findsNothing);
 
       // 清掉搜索，用标签筛
-      await tester.enterText(find.byType(TextField), '');
+      await tester.enterText(find.byType(EditableText), '');
       await tester.pump();
       await tester.tap(find.text('#快手'));
       await tester.pump();
@@ -282,7 +282,7 @@ void main() {
       await tester.pump();
 
       // 上次搜了个搜不到的词、还挑了个标签，页面会一直记着
-      await tester.enterText(find.byType(TextField), 'kele');
+      await tester.enterText(find.byType(EditableText), 'kele');
       await tester.pump();
       await tester.tap(find.text('#硬菜'));
       await tester.pump();
