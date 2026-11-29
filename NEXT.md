@@ -1,6 +1,14 @@
 # 下个版本
 
-> 1.7.32 已发（选菜 tab + 清单二级页 + 导航栏可调序 + 随机荤素搭配）。下一个版本开工前逐条确认。
+> 1.7.33 已发（清单页「本单 N 道菜」菜名条）。下一个版本开工前逐条确认。
+
+## 已发（1.7.33）
+
+1. 新表 `shopping_plan_dishes`（recipe_id / name / servings / position），`_migrate` 里 CREATE IF NOT EXISTS，老库升级自动补表
+2. `replaceShopping(items, {dishes})` 整份换掉菜名快照；`appendShopping(items, {dishes})` 同一 recipe_id 人份相加、新菜按 position 往后排；`clearShopping` / `wipeAll` 一起清
+3. `applyPickedDishes` 和 `addRecipeToShopping` 都把菜名传下去，选菜 tab / 清单页骰子 / 菜谱长按 / 详情页「加清单」四个入口都能记上
+4. 清单页顶部 `_planBar`：收着=一行「本单 N 道 · 共 M 人份」+ 一行菜名（省略号），展开=一道一行「菜名 · N 人份」可点进 `RecipeDetailPage`
+5. 备用方案 B（缩略图卡）、C（按菜分区）、D（AppBar 计数+弹窗）当时没选，B/D 想加也就是换 `_planBar` 的壳
 
 ## 已发（1.7.32）
 

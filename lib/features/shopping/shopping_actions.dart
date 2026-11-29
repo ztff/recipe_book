@@ -26,8 +26,12 @@ Future<void> addRecipeToShopping(BuildContext context, RecipeRow recipe) async {
     return;
   }
 
+  final planDishes = [
+    (recipeId: recipe.id, name: recipe.name, servings: choice.servings),
+  ];
+
   if (choice.append) {
-    final r = appDb.appendShopping(items);
+    final r = appDb.appendShopping(items, dishes: planDishes);
     _snack(
       context,
       '已加入「' + recipe.name + '」：新增 ' +
@@ -36,7 +40,7 @@ Future<void> addRecipeToShopping(BuildContext context, RecipeRow recipe) async {
           (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : ''),
     );
   } else {
-    final kept = appDb.replaceShopping(items);
+    final kept = appDb.replaceShopping(items, dishes: planDishes);
     _snack(
       context,
       '清单已换成「' + recipe.name + '」：' +

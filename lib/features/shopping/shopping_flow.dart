@@ -22,14 +22,21 @@ String? applyPickedDishes(
   );
   if (items.isEmpty) return null;
 
+  // 菜名快照跟着落库：清单里只有合并后的料，不记下这单做过什么菜，
+  // 清单页就没法告诉你「红烧排骨 3 人份」。
+  final planDishes = [
+    for (final d in dishes)
+      (recipeId: d.recipeId, name: d.name, servings: d.servings),
+  ];
+
   if (append) {
-    final r = appDb.appendShopping(items);
+    final r = appDb.appendShopping(items, dishes: planDishes);
     return '往清单里加了 ' +
         r.added.toString() +
         ' 条' +
         (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : '');
   }
-  final kept = appDb.replaceShopping(items);
+  final kept = appDb.replaceShopping(items, dishes: planDishes);
   return '生成 ' +
       items.length.toString() +
       ' 条采购项' +

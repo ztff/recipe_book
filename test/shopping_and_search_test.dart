@@ -106,6 +106,10 @@ void main() {
       final soy = items.firstWhere((s) => s.name == '生抽');
       expect(soy.sortGroup, 2, reason: '生抽在调料组，清单要按组摆');
       expect(soy.qty, 6, reason: '生成完会直接进清单页');
+
+      // 清单页顶上能看出这单是哪道菜：收着显示一行菜名，点开是菜名 + 人份
+      expect(find.text('本单 1 道 · 共 4 人份'), findsOneWidget);
+      expect(find.textContaining('红烧排骨'), findsWidgets);
     });
   });
 

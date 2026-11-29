@@ -127,6 +127,61 @@ void main() {
     });
   });
 
+  group('清单记得这单做了什么菜', () {
+    test('生成时把菜名快照存下来，再生成一次整份换掉', () {
+      final a = _ribs(db);
+      final b = _wings(db);
+      db.replaceShopping(
+        [(name: '猪肋排', qty: 500, unit: '克', group: 0)],
+        dishes: [(recipeId: a, name: '红烧排骨', servings: 2)],
+      );
+      expect(db.shoppingPlan().single.name, '红烧排骨');
+      expect(db.shoppingPlan().single.servings, 2);
+
+      db.replaceShopping(
+        [(name: '生抽', qty: 3, unit: '汤匙', group: 2)],
+        dishes: [(recipeId: b, name: '可乐鸡翅', servings: 4)],
+      );
+      final plan = db.shoppingPlan();
+      expect(plan.length, 1, reason: '换单不是叠加，旧的菜名要跟旧的料一起清掉');
+      expect(plan.single.name, '可乐鸡翅');
+      expect(plan.single.servings, 4);
+    });
+
+    test('追加同一道菜人份相加，不同菜往后排', () {
+      final a = _ribs(db);
+      final b = _wings(db);
+      db.appendShopping(
+        [(name: '猪肋排', qty: 500, unit: '克', group: 0)],
+        dishes: [(recipeId: a, name: '红烧排骨', servings: 2)],
+      );
+      db.appendShopping(
+        [(name: '猪肋排', qty: 500, unit: '克', group: 0)],
+        dishes: [
+          (recipeId: a, name: '红烧排骨', servings: 2),
+          (recipeId: b, name: '可乐鸡翅', servings: 3),
+        ],
+      );
+      final plan = db.shoppingPlan();
+      expect(plan.length, 2, reason: '同一道菜不该出现两遍');
+      expect(plan.first.name, '红烧排骨');
+      expect(plan.first.servings, 4);
+      expect(plan.last.name, '可乐鸡翅');
+      expect(plan.last.servings, 3);
+    });
+
+    test('清空清单把菜名也清掉', () {
+      final a = _ribs(db);
+      db.replaceShopping(
+        [(name: '猪肋排', qty: 500, unit: '克', group: 0)],
+        dishes: [(recipeId: a, name: '红烧排骨', servings: 2)],
+      );
+      db.clearShopping();
+      expect(db.shoppingItems(), isEmpty);
+      expect(db.shoppingPlan(), isEmpty);
+    });
+  });
+
   group('选菜页', () {
     testWidgets('点卡片选中、顶部出菜名条，点追加直接并进清单', (tester) async {
       tester.view.physicalSize = const Size(460, 900);

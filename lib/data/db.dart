@@ -168,6 +168,31 @@ class ShoppingRow {
       );
 }
 
+/// 清单里的一条菜来源：这份清单是用哪几道菜算出来的。
+///
+/// 料是合并过的（生抽只有一条），光看清单看不出做过什么菜，
+/// 所以另存一份菜名快照，清单页顶部照着念。
+class PlanDish {
+  PlanDish({
+    required this.id,
+    required this.recipeId,
+    required this.name,
+    required this.servings,
+  });
+  final int id;
+  final int recipeId;
+  final String name;
+  final int servings;
+
+  /// 落库用的小结构：调用方不用关心自增 id。
+  factory PlanDish.fromRow(Row r) => PlanDish(
+        id: r['id'] as int,
+        recipeId: r['recipe_id'] as int,
+        name: r['name'] as String,
+        servings: (r['servings'] as int?) ?? 2,
+      );
+}
+
 class RecipeDetail {
   RecipeDetail({required this.recipe, required this.ingredients, required this.steps, required this.logs});
   final RecipeRow recipe;
@@ -557,6 +582,13 @@ class AppDb {
         checked INTEGER NOT NULL DEFAULT 0,
         sort_group INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS shopping_plan_dishes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        servings INTEGER NOT NULL DEFAULT 2,
+        position INTEGER NOT NULL DEFAULT 0
+      );
       CREATE TABLE IF NOT EXISTS ingredient_rules (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -915,11 +947,24 @@ class AppDb {
       .map(ShoppingRow.fromRow)
       .toList();
 
+  /// 这份清单是哪几道菜算出来的（清单页顶部照着念的那条）。
+  Stream<List<PlanDish>> watchShoppingPlan() => _watch(shoppingPlan);
+  List<PlanDish> shoppingPlan() => _db
+      .select('SELECT * FROM shopping_plan_dishes ORDER BY position, id')
+      .map(PlanDish.fromRow)
+      .toList();
+
   /// 用 [items] 重建清单，但「名称+单位」相同的项保留已买状态。
   ///
   /// 以前是整表删了重插，买到一半回去多勾一道菜再点生成，已勾的全变回未勾，
   /// 对着超市货架得重新勾一遍。返回保住了几条已买。
-  int replaceShopping(List<({String name, double? qty, String? unit, int group})> items) {
+  ///
+  /// [dishes] 是这一单由哪几道菜算出来的，跟着一起换掉——菜名和料必须对得上，
+  /// 不能出现「清单里有排骨，顶上写着葱油拌面」。
+  int replaceShopping(
+    List<({String name, double? qty, String? unit, int group})> items, {
+    List<({int recipeId, String name, int servings})> dishes = const [],
+  }) {
     final checkedBefore = <String, bool>{};
     for (final r in shoppingItems()) {
       checkedBefore[r.name + '|' + (r.unit ?? '')] = r.checked;
@@ -936,6 +981,13 @@ class AppDb {
           [i.name, i.qty, i.unit, checked ? 1 : 0, i.group],
         );
       }
+      _db.execute('DELETE FROM shopping_plan_dishes');
+      for (var i = 0; i < dishes.length; i++) {
+        _db.execute(
+          'INSERT INTO shopping_plan_dishes (recipe_id, name, servings, position) VALUES (?,?,?,?)',
+          [dishes[i].recipeId, dishes[i].name, dishes[i].servings, i],
+        );
+      }
       _db.execute('COMMIT');
     } catch (e) {
       _db.execute('ROLLBACK');
@@ -950,10 +1002,17 @@ class AppDb {
   /// 同名同单位的并成一条、数量相加，并把勾去掉——又添了量说明还得再买；
   /// 数量有一方为空时保留原来的量，不然会把「盐 适量」这种算成 0。
   /// 返回（新增几条、合并了几条）。
+  ///
+  /// [dishes] 里同一道菜再次追加时人份相加，菜名条不会出现两遍红烧排骨。
   ({int added, int merged}) appendShopping(
-      List<({String name, double? qty, String? unit, int group})> items) {
+    List<({String name, double? qty, String? unit, int group})> items, {
+    List<({int recipeId, String name, int servings})> dishes = const [],
+  }) {
     final existing = <String, ShoppingRow>{
       for (final s in shoppingItems()) s.name + '|' + (s.unit ?? ''): s,
+    };
+    final planned = <int, int>{
+      for (final d in shoppingPlan()) d.recipeId: d.servings,
     };
     var added = 0;
     var merged = 0;
@@ -976,6 +1035,27 @@ class AppDb {
             [qty, old.id],
           );
           merged++;
+        }
+      }
+      var nextPos = planned.length;
+      for (final d in dishes) {
+        final same = _db.select(
+          'SELECT id, servings FROM shopping_plan_dishes WHERE recipe_id = ?',
+          [d.recipeId],
+        );
+        if (same.isEmpty) {
+          _db.execute(
+            'INSERT INTO shopping_plan_dishes (recipe_id, name, servings, position) '
+            'VALUES (?,?,?,?)',
+            [d.recipeId, d.name, d.servings, nextPos],
+          );
+          nextPos++;
+        } else {
+          final row = same.first;
+          _db.execute(
+            'UPDATE shopping_plan_dishes SET servings = ? WHERE id = ?',
+            [((row['servings'] as int?) ?? 2) + d.servings, row['id'] as int],
+          );
         }
       }
       _db.execute('COMMIT');
@@ -1040,11 +1120,13 @@ class AppDb {
 
   void clearShopping() {
     _db.execute('DELETE FROM shopping_items');
+    _db.execute('DELETE FROM shopping_plan_dishes');
     _ping();
   }
 
   void wipeAll() {
     _db.execute('DELETE FROM shopping_items');
+    _db.execute('DELETE FROM shopping_plan_dishes');
     _db.execute('DELETE FROM cook_logs');
     _db.execute('DELETE FROM steps');
     _db.execute('DELETE FROM ingredients');

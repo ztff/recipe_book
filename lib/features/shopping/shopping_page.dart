@@ -4,6 +4,7 @@ import '../../core/constants.dart';
 import '../../core/units.dart';
 import '../../data/db.dart';
 import '../../main.dart';
+import '../recipes/recipe_detail_page.dart';
 import 'random_pick_sheet.dart';
 import 'shopping_flow.dart';
 import 'shopping_plan.dart';
@@ -28,6 +29,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
   /// StreamBuilder。
   late final Stream<List<ShoppingRow>> _shopping = appDb.watchShopping();
   late final Stream<List<ShoppingRow>> _shoppingBar = appDb.watchShopping();
+
+  /// 这份清单由哪几道菜算出来的（单订阅，所以单独一条流）。
+  late final Stream<List<PlanDish>> _plan = appDb.watchShoppingPlan();
+
+  /// 菜名条默认收着，只占一行；想细看再点开。
+  bool _planOpen = false;
 
   void _backToPick() {
     final nav = Navigator.of(context);
@@ -188,6 +195,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
+              StreamBuilder<List<PlanDish>>(
+                stream: _plan,
+                builder: (context, planSnap) =>
+                    _planBar(context, planSnap.data ?? const <PlanDish>[]),
+              ),
               Row(
                 children: [
                   Text('清单', style: Theme.of(context).textTheme.titleMedium),
@@ -245,6 +257,116 @@ class _ShoppingPageState extends State<ShoppingPage> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// 本单的菜名条：收着只占一行（「红烧排骨 · 蒜蓉西兰花 …」），
+  /// 点开展成一条一行「菜名 · N 人份」，点任意一道进菜谱。
+  ///
+  /// 清单里的料是合并过的，光看「生抽 6 汤匙」看不出做过什么菜，
+  /// 所以要能一眼对上这单是哪几道。
+  Widget _planBar(BuildContext context, List<PlanDish> plan) {
+    if (plan.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final total = plan.fold<int>(0, (a, d) => a + d.servings);
+    final names = [for (final d in plan) d.name].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: scheme.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            InkWell(
+              onTap: () => setState(() => _planOpen = !_planOpen),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.restaurant_menu, size: 16, color: scheme.primary),
+                        const SizedBox(width: 6),
+                        Text(
+                          '本单 ' +
+                              plan.length.toString() +
+                              ' 道 · 共 ' +
+                              total.toString() +
+                              ' 人份',
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelLarge
+                              ?.copyWith(color: scheme.primary),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _planOpen ? '收起' : '展开',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        Icon(
+                          _planOpen ? Icons.expand_less : Icons.expand_more,
+                          size: 18,
+                          color: scheme.outline,
+                        ),
+                      ],
+                    ),
+                    if (!_planOpen)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          names,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (_planOpen) ...[
+              const Divider(height: 1),
+              for (final d in plan)
+                InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RecipeDetailPage(recipeId: d.recipeId),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(d.name,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        Text(
+                          d.servings.toString() + ' 人份',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.chevron_right, size: 16, color: scheme.outline),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
