@@ -14,6 +14,7 @@ import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_feedback.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -71,23 +72,19 @@ class _ShoppingPageState extends State<ShoppingPage> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    appSnack(text, context: context);
   }
 
   /// 带「撤销」的提示：替换整单这种一步换掉很多东西的操作才需要。
   void _snackWithUndo(String text, VoidCallback onUndo) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          duration: const Duration(seconds: 8),
-          action: SnackBarAction(label: '撤销', onPressed: onUndo),
-        ),
-      );
+    appSnack(
+      text,
+      context: context,
+      duration: const Duration(seconds: 8),
+      actionLabel: '撤销',
+      onAction: onUndo,
+    );
   }
 
   Future<void> _addItem() async {
@@ -122,22 +119,17 @@ class _ShoppingPageState extends State<ShoppingPage> {
 
   void _deleteItem(ShoppingRow s) {
     appDb.deleteShoppingItem(s.id);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('已删掉 ' + s.name),
-          action: SnackBarAction(
-            label: '撤销',
-            onPressed: () => appDb.addShoppingItem(
-              name: s.name,
-              qty: s.qty,
-              unit: s.unit,
-              group: s.sortGroup,
-            ),
-          ),
-        ),
-      );
+    appSnack(
+      '已删掉 ' + s.name,
+      context: context,
+      actionLabel: '撤销',
+      onAction: () => appDb.addShoppingItem(
+        name: s.name,
+        qty: s.qty,
+        unit: s.unit,
+        group: s.sortGroup,
+      ),
+    );
   }
 
   Future<void> _clearAll() async {

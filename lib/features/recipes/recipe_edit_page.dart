@@ -29,6 +29,7 @@ import '../../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+import '../../widgets/app_feedback.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -192,7 +193,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   void dispose() {
     // 带着「撤销」的提示条属于这个页面的临时状态，页面没了就收掉，
     // 否则返回列表后还能点，回调会打到已销毁的 State 上。
-    _messenger?.clearSnackBars();
+    appSnackClear();
     _nameCtrl.dispose();
     _descCtrl.dispose();
     _tipsCtrl.dispose();
@@ -206,18 +207,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     super.dispose();
   }
 
-  ScaffoldMessengerState? _messenger;
-
   void _snack(String msg, {VoidCallback? undo}) {
-    final m = ScaffoldMessenger.of(context);
-    _messenger = m;
-    m.showSnackBar(SnackBar(
-      content: Text(msg),
+    appSnack(
+      msg,
+      context: context,
       duration: Duration(seconds: undo == null ? 4 : 8),
-      action: undo == null
-          ? null
-          : SnackBarAction(label: '撤销', onPressed: undo),
-    ));
+      actionLabel: undo == null ? null : '撤销',
+      onAction: undo,
+    );
   }
 
   Future<void> _pickImage({bool camera = false}) async {

@@ -10,11 +10,12 @@ import 'features/recipes/recipe_list_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shopping/pick_tab_page.dart';
 import 'features/stats/stats_page.dart';
+import 'widgets/app_feedback.dart';
 
-/// 全局提示通道：后台线程（比如收到别人发来的菜谱）也能弹一条 SnackBar。
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
-
+/// 全局提示通道：后台线程（比如收到别人发来的菜谱）也能弹一条提示。
+///
+/// 1.7.41 起提示条换成 M3E 的 Snackbar，它挂在根导航的 Overlay 上，
+/// 所以这里改用 [rootNavigatorKey]（见 app_feedback.dart）。
 class RecipeApp extends StatelessWidget {
   const RecipeApp({super.key});
 
@@ -25,7 +26,7 @@ class RecipeApp extends StatelessWidget {
       builder: (context, s, _) => MaterialApp(
         title: '我的食谱',
         debugShowCheckedModeBanner: false,
-        scaffoldMessengerKey: scaffoldMessengerKey,
+        navigatorKey: rootNavigatorKey,
         theme: buildTheme(Brightness.light, seed: s.seedColor),
         darkTheme: buildTheme(Brightness.dark, seed: s.seedColor),
         themeMode: s.flutterMode,
@@ -51,7 +52,7 @@ class RecipeApp extends StatelessWidget {
           }
           return content;
         },
-        home: const HomeShell(),
+        home: HomeShell(key: appHomeKey),
       ),
     );
   }

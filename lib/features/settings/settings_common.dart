@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import '../../widgets/app_feedback.dart';
 import '../../widgets/app_surfaces.dart';
 
 /// 设置页几个二级页面共用的格式化与提示。
 
 void showSnack(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  appSnack(msg, context: context);
 }
 
 String fmtTime(DateTime t) {

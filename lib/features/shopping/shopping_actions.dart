@@ -7,6 +7,7 @@ import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_feedback.dart';
 
 /// 「把这一道菜加到采购清单」——列表长按、详情页按钮共用。
 ///
@@ -56,9 +57,7 @@ Future<void> addRecipeToShopping(BuildContext context, RecipeRow recipe) async {
 
 void _snack(BuildContext context, String text) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  appSnack(text, context: context);
 }
 
 class _AddToShoppingDialog extends StatefulWidget {

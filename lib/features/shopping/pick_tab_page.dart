@@ -16,6 +16,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import '../../widgets/app_feedback.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -132,9 +133,7 @@ class _PickTabPageState extends State<PickTabPage> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    appSnack(text, context: context);
   }
 
   @override

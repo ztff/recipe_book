@@ -15,6 +15,7 @@ import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/lan_payload.dart';
 import 'data/seed.dart';
+import 'widgets/app_feedback.dart';
 
 late final AppDb appDb;
 
@@ -63,9 +64,7 @@ void _setupLanShare() {
   final rx = LanReceiver.instance;
   rx.save = (json) async => saveIncomingRecipe(appDb, json);
   rx.onArrived = (name) {
-    scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(content: Text('收到菜谱「' + name + '」')),
-    );
+    appSnack('收到菜谱「' + name + '」');
   };
   rx.sync(appSettings.value.lanReceive);
 }

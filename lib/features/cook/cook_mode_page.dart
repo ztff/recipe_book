@@ -20,6 +20,7 @@ import '../../widgets/app_chips.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+import '../../widgets/app_feedback.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -264,21 +265,18 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
     if (s.timerVibrate) HapticFeedback.heavyImpact();
     if (s.timerSound) SystemSound.play(SystemSoundType.alert);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('第 ' + (t.stepIndex + 1).toString() + ' 步的时间到了'),
-        duration: const Duration(seconds: 6),
-        action: t.stepIndex == _index
-            ? null
-            : SnackBarAction(
-                label: '去看看',
-                // 提示条会跟着全局 ScaffoldMessenger 活到别的页面去，
-                // 人在别处点「去看看」时这个页面已经销毁了，不能再碰控制器。
-                onPressed: () {
-                  if (mounted) _goto(t.stepIndex);
-                },
-              ),
-      ),
+    appSnack(
+      '第 ' + (t.stepIndex + 1).toString() + ' 步的时间到了',
+      context: context,
+      duration: const Duration(seconds: 6),
+      actionLabel: t.stepIndex == _index ? null : '去看看',
+      // 提示条挂在根 Overlay 上，活到别的页面也算正常；
+      // 人在别处点「去看看」时这个页面已经销毁了，不能再碰控制器。
+      onAction: t.stepIndex == _index
+          ? null
+          : () {
+              if (mounted) _goto(t.stepIndex);
+            },
     );
   }
 
