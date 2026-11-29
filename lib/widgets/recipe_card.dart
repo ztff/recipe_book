@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants.dart';
 import '../core/paths.dart';
 import '../data/db.dart';
+import '../widgets/app_surfaces.dart';
 
 class RecipeCard extends StatelessWidget {
   const RecipeCard({
@@ -24,7 +25,7 @@ class RecipeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
-    return Card(
+    return AppCard(
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

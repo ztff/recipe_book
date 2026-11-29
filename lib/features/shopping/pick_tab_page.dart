@@ -14,6 +14,7 @@ import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -450,17 +451,15 @@ class _PickCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final selected = servings != null;
     final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
-    return Card(
+    return AppCard(
       margin: EdgeInsets.zero,
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-          width: selected ? 2 : 1,
-        ),
+      borderRadius: 14,
+      border: BorderSide(
+        color: selected ? scheme.primary : scheme.outlineVariant,
+        width: selected ? 2 : 1,
       ),
       child: InkWell(
         onTap: onTap,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/theme.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 外观与列表：主题模式、主题色、字号、列表默认排序。
 class AppearanceSettingsPage extends StatefulWidget {
@@ -26,7 +27,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,10 +86,15 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.format_size),
                   title: Text('字号  ' + (s.textScale * 100).round().toString() + '%'),
-                  subtitle: Slider(
+                ),
+                // M3E 的列表项只收一行说明文字，滑块放不进 subtitle，
+                // 所以拿出来单独占一行，铺满整个卡片宽度。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Slider(
                     value: s.textScale,
                     min: 0.85,
                     max: 1.35,
@@ -103,9 +109,9 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
           const SizedBox(height: 20),
           Text('菜谱列表', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
-            child: ListTile(
+            child: AppListTile(
               leading: const Icon(Icons.sort),
               title: const Text('默认排序'),
               subtitle: Text(kSortOptions

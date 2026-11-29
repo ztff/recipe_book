@@ -4,6 +4,7 @@ import '../../core/app_settings.dart';
 import '../../core/nav_pages.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 设置 → 底部导航栏：用上下箭头调四个 tab 的先后。
 ///
@@ -50,13 +51,13 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
               children: [
                 for (var i = 0; i < _order.length; i++) ...[
                   if (i > 0) const Divider(height: 1),
-                  ListTile(
+                  AppListTile(
                     leading: Icon(navPageIcon(_order[i])),
                     title: Text(navPageLabel(_order[i])),
                     subtitle: Text(navPageHint(_order[i])),

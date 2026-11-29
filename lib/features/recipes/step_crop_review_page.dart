@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/paths.dart';
 import 'step_crop_page.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 识别完成后让用户过一眼自动截的配图，不满意的可以重新框。
 ///
@@ -120,7 +121,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
   Widget _coverCard(ColorScheme scheme) {
     final box = widget.coverBox;
     final name = box == null ? null : box[0];
-    return Card(
+    return AppCard(
       color: scheme.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -270,7 +271,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                 if (i == 0) return _coverCard(scheme);
                 final idx = i - 1;
                 final name = _crops[idx];
-                return Card(
+                return AppCard(
                   color: scheme.surfaceContainerLow,
                   child: Padding(
                     padding: const EdgeInsets.all(12),

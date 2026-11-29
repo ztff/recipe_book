@@ -1,0 +1,143 @@
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/design_tokens.dart';
+import 'widget_text.dart';
+
+/// 卡片、列表项这类"容器"的统一出口。
+///
+/// 1.7.40 起底层是 M3E：卡片是 filled 面色 + 20 圆角，列表项自带
+/// headline / supportingText / leading / trailing 的排版和按压反馈。
+/// 和 chip 一样，M3E 的列表项只收纯文字，wrapper 内部从 `Text` 里取。
+
+/// 卡片（Material 的 Card）。原来那些 `color: surfaceContainerLow` +
+/// `elevation: 0` 的用法，换成 M3E 的 filled 面色，观感一致。
+class AppCard extends StatelessWidget {
+  const AppCard({
+    super.key,
+    this.child,
+    this.color,
+    this.margin,
+    this.elevation,
+    this.clipBehavior = Clip.antiAlias,
+    this.onPressed,
+    this.border,
+    this.borderRadius,
+  });
+
+  final Widget? child;
+  final Color? color;
+
+  /// Material 的 margin 在 M3E 里没有对应参数，外面套一层 Padding。
+  final EdgeInsetsGeometry? margin;
+  final double? elevation;
+  final Clip clipBehavior;
+  final VoidCallback? onPressed;
+
+  /// 描边（Material 的 `shape: RoundedRectangleBorder(side: ...)`）。
+  final BorderSide? border;
+
+  /// 覆盖默认圆角（默认走 AppRadius.card）。
+  final double? borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = M3ECard(
+      variant: M3ECardVariant.filled,
+      color: color,
+      elevation: elevation,
+      clipBehavior: clipBehavior,
+      borderRadius: BorderRadius.circular(borderRadius ?? AppRadius.card),
+      border: border,
+      // Material 的 Card 自己不占内边距，内容都是调用点自己套 Padding。
+      // M3E 默认会加一圈内边距，这里归零，否则像选菜卡片这种算好高度的
+      // 内容会溢出来。
+      padding: EdgeInsets.zero,
+      onPressed: onPressed,
+      child: child,
+    );
+    final margin = this.margin;
+    return margin == null ? card : Padding(padding: margin, child: card);
+  }
+}
+
+/// 列表项（Material 的 ListTile）。
+class AppListTile extends StatelessWidget {
+  const AppListTile({
+    super.key,
+    this.title,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.selected = false,
+    this.enabled = true,
+    this.contentPadding,
+    this.dense = false,
+  });
+
+  final Widget? title;
+  final Widget? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool selected;
+  final bool enabled;
+  final EdgeInsetsGeometry? contentPadding;
+
+  /// 紧凑档（原来 Material 的 `dense: true`）。M3E 没有 dense，对应的
+  /// 是 baseline 观感：8dp 上下内边距、24dp 图标、方角，最接近原来的密度。
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = this.title;
+    final subtitle = this.subtitle;
+    final item = M3EListItem(
+      headline: title == null ? '' : plainTextOf(title),
+      supportingText: subtitle == null ? null : plainTextOf(subtitle),
+      leading: leading,
+      trailing: trailing,
+      onTap: onTap,
+      selected: selected,
+      enabled: enabled,
+      appearance: dense ? M3EListAppearance.baseline : null,
+    );
+    final contentPadding = this.contentPadding;
+    return contentPadding == null
+        ? item
+        : Padding(padding: contentPadding, child: item);
+  }
+}
+
+/// 带开关的列表项（Material 的 SwitchListTile）。开关换成了 M3E 的样式，
+/// 但仍然是整行不响应、只有开关响应 —— 和原来一致。
+class AppSwitchTile extends StatelessWidget {
+  const AppSwitchTile({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.leading,
+    this.contentPadding,
+  });
+
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? leading;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final EdgeInsetsGeometry? contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppListTile(
+      title: title,
+      subtitle: subtitle,
+      leading: leading,
+      contentPadding: contentPadding,
+      trailing: M3ESwitch(value: value, onChanged: onChanged),
+    );
+  }
+}

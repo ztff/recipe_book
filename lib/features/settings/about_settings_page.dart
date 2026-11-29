@@ -6,6 +6,7 @@ import '../../core/update_checker.dart';
 import '../../main.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 关于：版本、获取更新、离线说明、数据路径。
 class AboutSettingsPage extends StatefulWidget {
@@ -52,7 +53,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Padding(
               padding: const EdgeInsets.all(16),

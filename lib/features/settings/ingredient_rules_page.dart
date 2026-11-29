@@ -6,6 +6,7 @@ import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -245,7 +246,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                               if (r.grp.isNotEmpty) r.grp,
                               if (r.unit.isNotEmpty) '默认 ' + r.unit,
                             ];
-                            return ListTile(
+                            return AppListTile(
                               dense: true,
                               title: Text(r.name),
                               subtitle: Text(

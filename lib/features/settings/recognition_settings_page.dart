@@ -7,6 +7,7 @@ import '../../main.dart';
 import 'ingredient_rules_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 识别：识别规则、重新套用、导出识别记录、OCR 说明。
 class RecognitionSettingsPage extends StatefulWidget {
@@ -85,11 +86,11 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
               children: [
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.rule_outlined),
                   title: const Text('识别规则'),
                   subtitle: const Text('哪些算调料、没写单位时按什么勺算'),
@@ -101,14 +102,14 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                   ),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.sync_outlined),
                   title: const Text('重新套用规则'),
                   subtitle: const Text('按当前规则重排已有用料的分组和单位'),
                   onTap: _reapplyRules,
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('导出识别记录'),
                   subtitle: Text(_ocrRawCount == 0
@@ -120,9 +121,9 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
-            child: const ListTile(
+            child: const AppListTile(
               leading: Icon(Icons.auto_awesome_outlined),
               title: Text('本地 PaddleOCR'),
               subtitle: Text('PP-OCRv4 模型随安装包一起放着，识别全在手机上完成，不联网。'

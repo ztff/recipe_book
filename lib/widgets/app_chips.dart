@@ -1,6 +1,8 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'widget_text.dart';
+
 /// 标签/筛选用的小胶囊（Material 的 ChoiceChip / FilterChip / InputChip /
 /// ActionChip）。
 ///
@@ -28,7 +30,7 @@ class AppChoiceChip extends StatelessWidget {
     final onSelected = this.onSelected;
     return M3EChip(
       type: M3EChipType.filter,
-      label: _chipText(label),
+      label: plainTextOf(label),
       selected: selected,
       leading: leading,
       onPressed: onSelected == null ? null : () => onSelected(!selected),
@@ -57,7 +59,7 @@ class AppFilterChip extends StatelessWidget {
     final onSelected = this.onSelected;
     return M3EChip(
       type: M3EChipType.filter,
-      label: _chipText(label),
+      label: plainTextOf(label),
       selected: selected,
       leading: leading,
       onPressed: onSelected == null ? null : () => onSelected(!selected),
@@ -86,7 +88,7 @@ class AppInputChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return M3EChip(
       type: M3EChipType.input,
-      label: _chipText(label),
+      label: plainTextOf(label),
       selected: selected,
       leading: leading,
       onPressed: onPressed,
@@ -112,22 +114,9 @@ class AppAssistChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return M3EChip(
       type: M3EChipType.assist,
-      label: _chipText(label),
+      label: plainTextOf(label),
       leading: leading,
       onPressed: onPressed,
     );
   }
-}
-
-/// 从 Text 里取纯文字。M3E 的 chip 不收 Widget，只能退一步。
-String _chipText(Widget label) {
-  if (label is Text) {
-    final data = label.data;
-    if (data != null) return data;
-    final span = label.textSpan;
-    if (span != null) return span.toPlainText();
-  }
-  throw ArgumentError(
-    'App*Chip 的 label 只能是 Text：M3E 的 chip 只收纯文字',
-  );
 }

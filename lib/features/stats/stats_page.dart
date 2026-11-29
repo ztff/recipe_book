@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 做菜统计：数量、次数、平均分、最常做的菜、最近记录。
 ///
@@ -61,7 +62,7 @@ class _StatsPageState extends State<StatsPage> {
         ),
         const SizedBox(height: 24),
         Text('最常做', style: Theme.of(context).textTheme.titleMedium),
-        Card(
+        AppCard(
           color: scheme.surfaceContainerLow,
           child: s.topRecipes.isEmpty
               ? const Padding(
@@ -71,7 +72,7 @@ class _StatsPageState extends State<StatsPage> {
               : Column(
                   children: [
                     for (final t in s.topRecipes)
-                      ListTile(
+                      AppListTile(
                         dense: true,
                         title: Text(t.name),
                         trailing: Text(t.count.toString() + ' 次'),
@@ -81,7 +82,7 @@ class _StatsPageState extends State<StatsPage> {
         ),
         const SizedBox(height: 20),
         Text('最近记录', style: Theme.of(context).textTheme.titleMedium),
-        Card(
+        AppCard(
           color: scheme.surfaceContainerLow,
           child: s.recentCooks.isEmpty
               ? const Padding(
@@ -91,7 +92,7 @@ class _StatsPageState extends State<StatsPage> {
               : Column(
                   children: [
                     for (final c in s.recentCooks)
-                      ListTile(
+                      AppListTile(
                         dense: true,
                         title: Text(c.name),
                         subtitle: Text(
@@ -114,7 +115,7 @@ class _StatsPageState extends State<StatsPage> {
   Widget _cell(BuildContext context, String label, String value) {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
-      child: Card(
+      child: AppCard(
         color: scheme.surfaceContainerLow,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 18),

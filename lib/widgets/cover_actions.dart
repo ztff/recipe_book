@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/app_surfaces.dart';
 
 /// 封面图能做的三件事。详情页不提供，只在编辑页点封面时弹出。
 enum CoverAction { camera, gallery, remove }
@@ -19,18 +20,18 @@ Future<CoverAction?> showCoverActions(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (allowCamera)
-            ListTile(
+            AppListTile(
               leading: const Icon(Icons.photo_camera_outlined),
               title: const Text('拍一张'),
               onTap: () => Navigator.pop(c, CoverAction.camera),
             ),
-          ListTile(
+          AppListTile(
             leading: const Icon(Icons.photo_library_outlined),
             title: const Text('从相册/文件选'),
             onTap: () => Navigator.pop(c, CoverAction.gallery),
           ),
           if (hasImage)
-            ListTile(
+            AppListTile(
               leading: const Icon(Icons.delete_outline),
               title: const Text('移除图片'),
               onTap: () => Navigator.pop(c, CoverAction.remove),

@@ -11,6 +11,7 @@ import 'data_settings_page.dart';
 import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 设置首页：只放统计和分组入口，具体项目各自进二级页。
 ///
@@ -85,7 +86,7 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -99,11 +100,11 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 20),
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
               children: [
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.palette_outlined),
                   title: const Text('外观与列表'),
                   subtitle: Text(themeLabel +
@@ -118,7 +119,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () => _open(const AppearanceSettingsPage()),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.soup_kitchen_outlined),
                   title: const Text('烹饪模式'),
                   subtitle: Text(cookTags.isEmpty ? '都没有开' : cookTags.join(' · ')),
@@ -126,7 +127,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () => _open(const CookSettingsPage()),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.tab_outlined),
                   title: const Text('底部导航栏'),
                   subtitle: Text(
@@ -135,7 +136,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () => _open(const NavOrderSettingsPage()),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.storage_outlined),
                   title: const Text('数据与备份'),
                   subtitle: Text(_lastBackup == null
@@ -147,7 +148,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () => _open(const DataSettingsPage()),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.document_scanner_outlined),
                   title: const Text('识别'),
                   subtitle: const Text('识别规则、重新套用、导出识别记录'),
@@ -155,7 +156,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () => _open(const RecognitionSettingsPage()),
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.info_outline),
                   title: const Text('关于'),
                   subtitle: const Text('版本、获取更新、离线说明'),

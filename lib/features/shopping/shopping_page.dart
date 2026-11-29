@@ -10,6 +10,7 @@ import 'shopping_flow.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -53,13 +54,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
     if (picked == null || picked.isEmpty || !mounted) return;
     final before = appDb.shoppingItems();
     final beforePlan = appDb.shoppingPlan();
-    final msg = applyPickedDishes(
-      [
-        for (final r in picked)
-          PickedDish(recipeId: r.id, name: r.name, servings: r.servings),
-      ],
-      append: false,
-    );
+    final msg = applyPickedDishes([
+      for (final r in picked)
+        PickedDish(recipeId: r.id, name: r.name, servings: r.servings),
+    ], append: false);
     if (!mounted) return;
     if (msg == null) {
       _snack('这几道菜都还没写用料');
@@ -80,11 +78,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(text),
-        duration: const Duration(seconds: 8),
-        action: SnackBarAction(label: '撤销', onPressed: onUndo),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(label: '撤销', onPressed: onUndo),
+        ),
+      );
   }
 
   Future<void> _addItem() async {
@@ -144,8 +144,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
         title: const Text('清空整张清单？'),
         content: const Text('清空后可以重新选菜生成。'),
         actions: [
-          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
+          AppTextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          AppFilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('清空'),
+          ),
         ],
       ),
     );
@@ -182,11 +188,16 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.shopping_basket_outlined,
-                        size: 52, color: scheme.outline),
+                    Icon(
+                      Icons.shopping_basket_outlined,
+                      size: 52,
+                      color: scheme.outline,
+                    ),
                     const SizedBox(height: 12),
-                    Text('清单是空的',
-                        style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      '清单是空的',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       '挑几道菜，用料会自动合起来按份量算好',
@@ -277,11 +288,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
         final title = plan.isEmpty
             ? '清单 · ' + shop.length.toString() + ' 条料'
             : '本单 ' +
-                plan.length.toString() +
-                ' 道 · 共 ' +
-                total.toString() +
-                ' 人份';
-        return Card(
+                  plan.length.toString() +
+                  ' 道 · 共 ' +
+                  total.toString() +
+                  ' 人份';
+        return AppCard(
           margin: EdgeInsets.zero,
           elevation: 0,
           color: scheme.surfaceContainerLow,
@@ -297,22 +308,21 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.restaurant_menu,
-                              size: 16, color: scheme.primary),
+                          Icon(
+                            Icons.restaurant_menu,
+                            size: 16,
+                            color: scheme.primary,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelLarge
+                            style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(color: scheme.primary),
                           ),
                           const Spacer(),
                           Text(
                             _planOpen ? '收起' : '展开',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                           Icon(
@@ -329,9 +339,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             names,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ),
@@ -352,19 +360,23 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(d.name,
-                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              d.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           Text(
                             d.servings.toString() + ' 人份',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                           const SizedBox(width: 4),
-                          Icon(Icons.chevron_right,
-                              size: 16, color: scheme.outline),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: scheme.outline,
+                          ),
                         ],
                       ),
                     ),
@@ -379,8 +391,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       Row(
                         children: [
                           const SizedBox(width: 4),
-                          Text('清单',
-                              style: Theme.of(context).textTheme.titleSmall),
+                          Text(
+                            '清单',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             done.toString() + ' / ' + shop.length.toString(),
@@ -413,49 +427,50 @@ class _ShoppingPageState extends State<ShoppingPage> {
     for (var g = 0; g < _groupNames.length; g++) {
       // 最后一组「其他」兜住所有更大的分组值，免得老数据或手滑写进去的项凭空消失
       final last = g == _groupNames.length - 1;
-      final items =
-          shop.where((s) => last ? s.sortGroup >= g : s.sortGroup == g).toList();
+      final items = shop
+          .where((s) => last ? s.sortGroup >= g : s.sortGroup == g)
+          .toList();
       if (items.isEmpty) continue;
       final doneAll = items.every((s) => s.checked);
       // 点组标题：这组全勾上（已经全勾就全部取消），一格一格的勾太费劲
       void toggleGroup() {
         final next = !doneAll;
-        appDb.setShoppingChecked(
-          [for (final s in items) if (s.checked != next) s.id],
-          next,
-        );
+        appDb.setShoppingChecked([
+          for (final s in items)
+            if (s.checked != next) s.id,
+        ], next);
       }
 
-      out.add(InkWell(
-        onTap: toggleGroup,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
-          child: Row(
-            children: [
-              Text(_groupNames[g],
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(color: scheme.primary)),
-              const SizedBox(width: 6),
-              Text(
-                items.where((s) => s.checked).length.toString() +
-                    '/' +
-                    items.length.toString(),
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: scheme.outline),
-              ),
-              if (doneAll) ...[
+      out.add(
+        InkWell(
+          onTap: toggleGroup,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
+            child: Row(
+              children: [
+                Text(
+                  _groupNames[g],
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: scheme.primary),
+                ),
                 const SizedBox(width: 6),
-                Icon(Icons.check_circle, size: 14, color: scheme.primary),
+                Text(
+                  items.where((s) => s.checked).length.toString() +
+                      '/' +
+                      items.length.toString(),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.outline),
+                ),
+                if (doneAll) ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.check_circle, size: 14, color: scheme.primary),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      ));
+      );
       for (final s in items) {
         out.add(_itemTile(context, s));
       }
@@ -468,63 +483,76 @@ class _ShoppingPageState extends State<ShoppingPage> {
     final qty = s.qty == null
         ? (s.unit ?? '')
         : (kVagueUnits.contains(s.unit)
-            ? (s.unit ?? '')
-            : (formatQtyCoarse(s.qty, s.unit) +
-                (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!)));
+              ? (s.unit ?? '')
+              : (formatQtyCoarse(s.qty, s.unit) +
+                    (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!)));
     // 买过但需求量涨了：把「已买多少、还差多少」写出来，
     // 不然一个勾会让人以为这条已经买够了。
     final left = s.stillNeed;
     final leftText = left == null
         ? null
         : '已买 ' +
-            formatQtyCoarse(s.boughtQty, s.unit) +
-            (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!) +
-            ' · 还差 ' +
-            formatQtyCoarse(left, s.unit) +
-            (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!);
-    return CheckboxListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      value: s.checked,
-      onChanged: (v) => appDb.toggleShopping(s.id, v ?? false),
-      title: Text(
-        s.name,
-        style: s.checked
-            ? TextStyle(decoration: TextDecoration.lineThrough, color: scheme.outline)
-            : null,
-      ),
-      subtitle: qty.isEmpty && leftText == null
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (qty.isNotEmpty)
-                  Text(qty, style: TextStyle(color: scheme.onSurfaceVariant)),
-                if (leftText != null)
-                  Text(
-                    leftText,
-                    style: TextStyle(
-                        color: scheme.tertiary, fontWeight: FontWeight.w600),
-                  ),
-              ],
+              formatQtyCoarse(s.boughtQty, s.unit) +
+              (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!) +
+              ' · 还差 ' +
+              formatQtyCoarse(left, s.unit) +
+              (s.unit == null || s.unit!.isEmpty ? '' : ' ' + s.unit!);
+    // 这一行故意留着 Material 的 CheckboxListTile：它靠 title 的删除线
+    // 表示"已买"，副标题还是两行两色的（数量 + 还差多少），M3E 的列表项
+    // 只收一行纯文字，换过去这两件事都会丢。外面套一层透明 Material 是
+    // 因为卡片现在是 M3E 的 DecoratedBox，Material 的 ListTile 落在带底色的
+    // DecoratedBox 里会报"水波纹可能看不见"的断言。
+    return Material(
+      type: MaterialType.transparency,
+      child: CheckboxListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: s.checked,
+        onChanged: (v) => appDb.toggleShopping(s.id, v ?? false),
+        title: Text(
+          s.name,
+          style: s.checked
+              ? TextStyle(
+                  decoration: TextDecoration.lineThrough,
+                  color: scheme.outline,
+                )
+              : null,
+        ),
+        subtitle: qty.isEmpty && leftText == null
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (qty.isNotEmpty)
+                    Text(qty, style: TextStyle(color: scheme.onSurfaceVariant)),
+                  if (leftText != null)
+                    Text(
+                      leftText,
+                      style: TextStyle(
+                        color: scheme.tertiary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+        secondary: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconButton(
+              dense: true,
+              tooltip: '改数量',
+              onPressed: () => _editItem(s),
+              icon: const Icon(Icons.edit_outlined),
             ),
-      secondary: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIconButton(
-            dense: true,
-            tooltip: '改数量',
-            onPressed: () => _editItem(s),
-            icon: const Icon(Icons.edit_outlined),
-          ),
-          AppIconButton(
-            dense: true,
-            tooltip: '删掉这一项',
-            onPressed: () => _deleteItem(s),
-            icon: const Icon(Icons.close),
-          ),
-        ],
+            AppIconButton(
+              dense: true,
+              tooltip: '删掉这一项',
+              onPressed: () => _deleteItem(s),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -532,7 +560,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
 
 /// 手动加/改一条清单项。
 class _ItemDraft {
-  _ItemDraft({required this.name, required this.qty, required this.unit, required this.group});
+  _ItemDraft({
+    required this.name,
+    required this.qty,
+    required this.unit,
+    required this.group,
+  });
   final String name;
   final double? qty;
   final String? unit;
@@ -548,12 +581,17 @@ class _ItemDialog extends StatefulWidget {
 }
 
 class _ItemDialogState extends State<_ItemDialog> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.existing?.name ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.existing?.name ?? '',
+  );
   late final TextEditingController _qty = TextEditingController(
-      text: widget.existing?.qty == null ? '' : formatQty(widget.existing!.qty));
+    text: widget.existing?.qty == null ? '' : formatQty(widget.existing!.qty),
+  );
   late String _unit = widget.existing?.unit ?? '';
-  late int _group = (widget.existing?.sortGroup ?? 0).clamp(0, _groupNames.length - 1);
+  late int _group = (widget.existing?.sortGroup ?? 0).clamp(
+    0,
+    _groupNames.length - 1,
+  );
   String? _error;
 
   @override
@@ -600,7 +638,10 @@ class _ItemDialogState extends State<_ItemDialog> {
             TextField(
               controller: _name,
               autofocus: widget.existing == null,
-              decoration: const InputDecoration(labelText: '名称', hintText: '比如 垃圾袋'),
+              decoration: const InputDecoration(
+                labelText: '名称',
+                hintText: '比如 垃圾袋',
+              ),
             ),
             const SizedBox(height: 8),
             Row(
@@ -608,8 +649,9 @@ class _ItemDialogState extends State<_ItemDialog> {
                 Expanded(
                   child: TextField(
                     controller: _qty,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(labelText: '数量（可空）'),
                   ),
                 ),
@@ -619,7 +661,10 @@ class _ItemDialogState extends State<_ItemDialog> {
                     initialValue: _unit.isEmpty ? null : _unit,
                     decoration: const InputDecoration(labelText: '单位'),
                     items: [
-                      const DropdownMenuItem<String>(value: null, child: Text('不填')),
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('不填'),
+                      ),
                       for (final u in kUnits)
                         DropdownMenuItem<String>(value: u, child: Text(u)),
                     ],
@@ -642,15 +687,20 @@ class _ItemDialogState extends State<_ItemDialog> {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(_error!,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             ],
           ],
         ),
       ),
       actions: [
-        AppTextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        AppTextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
         AppFilledButton(onPressed: _submit, child: const Text('好')),
       ],
     );

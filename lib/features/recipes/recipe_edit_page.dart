@@ -25,6 +25,7 @@ import '../../widgets/cover_actions.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/app_surfaces.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -1184,7 +1185,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   Widget _stepCard(int index) {
     final s = _steps[index];
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.symmetric(vertical: 6),
       color: scheme.surfaceContainerLow,
       child: Padding(

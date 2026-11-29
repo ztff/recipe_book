@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 设置页几个二级页面共用的格式化与提示。
 
@@ -33,7 +34,7 @@ class SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return AppCard(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Column(children: children),
     );

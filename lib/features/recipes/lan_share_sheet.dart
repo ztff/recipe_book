@@ -5,6 +5,7 @@ import '../../data/lan_payload.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 「发给附近设备」面板：找同一 Wi-Fi 下开着接收的本应用，点一下就把这道菜送过去。
 Future<void> showLanShareSheet(
@@ -149,7 +150,7 @@ class _LanShareSheetState extends State<_LanShareSheet> {
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final d = _devices[i];
-                    return ListTile(
+                    return AppListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.smartphone, color: scheme.primary),
                       title: Text(d.label),

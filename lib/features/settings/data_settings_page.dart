@@ -15,6 +15,7 @@ import '../../main.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_surfaces.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
@@ -246,11 +247,11 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
               children: [
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.history),
                   title: const Text('备份到 Download'),
                   subtitle: Text(_backupSubtitle()),
@@ -258,7 +259,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   onTap: _busy || _backupBusy ? null : _backupNow,
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.upload_file_outlined),
                   title: const Text('导出整库备份'),
                   subtitle: const Text('自己选保存位置'),
@@ -266,7 +267,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   onTap: _busy ? null : _export,
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.download_outlined),
                   title: const Text('从备份导入'),
                   subtitle: const Text('覆盖当前全部数据'),
@@ -274,7 +275,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   onTap: _busy ? null : _import,
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: const Icon(Icons.restart_alt),
                   title: const Text('恢复示例菜谱'),
                   subtitle: const Text('清空后重新灌入 8 道示例菜'),
@@ -282,7 +283,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   onTap: _busy ? null : _reseed,
                 ),
                 const Divider(height: 1),
-                ListTile(
+                AppListTile(
                   leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
                   title: Text('清空全部数据', style: TextStyle(color: scheme.error)),
                   onTap: _busy ? null : _wipe,
@@ -291,12 +292,12 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
             ),
           ),
           const SizedBox(height: 12),
-          Card(
+          AppCard(
             color: scheme.surfaceContainerLow,
             child: ValueListenableBuilder<AppSettings>(
               valueListenable: appSettings,
-              builder: (context, s, _) => SwitchListTile(
-                secondary: const Icon(Icons.wifi_tethering),
+              builder: (context, s, _) => AppSwitchTile(
+                leading: const Icon(Icons.wifi_tethering),
                 title: const Text('接收附近设备发来的菜谱'),
                 subtitle: Text(
                   s.lanReceive
