@@ -15,6 +15,7 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
+import '../../widgets/staggered_enter.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -30,6 +31,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
   int? _maxMinutes;
   String? _tag;
   String _sort = appSettings.value.defaultSort;
+
+  /// 首屏进场动画的闸门。
+  ///
+  /// 只让"第一次真的拿到数据的那一帧"播一次，然后永久关掉——搜索、切筛选、
+  /// 从编辑页回来都会重建列表，谁也不想每敲一个字整屏再动一遍。
+  /// 不用 setState 翻这个值：它只影响下一次构建的入参，不需要自己触发重画。
+  bool _introDone = false;
+  bool _introScheduled = false;
 
   /// 搜「生抽」要能找出用到生抽的菜，所以除了菜名还要比用料。
   /// 这个索引跟着菜谱流一起刷新（保存菜谱会 ping，流会重发），
@@ -194,6 +203,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
           // 用料索引和标签列表跟着这一批菜谱刷新一次，供下面的搜索/筛选用
           _refreshIndexIfStale(all);
           final rows = _filter(all);
+          // 闸门在"第一次拿到数据"这一帧之后合上（流是异步的，不能放在
+          // initState 里等——那时列表还没建，动画会一次都不播）。
+          if (!_introScheduled && rows.isNotEmpty) {
+            _introScheduled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _introDone = true;
+            });
+          }
           return Column(
             children: [
               Padding(
@@ -310,16 +327,23 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, i) {
                           final r = rows[i];
-                          return RecipeCard(
-                            recipe: r,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    RecipeDetailPage(recipeId: r.id),
+                          // 只给首屏前四项错峰：再往下滚，列表项本来就一项一项
+                          // 进视野，再叠动画只会显得"加载卡顿"。
+                          return StaggeredEnter(
+                            index: i,
+                            enabled: !_introDone && i < 4,
+                            child: RecipeCard(
+                              recipe: r,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      RecipeDetailPage(recipeId: r.id),
+                                ),
                               ),
+                              // 长按直接把这道菜的用料加进清单，不用先进详情页
+                              onLongPress: () =>
+                                  addRecipeToShopping(context, r),
                             ),
-                            // 长按直接把这道菜的用料加进清单，不用先进详情页
-                            onLongPress: () => addRecipeToShopping(context, r),
                           );
                         },
                       ),

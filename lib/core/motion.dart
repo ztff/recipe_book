@@ -42,6 +42,13 @@ abstract final class AppMotion {
   /// 选中时"弹一下"的峰值。
   static const double selectionPop = 1.045;
 
+  /// 列表缩略图 → 详情大封面共用的 Hero tag。
+  ///
+  /// 必须带 id：同名菜可以存在两道（复制粘贴出来的），只按菜名做 tag 会在
+  /// 转场时抢同一个 Hero，Flutter 直接抛 "multiple heroes that share the
+  /// same tag"。只留一处生成，两边写法就不可能对不上。
+  static String coverTag(int recipeId) => 'recipe-cover-' + recipeId.toString();
+
   /// 是否允许动效。系统「移除动画」打开时必须返回 false。
   static bool enabled(BuildContext context) =>
       !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);

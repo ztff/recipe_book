@@ -2,6 +2,7 @@
 import '../platform/material_bridge.dart';
 
 import '../core/constants.dart';
+import '../core/motion.dart';
 import '../data/image_store.dart';
 import '../data/db.dart';
 import 'app_controls.dart';
@@ -43,10 +44,17 @@ class RecipeCard extends StatelessWidget {
                   width: 84,
                   height: 84,
                   child: hasImage
-                      ? Image.file(
-                          imageFile(recipe.imagePath!),
-                          fit: BoxFit.cover,
-                          errorBuilder: (c, e, s) => _placeholder(scheme),
+                      // 1.8.3：缩略图和详情页大封面用同一个 Hero tag，
+                      // 点进去时这张图自己长大，不再整页硬切。
+                      // 圆角由这里的 ClipRRect 负责，飞行途中沿用起点的圆角，
+                      // 落到详情页后被通栏封面接管。
+                      ? Hero(
+                          tag: AppMotion.coverTag(recipe.id),
+                          child: Image.file(
+                            imageFile(recipe.imagePath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => _placeholder(scheme),
+                          ),
                         )
                       : _placeholder(scheme),
                 ),

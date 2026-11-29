@@ -7,6 +7,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
 import '../../core/dish_kind.dart';
+import '../../core/motion.dart';
 import '../../core/paths.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../core/pick_image.dart';
@@ -26,6 +27,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/staggered_enter.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -145,6 +147,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _CoverHeaderDelegate(
+                  recipeId: r.id,
                   imagePath: hasImage ? imageFullPath(r.imagePath!) : null,
                   title: r.name,
                   topInset: MediaQuery.paddingOf(context).top,
@@ -174,68 +177,82 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            r.name,
-                            style: Theme.of(context).textTheme.headlineSmall,
+                    // 1.8.3 进场：标题 → 说明 → 元信息 → 标签，40ms 一档，
+                    // 整组 220ms 走完。只播一次，份量加减、编辑回来都不重播。
+                    StaggeredEnter(
+                      index: 0,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              r.name,
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     if (r.description != null && r.description!.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        r.description!,
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      StaggeredEnter(
+                        index: 1,
+                        child: Text(
+                          r.description!,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _Meta(icon: Icons.restaurant, text: r.cuisine),
-                        _Meta(
-                          icon: Icons.local_fire_department_outlined,
-                          text: r.taste,
-                        ),
-                        _Meta(
-                          icon: Icons.schedule,
-                          text: r.minutes.toString() + ' 分钟',
-                        ),
-                        _Meta(
-                          icon: Icons.trending_up,
-                          text: difficultyLabel(r.difficulty),
-                        ),
-                        _Meta(
-                          icon: Icons.people_outline,
-                          text: _shownServings.toString() + ' 人份',
-                        ),
-                        if (r.kind.isNotEmpty)
+                    StaggeredEnter(
+                      index: 2,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _Meta(icon: Icons.restaurant, text: r.cuisine),
                           _Meta(
-                            icon: Icons.local_dining_outlined,
-                            text: dishKindLabel(
-                              dishKindFromCode(r.kind) ?? DishKind.unknown,
+                            icon: Icons.local_fire_department_outlined,
+                            text: r.taste,
+                          ),
+                          _Meta(
+                            icon: Icons.schedule,
+                            text: r.minutes.toString() + ' 分钟',
+                          ),
+                          _Meta(
+                            icon: Icons.trending_up,
+                            text: difficultyLabel(r.difficulty),
+                          ),
+                          _Meta(
+                            icon: Icons.people_outline,
+                            text: _shownServings.toString() + ' 人份',
+                          ),
+                          if (r.kind.isNotEmpty)
+                            _Meta(
+                              icon: Icons.local_dining_outlined,
+                              text: dishKindLabel(
+                                dishKindFromCode(r.kind) ?? DishKind.unknown,
+                              ),
                             ),
-                          ),
-                        if (r.cookCount > 0)
-                          _Meta(
-                            icon: Icons.repeat,
-                            text: '做过 ' + r.cookCount.toString() + ' 次',
-                          ),
-                      ],
+                          if (r.cookCount > 0)
+                            _Meta(
+                              icon: Icons.repeat,
+                              text: '做过 ' + r.cookCount.toString() + ' 次',
+                            ),
+                        ],
+                      ),
                     ),
                     if (r.tags.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final t in r.tags) AppAssistChip(label: Text(t)),
-                        ],
+                      StaggeredEnter(
+                        index: 3,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final t in r.tags) AppAssistChip(label: Text(t)),
+                          ],
+                        ),
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -358,6 +375,7 @@ class _Meta extends StatelessWidget {
 /// 收起后只剩一条实底顶栏，图标和标题的颜色也跟着从白渐变到 onSurface。
 class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   _CoverHeaderDelegate({
+    required this.recipeId,
     required this.imagePath,
     required this.title,
     required this.topInset,
@@ -373,6 +391,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     this.onLightBarChanged,
   });
 
+  final int recipeId;
   final String? imagePath;
   final String title;
   final double topInset;
@@ -421,10 +440,15 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
         if (imagePath != null)
           GestureDetector(
             onTap: onCoverTap,
-            child: Image.file(
-              File(imagePath!),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => ColoredBox(color: placeholder),
+            // 1.8.3：和列表卡缩略图同一个 tag，点进来时这张图从 84×84 长成
+            // 通栏封面。tag 里带菜谱 id，同名菜不会抢同一个 Hero。
+            child: Hero(
+              tag: AppMotion.coverTag(recipeId),
+              child: Image.file(
+                File(imagePath!),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => ColoredBox(color: placeholder),
+              ),
             ),
           )
         else
@@ -514,6 +538,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _CoverHeaderDelegate old) =>
+      old.recipeId != recipeId ||
       old.imagePath != imagePath ||
       old.title != title ||
       old.topInset != topInset ||
