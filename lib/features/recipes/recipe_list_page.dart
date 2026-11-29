@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/constants.dart';
+import '../../core/nav_intents.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/recipe_card.dart';
@@ -54,17 +55,32 @@ class _RecipeListPageState extends State<RecipeListPage> {
   /// 新建一条流、重新订阅并重跑一次全表查询。
   late final Stream<List<RecipeRow>> _stream = appDb.watchRecipes();
 
+  /// 选菜页的「搜菜谱」把焦点送到这里：本页是「我知道要哪道菜」的检索页。
+  final _searchFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
     appSettings.addListener(_onSettingsChanged);
+    recipeSearchRequests.addListener(_onSearchRequested);
   }
 
   @override
   void dispose() {
     appSettings.removeListener(_onSettingsChanged);
+    recipeSearchRequests.removeListener(_onSearchRequested);
+    _searchFocus.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  /// 切 tab 和聚焦在同一帧做，键盘会因为页面还没显示出来而抢不到焦点，
+  /// 所以等这一帧画完再请求焦点。
+  void _onSearchRequested() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _searchFocus.requestFocus();
+    });
   }
 
   /// 只有「默认排序」真的变了才覆盖当前排序，免得用户手动选过的排序
@@ -162,6 +178,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: TextField(
                   controller: _searchCtrl,
+                  focusNode: _searchFocus,
                   onChanged: (v) => setState(() => _q = v),
                   decoration: InputDecoration(
                     hintText: '搜菜名、拼音首字母、标签或用料',

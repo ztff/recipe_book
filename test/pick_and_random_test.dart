@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/core/nav_intents.dart';
 import 'package:recipe_book/core/random_pick.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/shopping/pick_tab_page.dart';
@@ -204,6 +205,42 @@ void main() {
       final items = db.shoppingItems();
       expect(items.any((s) => s.name == '猪肋排'), isTrue);
       expect(db.shoppingItems().isNotEmpty, isTrue);
+    });
+
+    testWidgets('选了「4 人份」再点菜，选中的菜直接按 4 人份算', (tester) async {
+      tester.view.physicalSize = const Size(460, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      _ribs(db);
+
+      await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
+      await tester.pump();
+
+      await tester.tap(find.text('4 人份'));
+      await tester.pump();
+      expect(find.text('新选的按 4 人份'), findsOneWidget);
+
+      await tester.tap(find.text('红烧排骨'));
+      await tester.pump();
+      expect(find.text('已选 1 道 · 共 4 人份'), findsOneWidget);
+    });
+
+    testWidgets('「搜菜谱」只发跳转意图，本页不再自带搜索框', (tester) async {
+      tester.view.physicalSize = const Size(460, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      _ribs(db);
+
+      await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
+      await tester.pump();
+
+      // 搜索归菜谱页：本页不该出现搜索输入框
+      expect(find.byType(TextField), findsNothing);
+
+      final before = recipeSearchRequests.value;
+      await tester.tap(find.text('搜菜谱'));
+      await tester.pump();
+      expect(recipeSearchRequests.value, before + 1);
     });
 
     testWidgets('采购页的「今天吃什么」挑完直接出清单', (tester) async {

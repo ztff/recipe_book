@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_settings.dart';
+import 'core/nav_intents.dart';
 import 'core/nav_pages.dart';
 import 'core/theme.dart';
 import 'features/recipes/recipe_list_page.dart';
@@ -57,6 +58,25 @@ class _HomeShellState extends State<HomeShell> {
         NavPage.stats => const StatsPage(),
         NavPage.settings => const SettingsPage(),
       };
+
+  @override
+  void initState() {
+    super.initState();
+    recipeSearchRequests.addListener(_onRecipeSearchRequested);
+  }
+
+  @override
+  void dispose() {
+    recipeSearchRequests.removeListener(_onRecipeSearchRequested);
+    super.dispose();
+  }
+
+  /// 选菜页点「搜菜谱」：切到菜谱页，菜谱页自己会把搜索框聚焦。
+  /// 菜谱页常驻在 IndexedStack 里，切换后仍在树上，所以监听放在它那边。
+  void _onRecipeSearchRequested() {
+    if (!mounted || _current == NavPage.recipes) return;
+    setState(() => _current = NavPage.recipes);
+  }
 
   @override
   Widget build(BuildContext context) {

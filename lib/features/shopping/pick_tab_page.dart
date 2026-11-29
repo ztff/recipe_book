@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/constants.dart';
+import '../../core/nav_intents.dart';
 import '../../core/paths.dart';
 import '../../core/servings_scale.dart';
 import '../../data/db.dart';
@@ -12,10 +12,11 @@ import 'shopping_flow.dart';
 import 'shopping_page.dart';
 import 'shopping_plan.dart';
 
-/// 「选菜」一级页：搜索 + 筛选 + 带图卡片，选完直接生成清单。
+/// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
-/// 清单本身搬到二级页（[ShoppingPage]）——一级页只做一件事：挑菜，
-/// 挑完的菜名在顶部一条 chip 里常驻，点 × 就能撤掉。
+/// 这里不再放搜索框和菜系/标签筛选——那些是「我已经知道要哪道菜」的场景，
+/// 归「菜谱」页；本页只管「还不知道吃什么」：随机、按人数、按常做/高分挑。
+/// 两边都摆一套筛选，只会让人分不清哪个才是找菜的地方。
 class PickTabPage extends StatefulWidget {
   const PickTabPage({super.key});
 
@@ -24,11 +25,11 @@ class PickTabPage extends StatefulWidget {
 }
 
 class _PickTabPageState extends State<PickTabPage> {
-  final _searchCtrl = TextEditingController();
-  String _q = '';
-  String? _cuisine;
-  int? _maxMinutes;
-  String? _tag;
+  /// 新选中的菜按几人份。null 表示跟随每道菜自己写的份量。
+  int? _people;
+
+  /// 卡片排序：常做 / 高分 / 最近（默认最近，和菜谱页默认一致）。
+  String _sort = 'recent';
 
   /// 选中的菜 → 这次按几人份做。不改菜谱本身。
   final Map<int, int> _servings = {};
@@ -36,54 +37,28 @@ class _PickTabPageState extends State<PickTabPage> {
   /// 已选框里要显示菜名，存一份，省得每次 build 都查库。
   final Map<int, String> _names = {};
 
-  /// 流只建一次：写在 build 里每敲一个字都会重订阅、重跑查询。
+  /// 流只建一次：写在 build 里每次 setState 都会重订阅、重跑查询。
   late final Stream<List<RecipeRow>> _stream = appDb.watchRecipes();
 
   /// 顶部「清单 x / y · 查看」那一条。库里的 watch 流是单订阅的，
-  /// 所以这条和 [ _stream ] 分开建。
+  /// 所以这条和 [_stream] 分开建。
   late final Stream<List<ShoppingRow>> _shopBanner = appDb.watchShopping();
 
-  /// 搜「生抽」也要能找出用到生抽的菜，索引跟着菜谱流刷一次就够。
-  Map<int, String> _ingredientIndex = const {};
-  List<RecipeRow>? _indexedFor;
-  List<String> _allTags = const [];
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  void _refreshIndexIfStale(List<RecipeRow> rows) {
-    if (identical(rows, _indexedFor)) return;
-    _indexedFor = rows;
-    try {
-      _ingredientIndex = appDb.ingredientSearchIndex();
-      _allTags = appDb.allTags();
-    } catch (_) {
-      _ingredientIndex = const {};
-      _allTags = const [];
+  List<RecipeRow> _sorted(List<RecipeRow> rows) {
+    final out = [...rows];
+    if (_sort == 'cook') {
+      out.sort((a, b) => b.cookCount.compareTo(a.cookCount));
+    } else if (_sort == 'rating') {
+      out.sort((a, b) => (b.lastRating ?? 0).compareTo(a.lastRating ?? 0));
+    } else {
+      out.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     }
+    return out;
   }
 
-  List<RecipeRow> _filter(List<RecipeRow> rows) {
-    final q = _q.trim().toLowerCase();
-    return rows.where((r) {
-      if (q.isNotEmpty) {
-        final hit = r.name.toLowerCase().contains(q) ||
-            r.searchKey.contains(q) ||
-            r.tagsText.toLowerCase().contains(q) ||
-            (_ingredientIndex[r.id] ?? '').contains(q);
-        if (!hit) return false;
-      }
-      if (_cuisine != null && r.cuisine != _cuisine) return false;
-      if (_maxMinutes != null && r.minutes > _maxMinutes!) return false;
-      if (_tag != null && !r.tags.contains(_tag)) return false;
-      return true;
-    }).toList();
-  }
-
-  int _baseServings(RecipeRow r) => r.servings.clamp(kMinServings, kMaxServings);
+  /// 选中时的份量：用户在上方定了人数就照那个来，否则用菜谱自己的。
+  int _baseServings(RecipeRow r) =>
+      (_people ?? r.servings).clamp(kMinServings, kMaxServings);
 
   void _toggle(RecipeRow r) {
     setState(() {
@@ -156,11 +131,6 @@ class _PickTabPageState extends State<PickTabPage> {
       appBar: AppBar(
         title: const Text('选菜'),
         actions: [
-          IconButton(
-            tooltip: '今天吃什么',
-            onPressed: _random,
-            icon: const Icon(Icons.casino_outlined),
-          ),
           if (_servings.isNotEmpty)
             TextButton(
               onPressed: () => setState(() {
@@ -178,102 +148,17 @@ class _PickTabPageState extends State<PickTabPage> {
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final all = snap.data!;
-          _refreshIndexIfStale(all);
-          final rows = _filter(all);
+          final rows = _sorted(snap.data!);
           return Column(
             children: [
               _shoppingBanner(scheme),
               if (_servings.isNotEmpty) _selectedBar(scheme),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _q = v),
-                  decoration: InputDecoration(
-                    hintText: '搜菜名、拼音、标签或用料',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _q.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _q = '');
-                            },
-                          ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 46,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  children: [
-                    FilterChip(
-                      label: const Text('全部'),
-                      selected:
-                          _cuisine == null && _maxMinutes == null && _tag == null,
-                      onSelected: (_) => setState(() {
-                        _cuisine = null;
-                        _maxMinutes = null;
-                        _tag = null;
-                      }),
-                    ),
-                    const SizedBox(width: 6),
-                    for (final c in kCuisines) ...[
-                      FilterChip(
-                        label: Text(c),
-                        selected: _cuisine == c,
-                        onSelected: (v) => setState(() => _cuisine = v ? c : null),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    for (final m in kDurations) ...[
-                      FilterChip(
-                        label: Text('≤' + m.toString() + '分'),
-                        selected: _maxMinutes == m,
-                        onSelected: (v) => setState(() => _maxMinutes = v ? m : null),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                  ],
-                ),
-              ),
-              if (_allTags.isNotEmpty)
-                SizedBox(
-                  height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                    children: [
-                      for (final t in _allTags) ...[
-                        FilterChip(
-                          label: Text('#' + t),
-                          selected: _tag == t,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (v) => setState(() => _tag = v ? t : null),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                    ],
-                  ),
-                ),
+              _decideBar(scheme),
+              _peopleBar(scheme),
+              _sortBar(scheme),
               Expanded(
                 child: rows.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.menu_book_outlined,
-                                size: 44, color: scheme.outline),
-                            const SizedBox(height: 10),
-                            Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜',
-                                style: TextStyle(color: scheme.outline)),
-                          ],
-                        ),
-                      )
+                    ? _empty(scheme)
                     : LayoutBuilder(
                         builder: (context, c) {
                           final cols = c.maxWidth >= 900
@@ -337,6 +222,114 @@ class _PickTabPageState extends State<PickTabPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 「今天吃什么」+「搜菜谱」：前一个是不知道吃什么的出口，
+  /// 后一个把「我知道要哪道菜」交回菜谱页，本页不重复造一个搜索框。
+  Widget _decideBar(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 46,
+              child: FilledButton.tonalIcon(
+                onPressed: _random,
+                icon: const Icon(Icons.casino_outlined, size: 18),
+                label: const Text('今天吃什么'),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 46,
+            child: OutlinedButton.icon(
+              onPressed: requestRecipeSearch,
+              icon: const Icon(Icons.search, size: 18),
+              label: const Text('搜菜谱'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 新选的菜按几人份。点已选中的那个就是取消，回到「按菜谱原份量」。
+  Widget _peopleBar(ColorScheme scheme) {
+    const opts = [2, 4, 6];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _people == null ? '新选的按菜谱原份量' : '新选的按 ' + _people.toString() + ' 人份',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: scheme.outline),
+            ),
+          ),
+          for (final n in opts)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: ChoiceChip(
+                label: Text(n.toString() + ' 人份'),
+                labelStyle: const TextStyle(fontSize: 12),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                selected: _people == n,
+                onSelected: (v) => setState(() => _people = v ? n : null),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sortBar(ColorScheme scheme) {
+    const opts = [('recent', '最近'), ('cook', '常做'), ('rating', '高分')];
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        children: [
+          for (final e in opts) ...[
+            FilterChip(
+              label: Text(e.$2),
+              labelStyle: const TextStyle(fontSize: 12),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              selected: _sort == e.$1,
+              onSelected: (_) => setState(() => _sort = e.$1),
+            ),
+            const SizedBox(width: 6),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _empty(ColorScheme scheme) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.menu_book_outlined, size: 44, color: scheme.outline),
+          const SizedBox(height: 10),
+          Text('还没有菜谱', style: TextStyle(color: scheme.outline)),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: requestRecipeSearch,
+            child: const Text('去记一道菜'),
+          ),
+        ],
       ),
     );
   }

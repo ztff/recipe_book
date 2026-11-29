@@ -1,6 +1,15 @@
 # 下个版本
 
-> 1.7.34 已发（清单嵌进「本单」下一级）。下一个版本开工前逐条确认。
+> 1.7.35 已发（选菜/菜谱分职责）。下一个版本开工前逐条确认。
+
+## 已发（1.7.35）
+
+1. 新文件 `core/nav_intents.dart`：`recipeSearchRequests` 自增计数 + `requestRecipeSearch()`，跨页「请菜谱页聚焦搜索」用
+2. `pick_tab_page.dart` 删掉搜索框、菜系 chip、标签 chip、`_filter`、用料索引、`_allTags`，只留 `_sorted`（最近/常做/高分）
+3. 选菜页新增 `_decideBar`（今天吃什么 + 搜菜谱）、`_peopleBar`（2/4/6 人份，再点取消）、`_sortBar`；`_baseServings` 优先用 `_people`
+4. AppBar 骰子移除，随机入口只剩「今天吃什么」大按钮
+5. `app.dart` 监听 `recipeSearchRequests` 切到 `NavPage.recipes`；`recipe_list_page.dart` 加 `FocusNode`，postFrame 里 `requestFocus()`
+6. 测试 +2（按 4 人份选中、搜菜谱只发意图且本页无 TextField），共 201 条
 
 ## 已发（1.7.34）
 
