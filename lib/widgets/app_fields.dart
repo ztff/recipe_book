@@ -6,6 +6,15 @@ import '../core/design_tokens.dart';
 
 /// 输入框与分段按钮的统一出口。
 
+/// 输入框的实际高度（跟着 textScaler 走）。旁边如果要摆同样高的自绘方块
+/// （比如编辑页用料行的「单位」盒子），用这个值对齐，别写死 56。
+double appFieldHeight(BuildContext context) {
+  final double scale = MediaQuery.textScalerOf(context)
+      .scale(1.0)
+      .clamp(1.0, 2.0);
+  return 56 + (scale - 1) * 28;
+}
+
 /// 单行/多行输入框（Material 的 TextField）。
 ///
 /// M3E 的输入框不要 `InputDecoration`：标签、占位符、前后图标都是一等参数，
@@ -75,10 +84,18 @@ class AppTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // M3E 的容器是写死的 56dp 高、上下各 8dp 内边距，字号放大后它不跟着长：
+    // 135% 下「标签 + 值」两行塞不进 56dp，字就贴着底边（1.7.44 实拍）。
+    // 这里按 textScaler 把高度和内边距一起顶上去。
+    final double scale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 2.0);
     // 默认的 filled 是「上方两角圆 + 底下一根激活线」，那是 Material 的样子；
     // 跟旁边的 AppSelectField（圆角 12 的填充块）摆一起显得两套东西
     // （1.7.42 实测）。这里统一成圆角方块、去掉底部激活线。
     final theme = M3ETextFieldTheme(
+      containerHeight: appFieldHeight(context),
+      verticalPadding: 8 * scale,
       filledShape: BorderRadius.circular(borderless ? 0 : AppRadius.control),
       outlinedShape: BorderRadius.circular(AppRadius.control),
       activeIndicatorWidth: 0,

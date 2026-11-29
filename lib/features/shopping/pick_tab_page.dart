@@ -303,32 +303,45 @@ class _PickTabPageState extends State<PickTabPage> {
   /// 点选新菜按几人份。点已选中的那个就是取消，回到「按菜谱原份量」。
   /// 只影响手动点选；「今天吃什么」的结果按每道菜自己的份量。
   ///
-  /// 用 Wrap 不用 Row：窄屏 + 大字号时一行塞不下四个块，
-  /// Row 会直接横向溢出（320dp / 135% 实测溢 11px），Wrap 换行就行。
+  /// 说明文字单独占一行，三个胶囊另起一行横着滑。
+  ///
+  /// 早先全塞在一个 Wrap 里：135% 字号下「6 人份」会被挤到第二行、
+  /// 孤零零挂在左边（1.7.44 实拍）；改成定宽 Row 又在 320dp 窄屏下溢出
+  /// （有测试盯着），所以跟上面的排序条一样用横向列表，最窄也不破版。
   Widget _peopleBar(ColorScheme scheme) {
     const opts = [2, 4, 6];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+          child: Text(
             _people == null
                 ? '点选的菜按原份量'
                 : '点选的菜按 ' + _people.toString() + ' 人份',
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: scheme.outline),
           ),
-          for (final n in opts)
-            AppChoiceChip(
-              label: Text(n.toString() + ' 人份'),
-              selected: _people == n,
-              onSelected: (v) => setState(() => _people = v ? n : null),
-            ),
-        ],
-      ),
+        ),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            children: [
+              for (final n in opts)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: AppChoiceChip(
+                    label: Text(n.toString() + ' 人份'),
+                    selected: _people == n,
+                    onSelected: (v) => setState(() => _people = v ? n : null),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

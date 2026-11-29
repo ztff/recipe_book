@@ -1217,7 +1217,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 if (picked != null && mounted) setState(() => e.unit = picked);
               },
               child: Container(
-                height: 56,
+                height: appFieldHeight(context),
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
