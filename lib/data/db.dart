@@ -1167,6 +1167,28 @@ class AppDb {
     return (added: added, merged: merged);
   }
 
+  /// 整组勾上 / 取消。点分组标题时用。
+  ///
+  /// 别在界面里 for 循环逐条 toggleShopping：一组十几项就是十几次写库、
+  /// 十几次 `_ping()`，清单那条流会跟着重建十几次，点了会卡一下。
+  void setShoppingChecked(List<int> ids, bool checked) {
+    if (ids.isEmpty) return;
+    final marks = List.filled(ids.length, '?').join(',');
+    if (checked) {
+      _db.execute(
+        'UPDATE shopping_items SET checked = 1, '
+        'bought_qty = COALESCE(bought_qty, qty) WHERE id IN ($marks)',
+        ids,
+      );
+    } else {
+      _db.execute(
+        'UPDATE shopping_items SET checked = 0, bought_qty = NULL WHERE id IN ($marks)',
+        ids,
+      );
+    }
+    _ping();
+  }
+
   /// 手动加一条（清单里塞个「垃圾袋」这种）。
   int addShoppingItem({
     required String name,

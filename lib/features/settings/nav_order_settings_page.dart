@@ -83,7 +83,12 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
           OutlinedButton.icon(
             onPressed: atDefault ? null : _reset,
             icon: const Icon(Icons.restore),
-            label: const Text('恢复默认顺序（菜谱 · 选菜 · 统计 · 设置）'),
+            // 顺序照 kDefaultNavOrder 拼，将来默认顺序变了这里不会说错话
+            label: Text(
+              '恢复默认顺序（' +
+                  kDefaultNavOrder.map(navPageLabel).join(' · ') +
+                  '）',
+            ),
           ),
           const SizedBox(height: 10),
           Text(

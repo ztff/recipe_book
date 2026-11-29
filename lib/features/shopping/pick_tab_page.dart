@@ -172,13 +172,24 @@ class _PickTabPageState extends State<PickTabPage> {
                           final cols = c.maxWidth >= 900
                               ? 5
                               : (c.maxWidth >= 600 ? 3 : 2);
+                          // 卡片高度不能靠固定宽高比：名字和「时长 · 菜系」
+                          // 会随系统字号放大，字号一大文字区就顶出去
+                          // （360dp / 135% 实测溢 13px）。这里按「封面 + 文字区」
+                          // 估一个绝对高度，文字区随字号增量长。
+                          final tileW =
+                              (c.maxWidth - 12 * 2 - (cols - 1) * 10) / cols;
+                          final scale = MediaQuery.textScalerOf(context).scale(1);
+                          // 80 是 1.0 字号下文字区实测要的高度（含内边距），
+                          // 每放大 1 倍字号再多给 40，实测 135% 要 92 左右。
+                          final textRoom =
+                              80 + (40 * (scale - 1)).clamp(0, 90).toDouble();
                           return GridView.builder(
                             padding: const EdgeInsets.fromLTRB(12, 2, 12, 20),
                             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: cols,
                               crossAxisSpacing: 10,
                               mainAxisSpacing: 10,
-                              childAspectRatio: 0.86,
+                              mainAxisExtent: tileW * 11 / 16 + textRoom,
                             ),
                             itemCount: rows.length,
                             itemBuilder: (context, i) => _PickCard(
@@ -267,34 +278,33 @@ class _PickTabPageState extends State<PickTabPage> {
 
   /// 点选新菜按几人份。点已选中的那个就是取消，回到「按菜谱原份量」。
   /// 只影响手动点选；「今天吃什么」的结果按每道菜自己的份量。
+  ///
+  /// 用 Wrap 不用 Row：窄屏 + 大字号时一行塞不下四个块，
+  /// Row 会直接横向溢出（320dp / 135% 实测溢 11px），Wrap 换行就行。
   Widget _peopleBar(ColorScheme scheme) {
     const opts = [2, 4, 6];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-      child: Row(
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              _people == null ? '点选的菜按原份量' : '点选的菜按 ' + _people.toString() + ' 人份',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
-                  ?.copyWith(color: scheme.outline),
-            ),
+          Text(
+            _people == null ? '点选的菜按原份量' : '点选的菜按 ' + _people.toString() + ' 人份',
+            style: Theme.of(context)
+                .textTheme
+                .labelSmall
+                ?.copyWith(color: scheme.outline),
           ),
           for (final n in opts)
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: ChoiceChip(
-                label: Text(n.toString() + ' 人份'),
-                labelStyle: const TextStyle(fontSize: 12),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                selected: _people == n,
-                onSelected: (v) => setState(() => _people = v ? n : null),
-              ),
+            ChoiceChip(
+              label: Text(n.toString() + ' 人份'),
+              labelStyle: const TextStyle(fontSize: 12),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              selected: _people == n,
+              onSelected: (v) => setState(() => _people = v ? n : null),
             ),
         ],
       ),

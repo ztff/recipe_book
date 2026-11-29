@@ -4,6 +4,7 @@ import 'package:recipe_book/core/units.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/core/nav_intents.dart';
 import 'package:recipe_book/features/recipes/recipe_list_page.dart';
+import 'package:recipe_book/features/shopping/shopping_page.dart';
 import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/main.dart' as app;
 
@@ -96,8 +97,54 @@ void main() {
       expect(after.stillNeed, 2);
     });
 
-    test('取消勾要把已买记录一起清掉', () {
-      db.replaceShopping([(name: '生抽', qty: 3, unit: '汤匙', group: 2)]);
+    test('整组勾/取消一次改完，已买量和勾一起对上', () {
+      db.replaceShopping([
+        (name: '猪肋排', qty: 500, unit: '克', group: 0),
+        (name: '嫩豆腐', qty: 400, unit: '克', group: 0),
+      ]);
+      final ids = [for (final s in db.shoppingItems()) s.id];
+
+      db.setShoppingChecked(ids, true);
+      final all = db.shoppingItems();
+      expect(all.every((s) => s.checked), isTrue);
+      expect(all.every((s) => s.boughtQty == s.qty), isTrue, reason: '勾上要记下买了多少');
+
+      db.setShoppingChecked(ids, false);
+      final off = db.shoppingItems();
+      expect(off.every((s) => !s.checked), isTrue);
+      expect(off.every((s) => s.boughtQty == null), isTrue, reason: '取消要清掉已买记录');
+
+      db.setShoppingChecked(const [], true); // 空列表不该炸
+    });
+
+    testWidgets('点分组标题：一组全勾上，再点全部取消', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      db.replaceShopping([
+        (name: '猪肋排', qty: 500, unit: '克', group: 0),
+        (name: '嫩豆腐', qty: 400, unit: '克', group: 0),
+        (name: '生抽', qty: 3, unit: '汤匙', group: 2),
+      ]);
+
+      await tester.pumpWidget(const MaterialApp(home: ShoppingPage()));
+      await tester.pump();
+
+      await tester.tap(find.text('主料'));
+      await tester.pumpAndSettle();
+      expect(
+        db.shoppingItems().where((s) => s.sortGroup == 0).every((s) => s.checked),
+        isTrue,
+      );
+      expect(db.shoppingItems().firstWhere((s) => s.sortGroup == 2).checked, isFalse,
+          reason: '只动点的那一组');
+
+      await tester.tap(find.text('主料'));
+      await tester.pumpAndSettle();
+      expect(db.shoppingItems().every((s) => !s.checked), isTrue);
+    });
+
+    test('取消勾要把已买记录一起清掉', () {      db.replaceShopping([(name: '生抽', qty: 3, unit: '汤匙', group: 2)]);
       final s = db.shoppingItems().single;
       db.toggleShopping(s.id, true);
       db.toggleShopping(s.id, false);

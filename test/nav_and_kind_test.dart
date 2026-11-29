@@ -7,6 +7,7 @@ import 'package:recipe_book/core/dish_kind.dart';
 import 'package:recipe_book/core/nav_pages.dart';
 import 'package:recipe_book/core/random_pick.dart';
 import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/features/recipes/recipe_edit_page.dart';
 import 'package:recipe_book/features/settings/nav_order_settings_page.dart';
 import 'package:recipe_book/main.dart' as app;
 
@@ -151,6 +152,34 @@ void main() {
         DishKind.veg,
       );
     });
+
+    testWidgets('库里是认不出的 kind，编辑页当「自动」显示，不乱写「已手动设为」', (tester) async {
+      // 模拟老版本或别处混进来的脏值
+      final id = db.saveRecipe(
+        RecipeDraft(
+          name: '蒜蓉西兰花',
+          kind: 'bogus',
+          ingredients: [DraftIngredient(name: '西兰花', qty: 1, unit: '份')],
+          steps: [DraftStep(text: '做')],
+        ),
+        'suanrongxilanhua',
+      );
+
+      await tester.pumpWidget(MaterialApp(home: RecipeEditPage(recipeId: id)));
+      await tester.pumpAndSettle();
+
+      // 「类型」在表单中段，先滚到能看见
+      await tester.dragUntilVisible(
+        find.text('类型'),
+        find.byType(Scrollable).first,
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('已手动设为'), findsNothing);
+      expect(find.textContaining('自动判定'), findsOneWidget);
+      expect(find.textContaining('素'), findsWidgets, reason: '自动判定出来是素');
+    });
   });
 
   group('底部导航栏顺序', () {
@@ -188,6 +217,16 @@ void main() {
       expect(appSettings.value.navOrder.first, NavPage.pick);
       expect(appSettings.value.navOrder[1], NavPage.recipes,
           reason: '菜谱只是往后挪了一位，其它两个没动');
+    });
+
+    testWidgets('「恢复默认顺序」按钮上写的顺序和真的默认顺序一致', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: NavOrderSettingsPage()));
+      await tester.pumpAndSettle();
+
+      final label = [
+        for (final p in kDefaultNavOrder) navPageLabel(p),
+      ].join(' · ');
+      expect(find.text('恢复默认顺序（' + label + '）'), findsOneWidget);
     });
   });
 }

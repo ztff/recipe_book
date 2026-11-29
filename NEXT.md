@@ -1,6 +1,15 @@
 # 下个版本
 
-> 1.7.37 已发（1.7.30→1.7.36 审查里批准修的 6 条）。下一个版本开工前逐条确认。
+> 1.7.38 已发（审查里剩下的 4 条低危）。下一个版本开工前逐条确认。
+
+## 已发（1.7.38）
+
+1. 选菜页 `_peopleBar` 从 Row 改 Wrap：320dp / 135% 原来右溢 11px，现在换行
+2. 选菜页网格从 `childAspectRatio: 0.86` 改成 `mainAxisExtent`：高度按「封面（宽 × 11/16）+ 文字区（80 + 40×(字号-1)）」算，360dp / 135% 原来底溢 13px
+3. 新增 `AppDb.setShoppingChecked(ids, checked)`：一条 `UPDATE ... WHERE id IN (?)` 整组改，勾上同时 `COALESCE(bought_qty, qty)`；清单页 `toggleGroup` 改用它
+4. 编辑页读库时把认不出的 `kind` 归一成空串（当自动），不再显示「已手动设为其他」
+5. 导航设置页「恢复默认顺序（…）」的括号内容改成 `kDefaultNavOrder.map(navPageLabel)` 拼
+6. 测试 +5（窄屏大字号不溢出 ×3 档、整组勾、点分组标题、脏 kind 编辑页、恢复默认文案），共 215 条
 
 ## 已发（1.7.37）
 

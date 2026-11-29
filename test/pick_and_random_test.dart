@@ -229,6 +229,25 @@ void main() {
       expect(find.text('已选 1 道 · 共 4 人份'), findsOneWidget);
     });
 
+    testWidgets('窄屏 + 大字号：按人数那行和卡片都不溢出', (tester) async {
+      _ribs(db);
+      _wings(db);
+      for (final w in [320.0, 360.0, 411.0]) {
+        tester.view.physicalSize = Size(w, 640);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+        await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: w.toString() + ' 宽溢出');
+        // 选一道，把「人份 ±」那一排也撑出来
+        await tester.tap(find.text('红烧排骨'));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: w.toString() + ' 宽选中后溢出');
+      }
+      tester.view.reset();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+
     testWidgets('「搜菜谱」只发跳转意图，本页不再自带搜索框', (tester) async {
       tester.view.physicalSize = const Size(460, 900);
       tester.view.devicePixelRatio = 1.0;

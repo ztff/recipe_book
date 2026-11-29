@@ -148,7 +148,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         _difficulty = d.recipe.difficulty;
         _minutes = d.recipe.minutes;
         _servings = d.recipe.servings;
-        _kind = d.recipe.kind;
+        // 认不出来的值（老版本写坏的、别处混进来的）当成「自动」：
+        // 留着它的话四段按钮一个都不亮，下面却写着「已手动设为其他」，
+        // 自相矛盾，保存一次就会把脏值再写回去。
+        _kind = dishKindFromCode(d.recipe.kind) == null ? '' : d.recipe.kind;
         _imagePath = d.recipe.imagePath;
         _tags.addAll(d.recipe.tags);
         for (final i in d.ingredients) {

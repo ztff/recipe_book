@@ -418,9 +418,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
       // 点组标题：这组全勾上（已经全勾就全部取消），一格一格的勾太费劲
       void toggleGroup() {
         final next = !doneAll;
-        for (final s in items) {
-          if (s.checked != next) appDb.toggleShopping(s.id, next);
-        }
+        appDb.setShoppingChecked(
+          [for (final s in items) if (s.checked != next) s.id],
+          next,
+        );
       }
 
       out.add(InkWell(
