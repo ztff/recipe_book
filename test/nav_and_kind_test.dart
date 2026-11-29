@@ -113,6 +113,46 @@ void main() {
     });
   });
 
+  group('手动指定荤素', () {
+    test('存了 kind 就以手动值为准，自动判定让位', () {
+      final id = db.saveRecipe(
+        RecipeDraft(
+          name: '妈妈的味道',
+          kind: dishKindCode(DishKind.veg),
+          ingredients: [
+            DraftIngredient(name: '盐', qty: 1, unit: '勺'),
+          ],
+          steps: [DraftStep(text: '做')],
+        ),
+        'mamadeweidao',
+      );
+      final r = db.recipeById(id)!;
+      expect(r.kind, 'veg');
+      expect(
+        resolveDishKind(code: r.kind, name: r.name),
+        DishKind.veg,
+        reason: '自动判只会给「其他」',
+      );
+      expect(classifyDish(name: r.name), DishKind.unknown);
+    });
+
+    test('没选过 kind 时照旧自动判定', () {
+      final id = _dish(db, '红烧排骨', ['猪肋排']);
+      final r = db.recipeById(id)!;
+      expect(r.kind, '');
+      expect(resolveDishKind(code: r.kind, name: r.name), DishKind.meat);
+    });
+
+    test('认不出的 kind 值当没选，不会抛错', () {
+      expect(dishKindFromCode('bogus'), isNull);
+      expect(dishKindFromCode(''), isNull);
+      expect(
+        resolveDishKind(code: 'bogus', name: '蒜蓉西兰花'),
+        DishKind.veg,
+      );
+    });
+  });
+
   group('底部导航栏顺序', () {
     test('解析：认不出的丢掉、缺的补最后', () {
       final order = parseNavOrder('settings,bogus,pick');

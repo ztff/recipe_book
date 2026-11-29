@@ -1,6 +1,15 @@
 # 下个版本
 
-> 1.7.35 已发（选菜/菜谱分职责）。下一个版本开工前逐条确认。
+> 1.7.36 已发（荤素可手动指定）。下一个版本开工前逐条确认。
+
+## 已发（1.7.36）
+
+1. `recipes` 加 `kind TEXT NOT NULL DEFAULT ''`（空=自动）；`_migrate` 用 `_ensureColumn` 给老库补列
+2. `RecipeRow.kind` / `RecipeDraft.kind`，`saveRecipe` 的 INSERT / UPDATE 都带上它
+3. `dish_kind.dart` 新增 `dishKindCode` / `dishKindFromCode` / `resolveDishKind`（手动值优先，没有才 `classifyDish`）
+4. 编辑页「类型」`SegmentedButton`（自动/荤/素/主食）+ `_autoKind` 实时预览；详情页只在手动定过时显示类型标签
+5. `random_pick_sheet._kindOf` 改走 `resolveDishKind(code: r.kind, ...)`
+6. 测试 +3（手动值优先、没选过仍自动、认不出的 code 当没选），共 204 条
 
 ## 已发（1.7.35）
 

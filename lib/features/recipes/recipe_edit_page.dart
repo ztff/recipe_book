@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants.dart';
+import '../../core/dish_kind.dart';
 import '../../core/image_tool.dart';
 import '../../core/ocr.dart';
 import '../../core/ocr_progress.dart';
@@ -97,6 +98,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         if (_taste.isNotEmpty) _taste,
       }.toList();
   int _servings = 2;
+
+  /// 手动选的荤/素/主食（DishKind.name）。空串 = 自动判定。
+  String _kind = '';
   String? _imagePath;
 
   /// 用户在「检查配图」页里明确表过态（选了某张，或者点了「不要这张」）。
@@ -114,6 +118,17 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   Stopwatch? _ocrWatch;
 
   bool get _isNew => widget.recipeId == null;
+
+  /// 「自动」时按现在表单里的内容判一次，给用户一个参考值。
+  /// 用的是和随机挑菜同一套判定，所以这里显示什么，挑菜时就按什么算。
+  DishKind get _autoKind => classifyDish(
+        name: _nameCtrl.text,
+        ingredients: [
+          for (final i in _ings)
+            if (i.nameCtrl.text.trim().isNotEmpty) i.nameCtrl.text.trim(),
+        ],
+        tags: _tags,
+      );
 
   @override
   void initState() {
@@ -133,6 +148,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         _difficulty = d.recipe.difficulty;
         _minutes = d.recipe.minutes;
         _servings = d.recipe.servings;
+        _kind = d.recipe.kind;
         _imagePath = d.recipe.imagePath;
         _tags.addAll(d.recipe.tags);
         for (final i in d.ingredients) {
@@ -703,6 +719,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       imagePath: _imagePath,
       tips: _tipsCtrl.text.trim().isEmpty ? null : _tipsCtrl.text.trim(),
       tags: List<String>.from(_tags),
+      kind: _kind,
       ingredients: ings,
       steps: steps,
     );
@@ -876,6 +893,32 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              Text('类型', style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 6),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: '', label: Text('自动')),
+                  ButtonSegment(value: 'meat', label: Text('荤')),
+                  ButtonSegment(value: 'veg', label: Text('素')),
+                  ButtonSegment(value: 'staple', label: Text('主食')),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (s) => setState(() => _kind = s.first),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _kind.isEmpty
+                    ? '按菜名和用料自动判定：' + dishKindLabel(_autoKind)
+                    : '已手动设为「' +
+                        dishKindLabel(dishKindFromCode(_kind) ?? DishKind.unknown) +
+                        '」，随机挑菜的荤素搭配按这个算',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
               ),
               const SizedBox(height: 16),
               Text('难度', style: Theme.of(context).textTheme.labelLarge),

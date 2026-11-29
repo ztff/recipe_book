@@ -48,7 +48,8 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
 
   DishKind _kindOf(RecipeRow r) => _kinds.putIfAbsent(
         r.id,
-        () => classifyDish(
+        () => resolveDishKind(
+          code: r.kind,
           name: r.name,
           ingredients: [for (final i in appDb.ingredientsOf(r.id)) i.name],
           tags: r.tags,

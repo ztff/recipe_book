@@ -27,6 +27,7 @@ class RecipeRow {
     this.lastRating,
     required this.createdAt,
     required this.updatedAt,
+    this.kind = '',
   });
 
   final int id;
@@ -49,6 +50,10 @@ class RecipeRow {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// 手动选的荤/素/主食（DishKind 的 name）。空串表示没选过，
+  /// 让 dish_kind 按菜名/用料自动判。
+  final String kind;
+
   List<String> get tags =>
       tagsText.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 
@@ -70,6 +75,7 @@ class RecipeRow {
         lastRating: r['last_rating'] as int?,
         createdAt: _dt(r['created_at']) ?? DateTime.now(),
         updatedAt: _dt(r['updated_at']) ?? DateTime.now(),
+        kind: (r['kind'] as String?) ?? '',
       );
 }
 
@@ -229,6 +235,7 @@ class RecipeDraft {
     this.imagePath,
     this.tips,
     this.tags = const [],
+    this.kind = '',
     required this.ingredients,
     required this.steps,
   });
@@ -244,6 +251,9 @@ class RecipeDraft {
   final String? imagePath;
   final String? tips;
   final List<String> tags;
+
+  /// 手动选的荤/素/主食；空串 = 交给自动判定。
+  final String kind;
   final List<DraftIngredient> ingredients;
   final List<DraftStep> steps;
 }
@@ -544,6 +554,7 @@ class AppDb {
         image_path TEXT,
         tips TEXT,
         tags_text TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL DEFAULT '',
         cook_count INTEGER NOT NULL DEFAULT 0,
         last_cooked_at INTEGER,
         last_rating INTEGER,
@@ -607,6 +618,8 @@ class AppDb {
     ''');
     _ensureColumn('steps', 'image_path', 'TEXT');
     _ensureColumn('recipes', 'tips', 'TEXT');
+    // 手动指定荤/素/主食。老库补一列空的，等于沿用自动判定。
+    _ensureColumn('recipes', 'kind', "TEXT NOT NULL DEFAULT ''");
     if (seedRules) syncBuiltinIngredientRules();
     _db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
@@ -797,20 +810,20 @@ class AppDb {
     try {
       if (d.id == null) {
         _db.execute(
-          'INSERT INTO recipes (name, search_key, description, cuisine, taste, difficulty, minutes, servings, image_path, tips, tags_text, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          'INSERT INTO recipes (name, search_key, description, cuisine, taste, difficulty, minutes, servings, image_path, tips, tags_text, kind, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
           [
             d.name, searchKeyOfName, d.description, d.cuisine, d.taste, d.difficulty,
-            d.minutes, d.servings, d.imagePath, d.tips, d.tags.join(','), now, now,
+            d.minutes, d.servings, d.imagePath, d.tips, d.tags.join(','), d.kind, now, now,
           ],
         );
         id = _db.lastInsertRowId;
       } else {
         id = d.id!;
         _db.execute(
-          'UPDATE recipes SET name=?, search_key=?, description=?, cuisine=?, taste=?, difficulty=?, minutes=?, servings=?, image_path=?, tips=?, tags_text=?, updated_at=? WHERE id=?',
+          'UPDATE recipes SET name=?, search_key=?, description=?, cuisine=?, taste=?, difficulty=?, minutes=?, servings=?, image_path=?, tips=?, tags_text=?, kind=?, updated_at=? WHERE id=?',
           [
             d.name, searchKeyOfName, d.description, d.cuisine, d.taste, d.difficulty,
-            d.minutes, d.servings, d.imagePath, d.tips, d.tags.join(','), now, id,
+            d.minutes, d.servings, d.imagePath, d.tips, d.tags.join(','), d.kind, now, id,
           ],
         );
         _db.execute('DELETE FROM ingredients WHERE recipe_id = ?', [id]);

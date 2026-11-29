@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants.dart';
+import '../../core/dish_kind.dart';
 import '../../core/paths.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../core/pick_image.dart';
@@ -163,6 +164,12 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     _Meta(
                         icon: Icons.people_outline,
                         text: _shownServings.toString() + ' 人份'),
+                    if (r.kind.isNotEmpty)
+                      _Meta(
+                        icon: Icons.local_dining_outlined,
+                        text: dishKindLabel(
+                            dishKindFromCode(r.kind) ?? DishKind.unknown),
+                      ),
                     if (r.cookCount > 0)
                       _Meta(icon: Icons.repeat, text: '做过 ' + r.cookCount.toString() + ' 次'),
                   ],

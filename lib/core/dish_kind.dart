@@ -12,6 +12,33 @@ String dishKindLabel(DishKind kind) => switch (kind) {
       DishKind.unknown => '其他',
     };
 
+/// 存库用的代码（就是 enum 的 name）。空串表示用户没选，走自动判定。
+String dishKindCode(DishKind? kind) => kind == null ? '' : kind.name;
+
+/// 认不出的代码当「没选」处理：备份来自更新版本、或者字段被手改过都不该炸。
+DishKind? dishKindFromCode(String? code) {
+  if (code == null || code.isEmpty) return null;
+  for (final k in DishKind.values) {
+    if (k.name == code) return k;
+  }
+  return null;
+}
+
+/// 题库里的手动值优先，没有才自动判。
+///
+/// 「蚂蚁上树」「狮子头」这种菜名和用料都指不准的，自动判定只能给「其他」；
+/// 用户在编辑页点一下就能定死，不用为了让算法猜对去改菜名。
+DishKind resolveDishKind({
+  String code = '',
+  required String name,
+  List<String> ingredients = const [],
+  List<String> tags = const [],
+}) {
+  final manual = dishKindFromCode(code);
+  if (manual != null) return manual;
+  return classifyDish(name: name, ingredients: ingredients, tags: tags);
+}
+
 /// 带肉字的调味料，先剔掉再判，不然「蚝油生菜」会被算成荤。
 const List<String> _seasonings = [
   '蚝油', '鱼露', '鱼香', '鸡精', '鸡粉', '鸡汁', '猪油', '牛油', '虾皮', '肉汤',
