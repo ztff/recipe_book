@@ -9,6 +9,7 @@ import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 /// 「今天吃什么」：按口味权重随机挑几道，挑完可以直接拿去生成清单。
 ///
@@ -150,7 +151,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
               runSpacing: 6,
               children: [
                 for (final n in const [2, 3, 4, 5])
-                  FilterChip(
+                  AppFilterChip(
                     label: Text(n.toString() + ' 道'),
                     selected: _count == n,
                     onSelected: (_) {
@@ -158,7 +159,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                       _roll();
                     },
                   ),
-                FilterChip(
+                AppFilterChip(
                   label: const Text('只用 30 分钟内的'),
                   selected: _fastOnly,
                   onSelected: (v) {
@@ -166,7 +167,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                     _roll();
                   },
                 ),
-                FilterChip(
+                AppFilterChip(
                   label: const Text('荤素搭配'),
                   selected: _balanced,
                   onSelected: (v) {

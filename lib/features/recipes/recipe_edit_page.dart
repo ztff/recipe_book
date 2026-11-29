@@ -24,6 +24,7 @@ import '../../main.dart';
 import '../../widgets/cover_actions.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 class _IngEdit {
   _IngEdit({
@@ -955,7 +956,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (var i = 1; i <= 6; i++)
-                    ChoiceChip(
+                    AppChoiceChip(
                       label: Text(i.toString() + ' 人'),
                       selected: _servings == i,
                       onSelected: (_) => setState(() => _servings = i),
@@ -999,7 +1000,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     runSpacing: 6,
                     children: [
                       for (final t in _tags)
-                        InputChip(
+                        AppInputChip(
                           label: Text(t),
                           onDeleted: () => setState(() => _tags.remove(t)),
                         ),
@@ -1279,12 +1280,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               spacing: 6,
               children: [
                 for (final opt in _timerPresets)
-                  ChoiceChip(
+                  AppChoiceChip(
                     label: Text(opt == null ? '不用计时' : _timerLabel(opt)),
                     selected: s.timerSeconds == opt,
                     onSelected: (_) => setState(() => s.timerSeconds = opt),
                   ),
-                ChoiceChip(
+                AppChoiceChip(
                   label: Text(
                     _isCustomTimer(s.timerSeconds)
                         ? _timerLabel(s.timerSeconds!) + ' 自定义'
@@ -1379,13 +1380,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   runSpacing: 4,
                   children: [
                     if (allowEmpty)
-                      ChoiceChip(
+                      AppChoiceChip(
                         label: const Text('无'),
                         selected: current.isEmpty,
                         onSelected: (_) => Navigator.of(ctx).pop(''),
                       ),
                     for (final o in options)
-                      ChoiceChip(
+                      AppChoiceChip(
                         label: Text(o),
                         selected: o == current,
                         onSelected: (_) => Navigator.of(ctx).pop(o),

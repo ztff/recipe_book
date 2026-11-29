@@ -16,6 +16,7 @@ import 'recipe_edit_page.dart';
 import 'lan_share_sheet.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -182,7 +183,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final t in r.tags) Chip(label: Text(t), visualDensity: VisualDensity.compact),
+                      for (final t in r.tags) AppAssistChip(label: Text(t)),
                     ],
                   ),
                 ],

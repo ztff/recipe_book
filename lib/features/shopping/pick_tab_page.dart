@@ -13,6 +13,7 @@ import 'shopping_page.dart';
 import 'shopping_plan.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -300,11 +301,8 @@ class _PickTabPageState extends State<PickTabPage> {
                 ?.copyWith(color: scheme.outline),
           ),
           for (final n in opts)
-            ChoiceChip(
+            AppChoiceChip(
               label: Text(n.toString() + ' 人份'),
-              labelStyle: const TextStyle(fontSize: 12),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               selected: _people == n,
               onSelected: (v) => setState(() => _people = v ? n : null),
             ),
@@ -322,11 +320,8 @@ class _PickTabPageState extends State<PickTabPage> {
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
         children: [
           for (final e in opts) ...[
-            FilterChip(
+            AppFilterChip(
               label: Text(e.$2),
-              labelStyle: const TextStyle(fontSize: 12),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               selected: _sort == e.$1,
               onSelected: (_) => setState(() => _sort = e.$1),
             ),
@@ -415,14 +410,11 @@ class _PickTabPageState extends State<PickTabPage> {
           for (final e in entries)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: InputChip(
+              child: AppInputChip(
                 label: Text(
                   (_names[e.key] ?? '菜谱') + ' · ' + e.value.toString() + ' 人份',
                   style: const TextStyle(fontSize: 12),
                 ),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                deleteIcon: const Icon(Icons.close, size: 14),
                 onDeleted: () => setState(() {
                   _servings.remove(e.key);
                   _names.remove(e.key);

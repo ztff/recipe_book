@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 /// 识别规则维护：某个食材归主料/辅料/调料，以及没写单位时补什么。
 /// 这些在识别完截图后会被自动套用。
@@ -89,7 +90,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                   spacing: 6,
                   children: [
                     for (final g in [...kIngredientGroups, '不管'])
-                      ChoiceChip(
+                      AppChoiceChip(
                         label: Text(g),
                         selected: (g == '不管' ? '' : g) == grp,
                         onSelected: (_) =>
@@ -105,7 +106,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                   runSpacing: 2,
                   children: [
                     for (final u in ['不管', ...kUnits])
-                      ChoiceChip(
+                      AppChoiceChip(
                         label: Text(u),
                         selected: (u == '不管' ? '' : u) == unit,
                         onSelected: (_) =>
@@ -217,7 +218,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                       for (final f in _filters)
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
+                          child: AppChoiceChip(
                             label: Text(f),
                             selected: _filter == f,
                             onSelected: (_) => setState(() => _filter = f),

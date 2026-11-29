@@ -11,6 +11,7 @@ import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -214,7 +215,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   children: [
-                    FilterChip(
+                    AppFilterChip(
                       label: const Text('全部'),
                       selected:
                           _cuisine == null && _maxMinutes == null && _tag == null,
@@ -226,7 +227,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                     ),
                     const SizedBox(width: 6),
                     for (final c in kCuisines) ...[
-                      FilterChip(
+                      AppFilterChip(
                         label: Text(c),
                         selected: _cuisine == c,
                         onSelected: (v) => setState(() => _cuisine = v ? c : null),
@@ -234,7 +235,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                       const SizedBox(width: 6),
                     ],
                     for (final m in kDurations) ...[
-                      FilterChip(
+                      AppFilterChip(
                         label: Text('≤' + m.toString() + '分'),
                         selected: _maxMinutes == m,
                         onSelected: (v) => setState(() => _maxMinutes = v ? m : null),
@@ -252,10 +253,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     children: [
                       for (final t in _allTags) ...[
-                        FilterChip(
+                        AppFilterChip(
                           label: Text('#' + t),
                           selected: _tag == t,
-                          visualDensity: VisualDensity.compact,
                           onSelected: (v) => setState(() => _tag = v ? t : null),
                         ),
                         const SizedBox(width: 6),

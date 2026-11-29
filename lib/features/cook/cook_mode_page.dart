@@ -16,6 +16,7 @@ import '../../data/db.dart';
 import '../../main.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_chips.dart';
 
 class CookModePage extends StatefulWidget {
   const CookModePage({super.key, required this.detail});
@@ -378,8 +379,8 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
           for (final s in others)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                avatar: Icon(
+              child: AppAssistChip(
+                leading: Icon(
                   _timers.of(s)!.running
                       ? Icons.timer_outlined
                       : Icons.pause_circle_outline,
@@ -391,7 +392,6 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
                     ' 步 ' +
                     _fmt(_timers.of(s)!.remainingAt(_nowMs))),
                 onPressed: () => _goto(s),
-                visualDensity: VisualDensity.compact,
               ),
             ),
         ],
