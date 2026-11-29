@@ -7,6 +7,7 @@ import '../../data/db_holder.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/animated_number.dart';
 
 /// 做菜统计：数量、次数、平均分、最常做的菜、最近记录。
 ///
@@ -48,8 +49,8 @@ class _StatsPageState extends State<StatsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _cell(context, '菜谱', s.totalRecipes.toString()),
-              _cell(context, '做过', s.totalCooks.toString() + ' 次'),
+              _cell(context, '菜谱', s.totalRecipes.toDouble()),
+              _cell(context, '做过', s.totalCooks.toDouble(), suffix: ' 次'),
             ],
           ),
         ),
@@ -58,14 +59,13 @@ class _StatsPageState extends State<StatsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _cell(context, '平均分', s.averageRating, decimals: 1),
               _cell(
                 context,
-                '平均分',
-                s.averageRating == null
-                    ? '—'
-                    : s.averageRating!.toStringAsFixed(1),
+                '近 30 天',
+                s.cookedLast30Days.toDouble(),
+                suffix: ' 次',
               ),
-              _cell(context, '近 30 天', s.cookedLast30Days.toString() + ' 次'),
             ],
           ),
         ),
@@ -121,7 +121,13 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _cell(BuildContext context, String label, String value) {
+  Widget _cell(
+    BuildContext context,
+    String label,
+    double? value, {
+    int decimals = 0,
+    String suffix = '',
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: AppCard(
@@ -130,8 +136,10 @@ class _StatsPageState extends State<StatsPage> {
           padding: const EdgeInsets.symmetric(vertical: 18),
           child: Column(
             children: [
-              Text(
-                value,
+              AnimatedNumber(
+                value: value,
+                decimals: decimals,
+                suffix: suffix,
                 style: appTypeEmphasized(
                   M3ETypeRole.headlineSmall,
                 ).copyWith(color: scheme.primary),

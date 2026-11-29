@@ -32,7 +32,9 @@ void main() {
 
     app.appDb.markCooked(id, 5, null);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 20));
+    // 1.8.5 起统计数字是滚上去的，要等动画走完才是终值；
+    // 「当场刷新」的意思仍是不用重启、流一推就到，不是"零毫秒跳字"。
+    await tester.pumpAndSettle();
 
     expect(find.text('1 次'), findsWidgets, reason: '做过次数要立刻变成 1');
     expect(find.text('5.0'), findsOneWidget, reason: '平均分要立刻出现');

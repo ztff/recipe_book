@@ -1,6 +1,18 @@
 # 下个版本
 
-> 1.8.4 已出测试包（深色 / 135% 字号压测后的质感收尾）。1.8.0 是正式版。下一个版本开工前逐条确认。
+> 1.8.5 已出测试包（换 tab 淡入 + 统计数字滚动）。1.8.0 是正式版。下一个版本开工前逐条确认。
+
+## 1.8.5（转场 / 数值）
+
+- [x] 新增 `widgets/tab_fade.dart`：换 tab 时新页 190ms 淡入 + 上移 6dp 归位；页面仍挂在 IndexedStack 里，状态不丢
+- [x] 新增 `core/tab_visibility.dart`：外壳给每个 tab 套一层，页面深处能知道"自己刚被看见"
+- [x] 新增 `widgets/animated_number.dart`：统计四个数字 420ms 从 0 滚到目标值；被看见时重滚，后台变数据不滚、直接落值
+- [x] 新增 `test/tab_and_number_test.dart` 8 条（滚到位 / 小数 / 占位符 / 移除动画 / 重进重滚 / 换页淡入 / 同页不重播 / 降级不建层）
+- [x] `stats_page_refresh_test` 改为 `pumpAndSettle`：数字有动画，断言等终值
+- [x] analyze 0 issue，tests 249 全绿（241 + 8）
+- **没做/待定**：
+  - 底栏毛玻璃（要 `extendBody` + 各页补底部 padding，属改格局，等你点头）
+  - 帧时间实测（模拟器上 `dumpsys gfxinfo` 只看得到 1 帧、SurfaceFlinger latency 返回空，要真机或 `integration_test`）
 
 ## 1.8.4（压测收尾）
 

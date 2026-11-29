@@ -6,12 +6,14 @@ import 'core/app_settings.dart';
 import 'core/design_tokens.dart';
 import 'core/nav_intents.dart';
 import 'core/nav_pages.dart';
+import 'core/tab_visibility.dart';
 import 'core/theme.dart';
 import 'features/recipes/recipe_list_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shopping/pick_tab_page.dart';
 import 'features/stats/stats_page.dart';
 import 'widgets/app_feedback.dart';
+import 'widgets/tab_fade.dart';
 
 /// 全局提示通道：后台线程（比如收到别人发来的菜谱）也能弹一条提示。
 ///
@@ -112,10 +114,18 @@ class _HomeShellState extends State<HomeShell> {
       builder: (context, s, _) {
         final order = s.navOrder.isEmpty ? kDefaultNavOrder : s.navOrder;
         final index = order.contains(_current) ? order.indexOf(_current) : 0;
-        // 每个页面挂固定 key：调完顺序换了位置，状态（搜索词、已选菜）也能接上
+        // 每个页面挂固定 key：调完顺序换了位置，状态（搜索词、已选菜）也能接上。
+        // 外面再套一层 TabVisibility：IndexedStack 里切走的页面不 dispose，
+        // 页面深处的动画（统计数字）靠它判断"用户刚进来"。
         final pages = [
-          for (final p in order)
-            KeyedSubtree(key: ValueKey(p.name), child: _pageFor(p)),
+          for (var i = 0; i < order.length; i++)
+            TabVisibility(
+              visible: i == index,
+              child: KeyedSubtree(
+                key: ValueKey(order[i].name),
+                child: _pageFor(order[i]),
+              ),
+            ),
         ];
         return LayoutBuilder(builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;
@@ -148,7 +158,10 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                   const M3EDivider(axis: M3EDividerAxis.vertical),
                   Expanded(
-                    child: IndexedStack(index: index, children: pages),
+                    child: TabFade(
+                      index: index,
+                      child: IndexedStack(index: index, children: pages),
+                    ),
                   ),
                 ],
               ),
@@ -158,7 +171,10 @@ class _HomeShellState extends State<HomeShell> {
           return AppBottomBarInset(
             height: 80,
             child: Scaffold(
-            body: IndexedStack(index: index, children: pages),
+            body: TabFade(
+              index: index,
+              child: IndexedStack(index: index, children: pages),
+            ),
             bottomNavigationBar: M3ENavigationBar(
               selectedIndex: index,
               onDestinationSelected: (i) => setState(() => _current = order[i]),
