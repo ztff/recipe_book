@@ -109,79 +109,114 @@ class IngredientEditRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = value;
     final scheme = Theme.of(context).colorScheme;
+
+    // 1.8.6：字号一大，这一行就塞不下了。分组签、数量、单位都是「内容多长
+    // 就多宽」的东西，135% 下光它们三个就把宽度吃光，名称只剩 60dp，
+    // 数量框的「数量」两字被裁掉——看起来像个坏掉的空槽（实拍确认）。
+    // 大字号下改成两行：第一行分组签 + 名称 + 删除，第二行数量 + 单位。
+    final double scale = MediaQuery.textScalerOf(context).scale(1.0);
+    final bool stacked = scale >= 1.2;
+
+    final Widget tag = GestureDetector(
+      onTap: onPickGroup,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          e.grp,
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: scheme.onSecondaryContainer),
+        ),
+      ),
+    );
+
+    final Widget nameField = AppTextField(
+      controller: e.nameCtrl,
+      hint: '名称',
+      // 识别没把握：整块换成淡橙底。原来是一圈 Material 的橙线，
+      // 换 M3E 后没有逐点边框，用底色表达同一件事。
+      tint: e.low ? const Color(0x1FE69138) : null,
+    );
+
+    final Widget qtyField = SizedBox(
+      width: stacked ? 96 : 58,
+      child: AppTextField(
+        controller: e.qtyCtrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+        ],
+        hint: '数量',
+      ),
+    );
+
+    final Widget unitField = AppTappable(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onPickUnit,
+      child: Container(
+        height: appFieldHeight(context),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          e.unit.isEmpty ? '无' : e.unit,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+
+    final Widget removeBtn = AppIconButton(
+      onPressed: onRemove,
+      icon: const Icon(Icons.remove_circle_outline, size: 20),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (e.low) lowConfidenceMark(onClearLow),
-          GestureDetector(
-            onTap: onPickGroup,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                e.grp,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: scheme.onSecondaryContainer),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 4,
-            child: AppTextField(
-              controller: e.nameCtrl,
-              hint: '名称',
-              // 识别没把握：整块换成淡橙底。原来是一圈 Material 的橙线，
-              // 换 M3E 后没有逐点边框，用底色表达同一件事。
-              tint: e.low ? const Color(0x1FE69138) : null,
-            ),
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 58,
-            child: AppTextField(
-              controller: e.qtyCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (e.low) lowConfidenceMark(onClearLow),
+                    tag,
+                    const SizedBox(width: 6),
+                    Expanded(child: nameField),
+                    removeBtn,
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    qtyField,
+                    const SizedBox(width: 6),
+                    // 不定宽拉伸的话，「克」会孤零零吊在一个超宽框的左边。
+                    SizedBox(width: 150, child: unitField),
+                  ],
+                ),
               ],
-              hint: '数量',
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (e.low) lowConfidenceMark(onClearLow),
+                tag,
+                const SizedBox(width: 6),
+                Expanded(flex: 4, child: nameField),
+                const SizedBox(width: 6),
+                qtyField,
+                const SizedBox(width: 6),
+                SizedBox(width: 86, child: unitField),
+                removeBtn,
+              ],
             ),
-          ),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 86,
-            child: AppTappable(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onPickUnit,
-              child: Container(
-                height: appFieldHeight(context),
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  e.unit.isEmpty ? '无' : e.unit,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ),
-          AppIconButton(
-            onPressed: onRemove,
-            icon: const Icon(Icons.remove_circle_outline, size: 20),
-          ),
-        ],
-      ),
     );
   }
 }
