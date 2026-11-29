@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_settings.dart';
+import 'core/nav_pages.dart';
 import 'core/theme.dart';
 import 'features/recipes/recipe_list_page.dart';
 import 'features/settings/settings_page.dart';
-import 'features/shopping/shopping_page.dart';
+import 'features/shopping/pick_tab_page.dart';
 import 'features/stats/stats_page.dart';
 
 /// 全局提示通道：后台线程（比如收到别人发来的菜谱）也能弹一条 SnackBar。
@@ -46,63 +47,79 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  /// 记的是「当前停在哪个页面」而不是下标——设置里调完顺序，
+  /// 下标会变，页面不该跟着跳到别人身上。
+  NavPage _current = NavPage.recipes;
 
-  static const _pages = [
-    RecipeListPage(),
-    ShoppingPage(),
-    StatsPage(),
-    SettingsPage(),
-  ];
+  Widget _pageFor(NavPage p) => switch (p) {
+        NavPage.recipes => const RecipeListPage(),
+        NavPage.pick => const PickTabPage(),
+        NavPage.stats => const StatsPage(),
+        NavPage.settings => const SettingsPage(),
+      };
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 900;
-      if (wide) {
-        return Scaffold(
-          body: Row(
-            children: [
-              NavigationRail(
-                selectedIndex: _index,
-                onDestinationSelected: (i) => setState(() => _index = i),
-                labelType: NavigationRailLabelType.all,
-                leading: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Icon(Icons.menu_book, color: Theme.of(context).colorScheme.primary),
-                ),
-                destinations: const [
-                  NavigationRailDestination(
-                      icon: Icon(Icons.restaurant_menu), label: Text('菜谱')),
-                  NavigationRailDestination(
-                      icon: Icon(Icons.shopping_basket_outlined), label: Text('采购')),
-                  NavigationRailDestination(
-                      icon: Icon(Icons.insights_outlined), label: Text('统计')),
-                  NavigationRailDestination(
-                      icon: Icon(Icons.settings_outlined), label: Text('设置')),
+    return ValueListenableBuilder<AppSettings>(
+      valueListenable: appSettings,
+      builder: (context, s, _) {
+        final order = s.navOrder.isEmpty ? kDefaultNavOrder : s.navOrder;
+        final index = order.contains(_current) ? order.indexOf(_current) : 0;
+        // 每个页面挂固定 key：调完顺序换了位置，状态（搜索词、已选菜）也能接上
+        final pages = [
+          for (final p in order)
+            KeyedSubtree(key: ValueKey(p.name), child: _pageFor(p)),
+        ];
+        return LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 900;
+          if (wide) {
+            return Scaffold(
+              body: Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: index,
+                    onDestinationSelected: (i) =>
+                        setState(() => _current = order[i]),
+                    labelType: NavigationRailLabelType.all,
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Icon(Icons.menu_book,
+                          color: Theme.of(context).colorScheme.primary),
+                    ),
+                    destinations: [
+                      for (final p in order)
+                        NavigationRailDestination(
+                          icon: Icon(navPageIcon(p)),
+                          selectedIcon: Icon(navPageSelectedIcon(p)),
+                          label: Text(navPageLabel(p)),
+                        ),
+                    ],
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: IndexedStack(index: index, children: pages),
+                  ),
                 ],
               ),
-              const VerticalDivider(width: 1),
-              Expanded(
-                child: IndexedStack(index: _index, children: _pages),
-              ),
-            ],
-          ),
-        );
-      }
-      return Scaffold(
-        body: IndexedStack(index: _index, children: _pages),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.restaurant_menu), label: '菜谱'),
-            NavigationDestination(icon: Icon(Icons.shopping_basket_outlined), label: '采购'),
-            NavigationDestination(icon: Icon(Icons.insights_outlined), label: '统计'),
-            NavigationDestination(icon: Icon(Icons.settings_outlined), label: '设置'),
-          ],
-        ),
-      );
-    });
+            );
+          }
+          return Scaffold(
+            body: IndexedStack(index: index, children: pages),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => setState(() => _current = order[i]),
+              destinations: [
+                for (final p in order)
+                  NavigationDestination(
+                    icon: Icon(navPageIcon(p)),
+                    selectedIcon: Icon(navPageSelectedIcon(p)),
+                    label: navPageLabel(p),
+                  ),
+              ],
+            ),
+          );
+        });
+      },
+    );
   }
 }

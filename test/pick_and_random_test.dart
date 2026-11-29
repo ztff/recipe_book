@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:recipe_book/core/random_pick.dart';
 import 'package:recipe_book/data/db.dart';
-import 'package:recipe_book/features/shopping/pick_recipes_page.dart';
+import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/features/shopping/shopping_page.dart';
 import 'package:recipe_book/features/shopping/shopping_plan.dart';
 import 'package:recipe_book/main.dart' as app;
@@ -128,43 +128,27 @@ void main() {
   });
 
   group('选菜页', () {
-    testWidgets('点卡片选中、可以返回选中的菜和份量', (tester) async {
+    testWidgets('点卡片选中、顶部出菜名条，点追加直接并进清单', (tester) async {
       tester.view.physicalSize = const Size(460, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       _ribs(db);
 
-      PickResult? result;
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (ctx) => Scaffold(
-            body: Center(
-              child: FilledButton(
-                onPressed: () async {
-                  result = await Navigator.of(ctx).push<PickResult>(
-                    MaterialPageRoute(builder: (_) => const PickRecipesPage()),
-                  );
-                },
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      ));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
+      await tester.pump();
 
       await tester.tap(find.text('红烧排骨'));
       await tester.pump();
+      // 一级页底部数字 + 顶部菜名条：两边都要看得见这道菜
       expect(find.text('已选 1 道 · 共 2 人份'), findsOneWidget);
+      expect(find.text('红烧排骨 · 2 人份'), findsOneWidget);
 
       await tester.tap(find.text('追加'));
       await tester.pumpAndSettle();
 
-      expect(result, isNotNull);
-      expect(result!.append, isTrue);
-      expect(result!.dishes.single.name, '红烧排骨');
-      expect(result!.dishes.single.servings, 2);
+      final items = db.shoppingItems();
+      expect(items.any((s) => s.name == '猪肋排'), isTrue);
+      expect(db.shoppingItems().isNotEmpty, isTrue);
     });
 
     testWidgets('采购页的「今天吃什么」挑完直接出清单', (tester) async {

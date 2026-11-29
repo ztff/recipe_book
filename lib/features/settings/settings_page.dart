@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/backup.dart';
+import '../../core/nav_pages.dart';
 import '../../main.dart';
 import 'about_settings_page.dart';
 import 'appearance_settings_page.dart';
 import 'cook_settings_page.dart';
 import 'data_settings_page.dart';
+import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
 
@@ -122,6 +124,15 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: Text(cookTags.isEmpty ? '都没有开' : cookTags.join(' · ')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _open(const CookSettingsPage()),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.tab_outlined),
+                  title: const Text('底部导航栏'),
+                  subtitle: Text(
+                      '顺序：' + [for (final p in s.navOrder) navPageLabel(p)].join(' · ')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(const NavOrderSettingsPage()),
                 ),
                 const Divider(height: 1),
                 ListTile(

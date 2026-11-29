@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:recipe_book/core/units.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/recipes/recipe_list_page.dart';
-import 'package:recipe_book/features/shopping/shopping_page.dart';
+import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/main.dart' as app;
 
 int _seed(AppDb db) => db.saveRecipe(
@@ -78,18 +78,14 @@ void main() {
       expect(db.shoppingItems(), isEmpty);
     });
 
-    testWidgets('从采购页进选菜页、改份量、替换清单，分组和数量都对', (tester) async {
+    testWidgets('选菜页选一道、改份量、生成清单，分组和数量都对', (tester) async {
       tester.view.physicalSize = const Size(1200, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       _seed(db);
 
-      await tester.pumpWidget(const MaterialApp(home: ShoppingPage()));
+      await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
       await tester.pump();
-
-      // 空清单上直接进选菜页
-      await tester.tap(find.widgetWithText(FilledButton, '选菜'));
-      await tester.pumpAndSettle();
 
       // 点卡片选中，再把份量从 2 人份加到 4 人份
       await tester.tap(find.text('红烧排骨'));
@@ -100,7 +96,7 @@ void main() {
       await tester.pump();
       expect(find.text('4 人份'), findsWidgets);
 
-      await tester.tap(find.text('替换清单'));
+      await tester.tap(find.text('生成清单'));
       await tester.pumpAndSettle();
 
       final items = db.shoppingItems();
@@ -109,7 +105,7 @@ void main() {
       expect(ribs.sortGroup, 0, reason: '猪肋排是主料');
       final soy = items.firstWhere((s) => s.name == '生抽');
       expect(soy.sortGroup, 2, reason: '生抽在调料组，清单要按组摆');
-      expect(soy.qty, 6);
+      expect(soy.qty, 6, reason: '生成完会直接进清单页');
     });
   });
 

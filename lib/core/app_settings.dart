@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db.dart';
 import '../main.dart';
 import 'lan_share.dart';
+import 'nav_pages.dart';
 import 'theme.dart';
 
 enum AppThemeMode { system, light, dark }
@@ -28,6 +29,7 @@ class AppSettings {
     this.timerNotify = true,
     this.defaultSort = 'recent',
     this.lanReceive = true,
+    this.navOrder = kDefaultNavOrder,
   });
 
   final AppThemeMode themeMode;
@@ -44,6 +46,9 @@ class AppSettings {
 
   /// 是否允许同一 Wi-Fi 下的其他设备把菜谱发到本机。
   final bool lanReceive;
+
+  /// 底部导航四个页面的摆放顺序，在设置里调。
+  final List<NavPage> navOrder;
 
   Color get seedColor {
     final i = seedIndex.clamp(0, kSeedColors.length - 1);
@@ -66,6 +71,7 @@ class AppSettings {
     bool? timerNotify,
     String? defaultSort,
     bool? lanReceive,
+    List<NavPage>? navOrder,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -77,6 +83,7 @@ class AppSettings {
       timerNotify: timerNotify ?? this.timerNotify,
       defaultSort: defaultSort ?? this.defaultSort,
       lanReceive: lanReceive ?? this.lanReceive,
+      navOrder: navOrder ?? this.navOrder,
     );
   }
 
@@ -102,6 +109,7 @@ class AppSettings {
       timerNotify: (g('timer_notify') ?? '1') == '1',
       defaultSort: g('default_sort') ?? 'recent',
       lanReceive: (g('lan_receive') ?? '1') == '1',
+      navOrder: parseNavOrder(g('nav_order')),
     );
   }
 
@@ -115,6 +123,7 @@ class AppSettings {
     db.setSetting('timer_notify', timerNotify ? '1' : '0');
     db.setSetting('default_sort', defaultSort);
     db.setSetting('lan_receive', lanReceive ? '1' : '0');
+    db.setSetting('nav_order', encodeNavOrder(navOrder));
   }
 }
 

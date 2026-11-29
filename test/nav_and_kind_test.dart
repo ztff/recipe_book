@@ -1,0 +1,153 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:recipe_book/core/app_settings.dart';
+import 'package:recipe_book/core/dish_kind.dart';
+import 'package:recipe_book/core/nav_pages.dart';
+import 'package:recipe_book/core/random_pick.dart';
+import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/features/settings/nav_order_settings_page.dart';
+import 'package:recipe_book/main.dart' as app;
+
+int _dish(AppDb db, String name, List<String> ingredients) => db.saveRecipe(
+      RecipeDraft(
+        name: name,
+        servings: 2,
+        ingredients: [
+          for (final i in ingredients) DraftIngredient(name: i, qty: 1, unit: '份'),
+        ],
+        steps: [DraftStep(text: '做')],
+      ),
+      name,
+    );
+
+void main() {
+  late AppDb db;
+  setUpAll(() {
+    db = AppDb.memory();
+    app.appDb = db;
+  });
+  setUp(() {
+    db.wipeAll();
+    updateSettings(const AppSettings());
+  });
+
+  group('荤素判定', () {
+    test('菜名一眼能看出来的：排骨是荤、西兰花是素、拌面是主食', () {
+      expect(classifyDish(name: '红烧排骨'), DishKind.meat);
+      expect(classifyDish(name: '可乐鸡翅'), DishKind.meat);
+      expect(classifyDish(name: '蒜蓉西兰花'), DishKind.veg);
+      expect(classifyDish(name: '麻婆豆腐'), DishKind.veg);
+      expect(classifyDish(name: '葱油拌面'), DishKind.staple);
+      expect(classifyDish(name: '蛋炒饭'), DishKind.staple);
+    });
+
+    test('蛋按素算；蚝油、鸡精这类调味料不会把菜算成荤', () {
+      expect(classifyDish(name: '番茄炒蛋'), DishKind.veg);
+      expect(classifyDish(name: '蚝油生菜'), DishKind.veg);
+      expect(classifyDish(name: '鸡毛菜'), DishKind.veg);
+    });
+
+    test('菜名看不出来就看用料，用料也没有就是「其他」', () {
+      expect(
+        classifyDish(name: '蚂蚁上树', ingredients: const ['粉丝', '猪肉末']),
+        DishKind.meat,
+      );
+      expect(
+        classifyDish(name: '妈妈的味道', ingredients: const ['盐', '生抽']),
+        DishKind.unknown,
+      );
+    });
+  });
+
+  group('随机挑菜的荤素搭配', () {
+    test('挑 2 道一定一荤一素', () {
+      _dish(db, '红烧排骨', ['猪肋排']);
+      _dish(db, '可乐鸡翅', ['鸡翅']);
+      _dish(db, '蒜蓉西兰花', ['西兰花']);
+      _dish(db, '清炒生菜', ['生菜']);
+      _dish(db, '葱油拌面', ['面条']);
+
+      for (var seed = 0; seed < 12; seed++) {
+        final picked = pickRandomDishes(
+          db.allRecipes(),
+          2,
+          random: Random(seed),
+          kindOf: (r) => classifyDish(
+            name: r.name,
+            ingredients: [for (final i in db.ingredientsOf(r.id)) i.name],
+          ),
+        );
+        final kinds = [
+          for (final r in picked)
+            classifyDish(
+              name: r.name,
+              ingredients: [for (final i in db.ingredientsOf(r.id)) i.name],
+            ),
+        ];
+        expect(kinds.contains(DishKind.meat), isTrue, reason: '至少一道荤');
+        expect(kinds.contains(DishKind.veg), isTrue, reason: '至少一道素');
+      }
+    });
+
+    test('某类不够就按现有的给，不硬凑也不卡死', () {
+      _dish(db, '红烧排骨', ['猪肋排']);
+      _dish(db, '可乐鸡翅', ['鸡翅']);
+
+      final picked = pickRandomDishes(
+        db.allRecipes(),
+        2,
+        random: Random(5),
+        kindOf: (r) => classifyDish(name: r.name),
+      );
+      expect(picked.length, 2, reason: '没有素菜也得照常给两道荤');
+    });
+
+    test('关掉搭配就退回纯权重随机', () {
+      final slots = balancedSlots(3);
+      expect(slots.length, 3);
+      expect(slots.where((s) => s == DishKind.meat).length, 1);
+      expect(slots.where((s) => s == DishKind.veg).length, 1);
+      expect(balancedSlots(6), isEmpty, reason: '6 道不做配比');
+    });
+  });
+
+  group('底部导航栏顺序', () {
+    test('解析：认不出的丢掉、缺的补最后', () {
+      final order = parseNavOrder('settings,bogus,pick');
+      expect(order, [
+        NavPage.settings,
+        NavPage.pick,
+        NavPage.recipes,
+        NavPage.stats,
+      ]);
+    });
+
+    test('存了再读回来顺序不变', () {
+      final custom = [
+        NavPage.pick,
+        NavPage.recipes,
+        NavPage.settings,
+        NavPage.stats,
+      ];
+      updateSettings(appSettings.value.copyWith(navOrder: custom));
+      loadSettings();
+      expect(appSettings.value.navOrder, custom);
+    });
+
+    testWidgets('点一下箭头换一位，立刻写进设置', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: NavOrderSettingsPage()));
+      await tester.pumpAndSettle();
+
+      expect(appSettings.value.navOrder.first, NavPage.recipes);
+
+      await tester.tap(find.byTooltip('下移').first);
+      await tester.pumpAndSettle();
+
+      expect(appSettings.value.navOrder.first, NavPage.pick);
+      expect(appSettings.value.navOrder[1], NavPage.recipes,
+          reason: '菜谱只是往后挪了一位，其它两个没动');
+    });
+  });
+}

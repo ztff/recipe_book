@@ -4,15 +4,17 @@ import '../../core/constants.dart';
 import '../../core/units.dart';
 import '../../data/db.dart';
 import '../../main.dart';
-import 'pick_recipes_page.dart';
 import 'random_pick_sheet.dart';
+import 'shopping_flow.dart';
 import 'shopping_plan.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
 
-/// 采购页：只管清单。挑菜搬到独立的选菜页（[_openPicker]），
-/// 「今天吃什么」随机挑几道直接生成。
+/// 采购清单页（二级）：只管清单。
+///
+/// 从「选菜」一级页点「生成清单」进来，左上返回就回到选择；
+/// 挑菜本身在 [PickTabPage]，这里不再有勾菜的地方。
 class ShoppingPage extends StatefulWidget {
   const ShoppingPage({super.key});
 
@@ -27,59 +29,24 @@ class _ShoppingPageState extends State<ShoppingPage> {
   late final Stream<List<ShoppingRow>> _shopping = appDb.watchShopping();
   late final Stream<List<ShoppingRow>> _shoppingBar = appDb.watchShopping();
 
-  Future<void> _openPicker() async {
-    final res = await Navigator.of(context).push<PickResult>(
-      MaterialPageRoute(builder: (_) => const PickRecipesPage()),
-    );
-    if (res == null || !mounted) return;
-    _apply(res.dishes, append: res.append);
+  void _backToPick() {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop();
   }
 
   /// 随机挑几道，挑完直接按菜谱自己的份量生成清单。
   Future<void> _roll() async {
     final picked = await showRandomPickSheet(context);
     if (picked == null || picked.isEmpty || !mounted) return;
-    _apply(
+    final msg = applyPickedDishes(
       [
         for (final r in picked)
           PickedDish(recipeId: r.id, name: r.name, servings: r.servings),
       ],
       append: false,
     );
-  }
-
-  void _apply(List<PickedDish> dishes, {required bool append}) {
-    final rows = <RecipeRow>[];
-    for (final d in dishes) {
-      final r = appDb.recipeById(d.recipeId);
-      if (r != null) rows.add(r);
-    }
-    final items = planShopping(
-      recipes: rows,
-      servings: {for (final d in dishes) d.recipeId: d.servings},
-      ingredientsOf: appDb.ingredientsOf,
-    );
-    if (items.isEmpty) {
-      _snack('这几道菜都还没写用料');
-      return;
-    }
-    if (append) {
-      final r = appDb.appendShopping(items);
-      _snack(
-        '往清单里加了 ' +
-            r.added.toString() +
-            ' 条' +
-            (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : ''),
-      );
-    } else {
-      final kept = appDb.replaceShopping(items);
-      _snack(
-        '生成 ' +
-            items.length.toString() +
-            ' 条采购项' +
-            (kept > 0 ? '，保住了 ' + kept.toString() + ' 条已买' : ''),
-      );
-    }
+    if (!mounted) return;
+    _snack(msg ?? '这几道菜都还没写用料');
   }
 
   void _snack(String text) {
@@ -200,9 +167,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         FilledButton.icon(
-                          onPressed: _openPicker,
+                          onPressed: _backToPick,
                           icon: const Icon(Icons.add),
-                          label: const Text('选菜'),
+                          label: const Text('去选菜'),
                         ),
                         const SizedBox(width: 10),
                         OutlinedButton.icon(
@@ -268,9 +235,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       ),
                     ),
                     FilledButton.icon(
-                      onPressed: _openPicker,
+                      onPressed: _backToPick,
                       icon: const Icon(Icons.add),
-                      label: const Text('加菜'),
+                      label: const Text('继续加菜'),
                     ),
                   ],
                 ),

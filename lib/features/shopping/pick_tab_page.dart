@@ -8,31 +8,22 @@ import '../../core/servings_scale.dart';
 import '../../data/db.dart';
 import '../../main.dart';
 import 'random_pick_sheet.dart';
+import 'shopping_flow.dart';
+import 'shopping_page.dart';
 import 'shopping_plan.dart';
 
-/// 选菜页的返回值：选了哪些菜、是替换清单还是追加。
-class PickResult {
-  const PickResult({required this.dishes, required this.append});
-
-  final List<PickedDish> dishes;
-  final bool append;
-}
-
-/// 选菜页：搜索 + 筛选 + 带图卡片，选完带着份量回采购页。
+/// 「选菜」一级页：搜索 + 筛选 + 带图卡片，选完直接生成清单。
 ///
-/// 采购页只管清单，挑菜这件事整体搬到这里——菜谱几百道时，
-/// 原来那种「清单上面一长串复选框」滚起来太费劲。
-class PickRecipesPage extends StatefulWidget {
-  const PickRecipesPage({super.key, this.initial});
-
-  /// 进来就预选的菜（「今天吃什么」挑完直接带过来用）。
-  final List<PickedDish>? initial;
+/// 清单本身搬到二级页（[ShoppingPage]）——一级页只做一件事：挑菜，
+/// 挑完的菜名在顶部一条 chip 里常驻，点 × 就能撤掉。
+class PickTabPage extends StatefulWidget {
+  const PickTabPage({super.key});
 
   @override
-  State<PickRecipesPage> createState() => _PickRecipesPageState();
+  State<PickTabPage> createState() => _PickTabPageState();
 }
 
-class _PickRecipesPageState extends State<PickRecipesPage> {
+class _PickTabPageState extends State<PickTabPage> {
   final _searchCtrl = TextEditingController();
   String _q = '';
   String? _cuisine;
@@ -42,21 +33,20 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
   /// 选中的菜 → 这次按几人份做。不改菜谱本身。
   final Map<int, int> _servings = {};
 
+  /// 已选框里要显示菜名，存一份，省得每次 build 都查库。
+  final Map<int, String> _names = {};
+
   /// 流只建一次：写在 build 里每敲一个字都会重订阅、重跑查询。
   late final Stream<List<RecipeRow>> _stream = appDb.watchRecipes();
+
+  /// 顶部「清单 x / y · 查看」那一条。库里的 watch 流是单订阅的，
+  /// 所以这条和 [ _stream ] 分开建。
+  late final Stream<List<ShoppingRow>> _shopBanner = appDb.watchShopping();
 
   /// 搜「生抽」也要能找出用到生抽的菜，索引跟着菜谱流刷一次就够。
   Map<int, String> _ingredientIndex = const {};
   List<RecipeRow>? _indexedFor;
   List<String> _allTags = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    for (final d in widget.initial ?? const <PickedDish>[]) {
-      _servings[d.recipeId] = d.servings.clamp(kMinServings, kMaxServings);
-    }
-  }
 
   @override
   void dispose() {
@@ -99,8 +89,10 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
     setState(() {
       if (_servings.containsKey(r.id)) {
         _servings.remove(r.id);
+        _names.remove(r.id);
       } else {
         _servings[r.id] = _baseServings(r);
+        _names[r.id] = r.name;
       }
     });
   }
@@ -118,13 +110,20 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
     if (picked == null || picked.isEmpty || !mounted) return;
     setState(() {
       _servings.clear();
+      _names.clear();
       for (final r in picked) {
         _servings[r.id] = _baseServings(r);
+        _names[r.id] = r.name;
       }
     });
   }
 
-  void _submit({required bool append}) {
+  Future<void> _openList() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ShoppingPage()));
+  }
+
+  Future<void> _submit({required bool append}) async {
     if (_servings.isEmpty) return;
     final dishes = <PickedDish>[];
     for (final e in _servings.entries) {
@@ -132,7 +131,22 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
       if (r == null) continue;
       dishes.add(PickedDish(recipeId: r.id, name: r.name, servings: e.value));
     }
-    Navigator.of(context).pop(PickResult(dishes: dishes, append: append));
+    final msg = applyPickedDishes(dishes, append: append);
+    if (!mounted) return;
+    if (msg == null) {
+      _snack('这几道菜都还没写用料');
+      return;
+    }
+    _snack(msg);
+    // 生成完直接进清单页看一眼，顺手勾已买；追加就留在选菜页继续挑。
+    if (!append) await _openList();
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -149,7 +163,10 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
           ),
           if (_servings.isNotEmpty)
             TextButton(
-              onPressed: () => setState(_servings.clear),
+              onPressed: () => setState(() {
+                _servings.clear();
+                _names.clear();
+              }),
               child: const Text('清空'),
             ),
           const SizedBox(width: 4),
@@ -166,6 +183,8 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
           final rows = _filter(all);
           return Column(
             children: [
+              _shoppingBanner(scheme),
+              if (_servings.isNotEmpty) _selectedBar(scheme),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: TextField(
@@ -311,13 +330,92 @@ class _PickRecipesPageState extends State<PickRecipesPage> {
                 const SizedBox(width: 4),
                 FilledButton.icon(
                   onPressed: _servings.isEmpty ? null : () => _submit(append: false),
-                  icon: const Icon(Icons.check),
-                  label: const Text('替换清单'),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const Text('生成清单'),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 已有清单时，一级页顶部一条入口：生成完不用自己找，一进来也能看见进度。
+  Widget _shoppingBanner(ColorScheme scheme) {
+    return StreamBuilder<List<ShoppingRow>>(
+      stream: _shopBanner,
+      builder: (context, snap) {
+        final shop = snap.data ?? const <ShoppingRow>[];
+        if (shop.isEmpty) return const SizedBox.shrink();
+        final done = shop.where((s) => s.checked).length;
+        return InkWell(
+          onTap: _openList,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
+            child: Row(
+              children: [
+                Icon(Icons.receipt_long_outlined, size: 16, color: scheme.primary),
+                const SizedBox(width: 6),
+                Text(
+                  '清单 ' + done.toString() + ' / ' + shop.length.toString(),
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(color: scheme.primary),
+                ),
+                const Spacer(),
+                Text('查看',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
+                Icon(Icons.chevron_right, size: 16, color: scheme.outline),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// 已选的菜名条：菜名 + 份量 + ×，横着滑。
+  Widget _selectedBar(ColorScheme scheme) {
+    final entries = _servings.entries.toList();
+    return SizedBox(
+      height: 42,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6, top: 4),
+            child: Text(
+              '已选',
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: scheme.outline),
+            ),
+          ),
+          for (final e in entries)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InputChip(
+                label: Text(
+                  (_names[e.key] ?? '菜谱') + ' · ' + e.value.toString() + ' 人份',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                deleteIcon: const Icon(Icons.close, size: 14),
+                onDeleted: () => setState(() {
+                  _servings.remove(e.key);
+                  _names.remove(e.key);
+                }),
+              ),
+            ),
+        ],
       ),
     );
   }

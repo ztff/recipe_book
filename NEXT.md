@@ -1,6 +1,18 @@
 # 下个版本
 
-> 1.7.31 已发（选菜页 B 方案 + 今天吃什么）。下一个版本开工前逐条确认。
+> 1.7.32 已发（选菜 tab + 清单二级页 + 导航栏可调序 + 随机荤素搭配）。下一个版本开工前逐条确认。
+
+## 已发（1.7.32）
+
+1. 采购 tab 改名「选菜」，一级页＝选菜页（搜索/筛选/卡片/卡片内改份量），顶部一条已选菜名 chip（`InputChip`，点 × 移除）
+2. 清单降为二级页：`ShoppingPage` 改成 push 路由，「生成清单」生成后自动进清单页，「继续加菜」/返回回到选菜页，已选保留
+3. 生成默认替换（已买保住），「追加」做次按钮；落库逻辑抽到 `shopping_flow.applyPickedDishes`，选菜页/清单页骰子/菜谱页加清单共用
+4. `core/nav_pages.dart` + `AppSettings.navOrder`：顺序存 `app_settings` 的 `nav_order`（枚举 name 逗号串，认不出丢弃、缺的补最后）
+5. `HomeShell` 改成记 `NavPage _current` 而不是下标，`IndexedStack` 子页挂 `ValueKey(p.name)`，调序不丢页面状态
+6. 设置 → 「底部导航栏」（`NavOrderSettingsPage`）：上下箭头换位，改一步落盘一步，可恢复默认
+7. `core/dish_kind.dart`：菜名 → 用料 → 标签三级判定荤/素/主食，带别名词表（鸡毛菜、牛油果、鸡蛋→蛋）和调料剔除（蚝油/鱼露/鸡精/猪油/虾皮…）
+8. `pickRandomDishes` 加 `kindOf` + `balanced`：按 `balancedSlots` 分格挑（2 道 1 荤 1 素 … 5 道 2 荤 2 素 + 随意），某类空了退回全池
+9. 「今天吃什么」加「荤素搭配」chip（默认开）、结果行荤/素小标、`_shortage()` 提示某类不够
 
 ## 已发（1.7.31）
 
