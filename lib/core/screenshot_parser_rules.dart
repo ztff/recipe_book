@@ -1,0 +1,133 @@
+part of 'screenshot_parser.dart';
+
+/// 解析用的常量与小工具：广告/界面关键词、步骤与用量正则、中文数字表。
+///
+/// 1.7.51 从 `screenshot_parser.dart`（837 行）拆出来。用 `part` 而不是
+/// 单独一个库：这些都是私有符号，分库就互相看不见了，改这里等于没拆干净。
+/// 低于这个置信度就认为该行可能认错字。实测整张图正常行都是 1.0，
+/// 出问题的「壶」是 0.8，区分度足够。
+const double _lowScore = 0.9;
+
+bool _isLowScore(dynamic line) {
+  final s = line.score;
+  if (s == null || (s as double) >= _lowScore) return false;
+  // 短框跑过两次、已经按整句似然比对过，分数低是「两个字各让一点」的正常现象，
+  // 再标出来只是噪音（「一壶」就是 0.7 但结果正确）。
+  return line.alt == null;
+}
+
+/// 广告/推广行的关键词，命中就丢掉。
+const List<String> _adKeywords = [
+  '广告', '旗舰店', '自营', '京东', '淘宝', '天猫', '拼多多', '抖音',
+  '券后', '领券', '优惠券', '包邮', '立即购买', '去看看', '点击', '打开',
+  '品牌', '种草', '下单', '折扣', '特价', '限时', '¥', '￥', '赞助',
+  // 电商/外卖广告卡片：朴朴超市、30分钟快送、到手价 这类整块文案
+  '超市', '快送', '到手价', '快至', '免配送', '抢购', '秒杀',
+];
+
+/// 明显是界面元素、不该进菜谱的行。
+const List<String> _uiKeywords = [
+  '关注', '已关注', '点赞', '收藏', '评论', '综合评分',
+  '丢进菜篮子', '菜篮子', '篮子', '加入清单', '去购买',
+];
+
+const List<String> _ingredientHeaders = ['用料', '食材', '配料', '原料', '材料', '主料', '调料'];
+const List<String> _tipsHeaders = ['小贴士', '贴士', '提示', '注意事项', 'tips', 'Tips'];
+
+final RegExp _stepHeader = RegExp(r'^(步骤|第)\s*(\d+)\s*(步)?');
+final RegExp _ingredientAmount = RegExp(
+  r'^(.+?)\s*(\d+(?:[.٫]\d+)?|[\d.]+\s*[~\-—]\s*[\d.]+)\s*(克|g|G|千克|kg|斤|两|毫升|ml|mL|升|个|只|片|根|棵|把|勺|汤匙|茶匙|碗|杯|块|条|瓣|颗|粒|包|袋|瓶|盒|张|朵|撮|小把|大勺|小勺)?$',
+);
+/// 所有认得的单位。带数量和不带数量的正则都拼这一段，免得改漏。
+const String _unitWords =
+    '千克|毫升|汤匙|茶匙|小把|大勺|小勺|小碗|适量|少许|克|g|G|kg|ml|mL|升|'
+    '斤|两|个|只|片|根|棵|把|勺|碗|杯|块|条|瓣|颗|粒|包|袋|瓶|盒|张|朵|撮|'
+    '段|壶|盅|碟|罐|扎|筒|铲|盘|层|捏';
+
+final RegExp _amountOnly = RegExp(
+  r'^(\d+([~\-—]\d+)?)\s*(' + _unitWords + r')$',
+);
+
+/// 「一段」「半勺」「两大勺」这类中文数量词。
+final RegExp _cnAmount = RegExp(
+  r'^(.+?)\s*((?:半|一|二|两|三|四|五|六|七|八|九|十|几)?[大中小]?\s*'
+  r'(?:' + _unitWords + r'))$',
+);
+
+/// 整行只有数量：「4勺」「一壶」「半勺」「壶」「4」。
+/// PaddleOCR 经常把名称和数量拆成两行，这种行要能挂回上一条。
+/// 返回 (数量, 单位)，不是数量行返回 null。
+(double?, String?)? _qtyOnly(String text) {
+  // 「—壶」这种：OCR 把「一」认成了横线
+  final t = normalizeCnDash(text.trim());
+  if (t.isEmpty) return null;
+
+  final bare = RegExp(r'^(\d+(?:\.\d+)?)$').firstMatch(t);
+  if (bare != null) return (double.tryParse(bare.group(1)!), null);
+
+  // 单独一个中文数字：「一」「半」「两」。单位在另一行的话就是这种拆法。
+  final cnBare = RegExp(r'^([半一二两三四五六七八九十])$').firstMatch(t);
+  if (cnBare != null) return (_cnDigits[cnBare.group(1)!], null);
+
+  final numUnit =
+      RegExp(r'^(\d+(?:\.\d+)?)\s*(' + _unitWords + r')$').firstMatch(t);
+  if (numUnit != null) {
+    return (double.tryParse(numUnit.group(1)!), numUnit.group(2));
+  }
+
+  final cn = RegExp(
+    r'^((?:半|一|二|两|三|四|五|六|七|八|九|十|几)?[大中小]?\s*(?:' +
+        _unitWords +
+        r'))$',
+  ).firstMatch(t);
+  if (cn != null) {
+    final split = _splitCnAmount(cn.group(1)!);
+    return (split.$1, split.$2.isEmpty ? null : split.$2);
+  }
+  return null;
+}
+
+/// 「任意多少」「按口味调料」这类没法量化的写法。
+final RegExp _vagueAmount = RegExp(r'^(.+?)\s*(适量|少许|若干|任意多少|随意|按口味.*|依口味.*)$');
+
+bool _hasAny(String text, List<String> keys) => keys.any((k) => text.contains(k));
+
+/// 中文数量词转成数字：「一小把」→ (1, 小把)、「半勺」→ (0.5, 勺)。
+/// 「几勺」这种约数返回 (null, 勺)。
+const Map<String, double> _cnDigits = {
+  '半': 0.5,
+  '一': 1,
+  '二': 2,
+  '两': 2,
+  '三': 3,
+  '四': 4,
+  '五': 5,
+  '六': 6,
+  '七': 7,
+  '八': 8,
+  '九': 9,
+  '十': 10,
+};
+
+(double?, String) _splitCnAmount(String token) {
+  final t = token.trim();
+  if (t.isEmpty) return (null, t);
+  final v = _cnDigits[t[0]];
+  if (v == null) return (null, t);
+  return (v, t.substring(1).trim());
+}
+
+/// 合并/续行之后重建 [OcrLine] 时要把置信度带过去，否则新对象 `score == null`，
+/// 下游 `_isLowScore` 一律返回 false，「可能认不准」的标记就失效了。
+/// 取行内最低分：一行里只要有一段可能是错的，整行就该提醒核对。
+({double? score, String? alt}) _mergedConfidence(Iterable<OcrLine> parts) {
+  double? score;
+  final alts = <String>[];
+  for (final p in parts) {
+    final s = p.score;
+    if (s != null && (score == null || s < score)) score = s;
+    final a = p.alt;
+    if (a != null && a.isNotEmpty) alts.add(a);
+  }
+  return (score: score, alt: alts.isEmpty ? null : alts.join(' | '));
+}

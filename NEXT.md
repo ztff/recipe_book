@@ -1,6 +1,14 @@
 # 下个版本
 
-> 1.7.50 已出测试包（R49 拆掉 core→main 环、R50 图片存储层 + 结构守卫测试）。下一个版本开工前逐条确认。
+> 1.7.51 已出测试包（R48 第一批：db.dart 拆清单扩展、screenshot_parser 拆两个 part）。下一个版本开工前逐条确认。
+
+## 1.7.51（按 CODE_REVIEW 第二轮 R48 拆第一批）
+
+- [x] `db.dart` 1359 → 1081 行：清单那套 SQL 搬到 `data/db_shopping.dart`（`extension ShoppingQueries on AppDb`），`db.dart` 里 `export` 它，所有调用点零改动
+- [x] `AppDb` 补三个给扩展用的公开入口：`raw` / `ping()` / `watchRows()`，注释标明页面别用
+- [x] `screenshot_parser.dart` 837 → 602 行：拆出 `screenshot_parser_rules.dart`（133 行）+ `screenshot_parser_lines.dart`（119 行），用 `part` 保住私有符号
+- [x] 228 项全绿，analyze 0 issue；模拟器覆盖安装后冷启动正常，选菜 → 生成清单（6 条，主料/辅料/调料分组正确）走通
+- 留在下一版：R48 第二批——`recipe_edit_page.dart`（1608 行）与 `recipe_detail_page.dart`（746 行）。这两个是类里的方法，`part` 救不了，必须做 widget 提取：先给编辑页定 `StepEditCallbacks` / `IngCallbacks` 参数束和 `RecipeDraft` 草稿对象，再搬 `_ingRow` / `_stepCard` / OCR 段；详情页按「封面头 / 食材 / 步骤 / 记录」提四个 StatelessWidget。搬完要整页实拍回归（选图、裁图、OCR、撤销、保存）
 
 ## 1.7.50（按 CODE_REVIEW 第二轮 R49/R50 修）
 
