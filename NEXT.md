@@ -1,6 +1,22 @@
 # 下个版本
 
-> 1.7.40 已出测试包（Material 3 Expressive 全量替换完成）。下一个版本开工前逐条确认。
+> 1.7.41 已出测试包（M3 Expressive 全量换完，只剩几处刻意保留的 Material）。下一个版本开工前逐条确认。
+
+## 1.7.41：顶栏 / 提示条 / 选择器 / 杂项组件
+
+1. 新增 `lib/widgets/app_bars.dart`：`appTopBar()` 包 `M3EAppBar.top`，补上 M3E 不自动给的返回键（按 `Navigator.canPop`）、标题单行截断；17 处 `AppBar` 全换
+2. 新增 `lib/widgets/app_feedback.dart`：`appSnack()` / `appSnackClear()` 包 `M3ESnackbar`。M3E 的提示条挂在 **根 Overlay** 上，不能像原来那样借 `ScaffoldMessenger` 的 key —— `Overlay.of` 是从下往上找的，拿 Overlay 自己的 context 会报 "No Overlay widget found"，所以改成「有页面 context 就用页面的，没有就借常驻主框架的 `appHomeKey`」；`MaterialApp` 改挂 `navigatorKey: rootNavigatorKey`
+3. 新增 `lib/widgets/app_selects.dart`：`AppSelectField`（表单里带小标题的字段）、`AppSelectInline`（列表项尾部 / Wrap 里的窄控件）、`AppMenuButton`（图标 + 弹出菜单，替代 `PopupMenuButton`）。**没有**用 M3E 自带的 `M3EDropdownMenu`：它的选中项会渲染成 chip 摆进字段里，塞进列表项尾部或一行 Wrap 会把旁边控件挤变形
+4. 换完：Divider 16 → `M3EDivider`；Tooltip 4 → `M3ETooltip`；Slider 1 → `M3ESlider`；Switch 1 → `M3ESwitch`；`CheckboxListTile` 1 → `M3ECheckbox` 自拼一行（`label` 也算点击热区，点菜名能勾）；Dropdown 7 + PopupMenu 2 → 上面那三个
+5. 测试：`find.byTooltip` 匹配不到 `M3ETooltip`，改用 `find.byWidgetPredicate`；新增「二级页顶栏有返回键 / 首页没有」「点菜系字段弹菜单、选完字段跟着变」两条，共 217 条
+6. 版本 1.7.41+77
+
+留在下一版：
+
+1. 仍是 Material 且刻意保留的少数点（代码里都有注释）：`recipe_edit_page` 用料名（橙色 `enabledBorder` 表示「识别没把握」）与步骤正文（无边框多行）2 处 `TextField`；4 处弹窗里的 `TextFormField` 用 `initialValue` + 本地变量，为躲开对话框退场动画期间的 "used after dispose"（`ingredient_rules_page` 另有 1 处同理）；`recipe_detail_page` 的 `SliverAppBar`（封面图要 `flexibleSpace`）；`photo_viewer` 的全屏看图（要黑色遮罩 + 透明 Dialog，M3E 弹窗没有 barrierColor）；`Scaffold` 本身仍用 Material
+2. 字号滑块（0.85–1.35）仍靠 `MediaQuery.textScaler` 全局放大，没乘进 `M3ETypography` 的 30 档 —— 两套一起乘会重复放大，所以这一步要先把 M3E 的 type scale 接管过来才谈得上
+3. 双树共存何时收成纯 `M3EMaterialApp`：它会用 `M3EThemeData.toThemeData()` 整个替换现在的 `buildTheme`（卡片 0 抬升、AppBar 主题、输入框描边都在里面），没有真机截图核对前不建议动
+4. 配色若觉得太艳，`DynamicSchemeVariant.expressive` → `fidelity` 一个词就能换；卡片圆角 20dp、chip 字号 14、M3E 顶栏比 Material 高 8dp 左右，这几个观感值待拍板
 
 ## 1.7.39 / 1.7.40：Material 3 Expressive 全量替换（已出测试包，未发 Release）
 
@@ -9,13 +25,6 @@
 3. 1.7.39 换完：按钮 68 处、图标按钮 26 处、FAB 2 处、进度条 12 处、chip 25 处
 4. 1.7.40 换完：Card 21、ListTile 25、SwitchListTile 6、NavigationBar / NavigationRail、底部弹层 5、对话框 13、TextField 9、分段按钮 3
 5. `material_3_expressive` 1.2.3 vendor 到 `third_party/`（改 path 依赖，`analysis_options.yaml` 排除该目录），版本号 1.7.40+76
-
-留在下一版：
-
-1. 字号滑块（0.85–1.35）目前仍靠 `MediaQuery.textScaler` 全局放大，没乘进 `M3ETypography` 的 30 档，跟 M3E 的字重 / 行高体系没完全对齐
-2. 双树共存何时收成纯 `M3EMaterialApp`（摘掉外层 `MaterialApp`）还没定时间点
-3. 仍是 Material 的少数点，都有具体原因、代码里有注释：`recipe_edit_page` 用料名（橙色的 `enabledBorder`）与步骤正文（无边框多行）2 处 `TextField`；4 处弹窗里的 `TextFormField` 用 `initialValue` + 本地变量，为躲开对话框退场动画期间的 "used after dispose"（`ingredient_rules_page` 里另有 1 处同理）；采购清单的 `CheckboxListTile` 靠 title 删除线表达「已买」；`photo_viewer` 的全屏看图要黑色遮罩 + 透明 Dialog
-4. 配色若觉得太艳，`DynamicSchemeVariant.expressive` → `fidelity` 一个词就能换；卡片圆角 20dp、chip 字号 14 这两个观感值也待用户拍板
 
 ## 已发（1.7.38）
 
