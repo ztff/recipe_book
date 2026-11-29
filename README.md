@@ -123,7 +123,7 @@ test/widget_test.dart              合并算法与格式化的单元测试
 
 ## 数据与隐私
 
-- 应用**不申请网络权限**（release APK 的 manifest 中没有 `INTERNET`），全部逻辑在本地完成。设置里的「获取更新」只是把发布页网址交给系统浏览器打开，应用自己不联网
+- 应用**不联网**：release APK 里没有云端接口，只申请了「附近设备分享」需要的局域网权限（`INTERNET` / `ACCESS_WIFI_STATE` / `CHANGE_WIFI_MULTICAST_STATE` 等），用于在同网段的两台设备之间传菜谱，不出本机所在的局域网；无账号、无同步、无统计上报。设置里的「获取更新」只是把发布页网址交给系统浏览器打开，应用自己不联网
 - 数据库是单个 SQLite 文件，图片存在同目录的 `images/`，路径在「设置 → 关于」里可见
 - 备份包就是一个 zip，解压后是 `recipe_book.sqlite` + `images/`，可自行用任意工具读取
 - 启动过程会写 `startup.log` 到程序目录，仅用于排查启动问题，可随时删除
