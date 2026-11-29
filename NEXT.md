@@ -1,6 +1,7 @@
 # 下个版本
 
 > 1.7.40 已出测试包（Material 3 Expressive 全量替换完成）。下一个版本开工前逐条确认。
+
 ## 1.7.39 / 1.7.40：Material 3 Expressive 全量替换（已出测试包，未发 Release）
 
 1. 主题层：`lib/core/design_tokens.dart`（间距 / 圆角 / 字号三套常量）+ `theme.dart` 用 `DynamicSchemeVariant.expressive` 生成色板，`MaterialApp.builder` 里包 `M3ETheme` 实现双树共存，`kUseExpressiveTheme` 可一键退回
