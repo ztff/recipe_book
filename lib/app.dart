@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,6 +33,7 @@ class RecipeApp extends StatelessWidget {
         themeMode: s.flutterMode,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
+          final dark = Theme.of(context).brightness == Brightness.dark;
           Widget content = MediaQuery(
             data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
             child: child ?? const SizedBox.shrink(),
@@ -50,7 +52,14 @@ class RecipeApp extends StatelessWidget {
               child: content,
             );
           }
-          return content;
+          // 1.7.46：状态栏图标色在这里兜底。M3E 的顶栏不像 Material 的 AppBar 那样
+          // 自己声明 SystemUiOverlayStyle，所以没有顶栏的页（或刚从别处返回）图标会
+          // 一直是白的，压在浅色底上就看不见。逐页里更靠内的声明仍然优先
+          // （比如详情页封面展开时换成白图标）。
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            child: content,
+          );
         },
         home: HomeShell(key: appHomeKey),
       ),

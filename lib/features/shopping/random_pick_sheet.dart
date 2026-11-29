@@ -114,17 +114,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
+            // 1.7.46：抓手由 M3EBottomSheet 自己画，这里再画一条会出现两个。
             Row(
               children: [
                 Icon(Icons.casino_outlined, size: 20, color: scheme.primary),

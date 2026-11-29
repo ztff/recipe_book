@@ -1,6 +1,6 @@
 # 下个版本
 
-> 1.7.45 已出测试包（全站文字收进 M3E 的 15 档字号表，散落的临时字号清零）。下一个版本开工前逐条确认。
+> 1.7.46 已出测试包（状态栏图标色全局兜底、弹层双抓手、封面图分支首次跑通）。下一个版本开工前逐条确认。
 
 ## 需求池（未排期，2026-11-29 记）
 
@@ -60,6 +60,16 @@
 
 **明确不做**：登录下厨房账号批量抓收藏、绕反爬、把别人的图批量搬进来。
 
+## 1.7.46：状态栏图标兜底 + 弹层双抓手 + 封面图分支验收
+
+1. 状态栏图标一直是白的：Material 的 `AppBar` 会自己声明 `SystemUiOverlayStyle`，M3E 的顶栏不会（`appTopBar` 只是画内容）。所以没有顶栏的页（统计、设置这些其实有顶栏，但顶栏不声明）以及从详情页返回后，图标色就停在上一页留下的值上——统计页那张实拍里时间/信号几乎看不见
+2. 修法：`app.dart` 的 `MaterialApp.builder` 里包一层 `AnnotatedRegion<SystemUiOverlayStyle>`，按 `Theme.of(context).brightness` 给 light/dark。逐页里更靠内的声明仍然优先，详情页封面展开时自己会换成白图标（`_CoverHeaderDelegate` 每帧回报的那条逻辑没动）
+3. 「今天吃什么」弹层两条抓手：`M3EBottomSheet` 自带一条，`random_pick_sheet` 里又照着搬了一条 38×4 的 `Container`。删掉自绘那条
+4. 封面图分支首次验收：给「葱油拌面」加封面（相册 → 裁切 → 保存），确认 `_CoverHeaderDelegate` 的图分支全通——图铺在顶栏下、t<0.5 时白字白图标、上滑收成实底、t≥0.5 切深图标、点封面进 `photo_viewer`（黑底 + 底部菜名 caption）、封面缩略图同时出现在首页列表和选菜卡片上
+5. 顺带把「统计有数据」这态也验了：做完一次烹饪 → 打过 4.0 分，统计页数字/最常做/最近记录都正常，`做过 1 次` 胶囊回到详情页
+6. 字号 85% 下限、135% 上限、浅色/深色、100% 下统计/设置/识别规则/规则弹窗/分享弹层/随机挑菜弹层逐页过完
+7. 版本 1.7.46+82
+
 ## 1.7.45：排版收口到 M3E 的 15 档（+15 档强调）
 
 1. 病根：`buildTheme()` 一直没设 `textTheme`，页面里的 `Theme.of(context).textTheme.*` 吃的是 Flutter 自带的 Typography，而 M3E 组件内部吃 `M3ETypography.material3()`——两套表并存，`letterSpacing`、`height`（M3E 用绝对行高 ÷ 字号）、`leadingDistribution: even` 都不同，所以同一屏里「页面写的 14 号」和「胶囊里的 14 号」看起来不一样高
@@ -93,8 +103,8 @@
 
 留在下一版：
 
-1. 字号滑块只作用于 `textScaler`，还没有接管 M3E 自己那 30 档 type scale——真要按 M3E 的档位走字号，得先把外壳里的 `Text` 全部换成 M3E 的排版组件
-2. 详情页「有封面图」那条分支本机没数据能复现（设置页统计图片 0），只实测了无图分支
+1. ~~字号滑块只作用于 `textScaler`，还没有接管 M3E 自己那 30 档 type scale~~ ——1.7.45 关掉：`ThemeData.textTheme` 直接由 `M3ETypeScale.baseline()` 生成，全站只剩这一张表，滑块再乘 `textScaler` 就是在这张表上整体放大，不存在两套并存
+2. ~~详情页「有封面图」那条分支本机没数据能复现（设置页统计图片 0），只实测了无图分支~~ ——1.7.46 关掉：塞进封面图后逐态验过（白字白图标 → 上滑收实底 → 切深图标 → 点开看图器）
 
 ## 1.7.42：按模拟器实测问题清单逐项修
 
@@ -120,7 +130,7 @@
 留在下一版：
 
 1. 仍是 Material 且刻意保留的少数点（代码里都有注释）：`recipe_edit_page` 用料名（橙色 `enabledBorder` 表示「识别没把握」）与步骤正文（无边框多行）2 处 `TextField`；4 处弹窗里的 `TextFormField` 用 `initialValue` + 本地变量，为躲开对话框退场动画期间的 "used after dispose"（`ingredient_rules_page` 另有 1 处同理）；`recipe_detail_page` 的 `SliverAppBar`（封面图要 `flexibleSpace`）；`photo_viewer` 的全屏看图（要黑色遮罩 + 透明 Dialog，M3E 弹窗没有 barrierColor）；`Scaffold` 本身仍用 Material
-2. 字号滑块（0.85–1.35）仍靠 `MediaQuery.textScaler` 全局放大，没乘进 `M3ETypography` 的 30 档 —— 两套一起乘会重复放大，所以这一步要先把 M3E 的 type scale 接管过来才谈得上
+2. ~~字号滑块（0.85–1.35）仍靠 `MediaQuery.textScaler` 全局放大，没乘进 `M3ETypography` 的 30 档~~ ——1.7.45 起全站排版就是 M3E 那 30 档，滑块只乘一次 `textScaler`，不再有「两套一起乘」的问题
 3. 双树共存何时收成纯 `M3EMaterialApp`：它会用 `M3EThemeData.toThemeData()` 整个替换现在的 `buildTheme`（卡片 0 抬升、AppBar 主题、输入框描边都在里面），没有真机截图核对前不建议动
 4. 配色若觉得太艳，`DynamicSchemeVariant.expressive` → `fidelity` 一个词就能换；卡片圆角 20dp、chip 字号 14、M3E 顶栏比 Material 高 8dp 左右，这几个观感值待拍板
 
