@@ -2,6 +2,18 @@
 
 > 1.7.41 已出测试包（M3 Expressive 全量换完，只剩几处刻意保留的 Material）。下一个版本开工前逐条确认。
 
+## 1.7.42：按模拟器实测问题清单逐项修
+
+1. 滑块卡死：根因是 `M3ESlider` 的轨道坐标没算全局 `textScaler`——界面被 1.35 倍放大后，点在哪都被换算成「超出最大值」再夹回 1.35。修法：`appearance_settings_page` 把滑块（连同比例预览）包进 `MediaQuery.withNoTextScaling`，滑块按真实像素走，外面的文字照旧放大；同一处「字号」行从 `AppListTile` 换成 `Icon + Text` 的 `Row`，顺手解决深色下露出近黑色面板
+2. Tooltip 顶状态栏：`M3ETooltip` 纯文字默认 `preferredPlacement = above`，顶栏贴着屏幕上沿时无处分身，被 clamp 到 y≈0。修法：`AppIconButton` 不再把 `tooltip` 交给 `M3EIconButton`（它默认 above），改传 `semanticLabel` 并自己包 `M3ETooltip(preferredPlacement: below)`
+3. 菜单看不出当前值：M3E 的 selected 只换一层极淡的底色，米色底上看不见。修法：三个选择器给选中项加 `trailing: Icon(Icons.check)`（新增私有 `_SelectedCheck`），不依赖 M3E 的淡底色
+4. 编辑页输入框与选择框风格不一：`AppTextField` 传自定义 `M3ETextFieldTheme`——`filledShape` / `outlinedShape` 用 `AppRadius.control`，`activeIndicatorWidth` / `focusActiveIndicatorWidth = 0` 去掉底部横线，容器色改 `surfaceContainerHighest`
+5. 统计页两行卡片不等高：`_cell` 外面套 `IntrinsicHeight` + `crossAxisAlignment: stretch`
+6. 提示条压住详情页底栏：M3E 提示条挂根 Overlay，不认 `Scaffold` 底栏（Material 的 `ScaffoldMessenger` 会避开）。修法：`app_feedback.dart` 新增 `AppBottomBarInset`（挂载时把栏高登记进全局表，按挂载顺序取最上层）+ `appSnack` 的 `bottomInset`；抬升量 = 栏高 + 8 − 提示条自带的 `overlayBottomInset + 手势区`，比到底栏上沿多留 8dp。detail / 选菜 / 采购 / 首页框架各自声明栏高（72 / 68 / 68 / 80）。**一开始写成 `InheritedWidget`，实测 inset 恒为 0**——提示条是从按钮回调里弹的，回调的 context 在 `build` 返回的那层之上，查不到自己建出来的继承组件
+7. 幽灵返回键：四个 tab 根页 `appTopBar(..., back: false)` 直接不给返回键（根因仍未定位，只是屏蔽症状）
+8. 顺手统一：`pick_tab` 的「今天吃什么」、`cook_mode` 的计时三态、`lan_share` 的「重新找」从 Material `FilledButton.tonalIcon` 换成 `AppFilledButton.icon(tonal: true)`
+9. 校验：`flutter analyze` 0、217 条测试全绿、x64 包重上 `medium_phone` 模拟器复测
+
 ## 1.7.41：顶栏 / 提示条 / 选择器 / 杂项组件
 
 1. 新增 `lib/widgets/app_bars.dart`：`appTopBar()` 包 `M3EAppBar.top`，补上 M3E 不自动给的返回键（按 `Navigator.canPop`）、标题单行截断；17 处 `AppBar` 全换

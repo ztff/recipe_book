@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/design_tokens.dart';
+
 /// 输入框与分段按钮的统一出口。
 
 /// 单行/多行输入框（Material 的 TextField）。
@@ -62,7 +64,26 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // 默认的 filled 是「上方两角圆 + 底下一根激活线」，那是 Material 的样子；
+    // 跟旁边的 AppSelectField（圆角 12 的填充块）摆一起显得两套东西
+    // （1.7.42 实测）。这里统一成圆角方块、去掉底部激活线。
+    final theme = M3ETextFieldTheme(
+      filledShape: BorderRadius.circular(AppRadius.control),
+      outlinedShape: BorderRadius.circular(AppRadius.control),
+      activeIndicatorWidth: 0,
+      focusActiveIndicatorWidth: 0,
+      colors: M3ETextFieldColorTheme(
+        containerColor: WidgetStatePropertyAll<Color?>(
+          scheme.surfaceContainerHighest,
+        ),
+        activeIndicatorColor: const WidgetStatePropertyAll<Color?>(
+          Colors.transparent,
+        ),
+      ),
+    );
     return M3ETextField(
+      theme: theme,
       controller: controller,
       focusNode: focusNode,
       label: label,

@@ -37,10 +37,11 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    final button = M3EIconButton(
       icon: icon,
       onPressed: onPressed,
-      tooltip: tooltip,
+      // tooltip 不传给 M3E：见下面 M3ETooltip 的说明。
+      semanticLabel: tooltip,
       autofocus: autofocus,
       variant: switch (variant) {
         AppIconButtonVariant.standard => M3EIconButtonVariant.standard,
@@ -51,6 +52,15 @@ class AppIconButton extends StatelessWidget {
       size: dense ? M3EIconButtonSize.xs : M3EIconButtonSize.sm,
       // dense 的场合不放大热区，否则一行里三四个按钮会把行宽撑爆。
       inflateHitTarget: !dense,
+    );
+    if (tooltip == null || tooltip!.isEmpty) return button;
+    // M3E 自己的 tooltip 默认往**上**弹；放在顶栏、列表首行这种贴着屏幕上沿
+    // 的位置就会被挤到 y=0，压在状态栏上还被裁一半（1.7.42 实测）。所以这里
+    // 不用 `M3EIconButton.tooltip`，改成自己包一层、强制往下弹。
+    return M3ETooltip(
+      message: tooltip!,
+      preferredPlacement: M3ETooltipPlacement.below,
+      child: button,
     );
   }
 }

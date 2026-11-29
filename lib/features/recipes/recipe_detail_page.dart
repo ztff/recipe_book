@@ -18,6 +18,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 
 class RecipeDetailPage extends StatefulWidget {
@@ -101,7 +102,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     final r = d.recipe;
     final scheme = Theme.of(context).colorScheme;
     final hasImage = r.imagePath != null && r.imagePath!.isNotEmpty;
-    return Scaffold(
+    // 底栏（加清单 / 开始烹饪）内容高 52 + 上下 8/12，提示条要让开这 72。
+    return AppBottomBarInset(
+      height: 72,
+      child: Scaffold(
       body: CustomScrollView(
         slivers: [
           // 这一条故意留着 Material 的 SliverAppBar：它要的是「封面图直接铺在
@@ -261,6 +265,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

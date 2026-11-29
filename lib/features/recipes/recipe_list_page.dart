@@ -159,6 +159,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
       appBar: appTopBar(
         context,
         title: '我的食谱',
+        // tab 根页永远没有上一层可退，别按 canPop 判断（1.7.42 实测出现过
+        // 首页顶栏冒出返回键、点了没反应）。
+        back: false,
         actions: [
           AppMenuButton<String>(
             icon: const Icon(Icons.sort),

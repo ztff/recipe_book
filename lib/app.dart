@@ -145,7 +145,10 @@ class _HomeShellState extends State<HomeShell> {
               ),
             );
           }
-          return Scaffold(
+          // 底栏是导航栏时，提示条要让开它（1.7.42：提示条原来会压在导航栏上）。
+          return AppBottomBarInset(
+            height: 80,
+            child: Scaffold(
             body: IndexedStack(index: index, children: pages),
             bottomNavigationBar: M3ENavigationBar(
               selectedIndex: index,
@@ -159,6 +162,7 @@ class _HomeShellState extends State<HomeShell> {
                   ),
               ],
             ),
+          ),
           );
         });
       },

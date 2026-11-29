@@ -90,21 +90,39 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                 ),
                 const M3EDivider(),
-                AppListTile(
-                  leading: const Icon(Icons.format_size),
-                  title: Text('字号  ' + (s.textScale * 100).round().toString() + '%'),
+                // 字号这一行不用 AppListTile：列表项自带一层底色，套在卡片里
+                // 会露出一块颜色不一样的面板（1.7.42 实测），这里直接用
+                // 图标 + 文字，跟上面的「主题色」标题一个套路。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.format_size, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 16),
+                      Text(
+                        '字号  ' + (s.textScale * 100).round().toString() + '%',
+                        style: TextStyle(fontSize: 15, color: scheme.onSurface),
+                      ),
+                    ],
+                  ),
                 ),
                 // M3E 的列表项只收一行说明文字，滑块放不进 subtitle，
                 // 所以拿出来单独占一行，铺满整个卡片宽度。
+                //
+                // 滑块本身不跟着字号放大：全局 textScaler 一变，M3E 滑块的
+                // 坐标换算会失准 —— 调到 135% 之后就拖不回来了（1.7.42 实测
+                // 复现）。它是个控件不是文字，本来也不该跟着放大。
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: M3ESlider(
-                    value: s.textScale,
-                    min: 0.85,
-                    max: 1.35,
-                    divisions: 10,
-                    label: (s.textScale * 100).round().toString() + '%',
-                    onChanged: (v) => _apply(s.copyWith(textScale: v)),
+                  child: MediaQuery.withNoTextScaling(
+                    child: M3ESlider(
+                      value: s.textScale,
+                      min: 0.85,
+                      max: 1.35,
+                      divisions: 10,
+                      label: (s.textScale * 100).round().toString() + '%',
+                      onChanged: (v) => _apply(s.copyWith(textScale: v)),
+                    ),
                   ),
                 ),
               ],

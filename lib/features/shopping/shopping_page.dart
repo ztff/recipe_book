@@ -158,7 +158,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    // 底栏（清单非空时）内容高约 68，提示条要让开它。
+    return AppBottomBarInset(
+      height: 68,
+      child: Scaffold(
       appBar: appTopBar(
         context,
         title: '采购清单',
@@ -266,6 +269,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
             ),
           );
         },
+      ),
       ),
     );
   }

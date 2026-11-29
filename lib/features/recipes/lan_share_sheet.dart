@@ -239,7 +239,8 @@ class _EmptyBlock extends StatelessWidget {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton.tonalIcon(
+            child: AppFilledButton.icon(
+              tonal: true,
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
               label: const Text('重新找'),

@@ -102,8 +102,25 @@ class AppSelectField<T> extends StatelessWidget {
 
   List<M3EMenuEntry> _entries() => [
         for (final e in items)
-          M3EMenuEntry(label: e.$2, value: e.$1, enabled: enabled),
+          M3EMenuEntry(
+            label: e.$2,
+            value: e.$1,
+            enabled: enabled,
+            // M3E 只会给选中项换一层很淡的底色，在浅色米底上看不出来
+            // （1.7.42 实测），所以自己补一个勾。
+            trailing: e.$1 == value ? const _SelectedCheck() : null,
+          ),
       ];
+}
+
+/// 菜单里标记「当前值」的勾。
+class _SelectedCheck extends StatelessWidget {
+  const _SelectedCheck();
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(Icons.check, size: 20, color: Theme.of(context).colorScheme.primary);
+  }
 }
 
 /// 同上，但压成一行小字 + 箭头，用在列表项尾部、Wrap 里这种窄位置。
@@ -153,7 +170,12 @@ class AppSelectInline<T> extends StatelessWidget {
       ),
       entries: [
         for (final e in items)
-          M3EMenuEntry(label: e.$2, value: e.$1, enabled: enabled),
+          M3EMenuEntry(
+            label: e.$2,
+            value: e.$1,
+            enabled: enabled,
+            trailing: e.$1 == value ? const _SelectedCheck() : null,
+          ),
       ],
       selectedValue: value,
       onSelected: (v) {
@@ -189,7 +211,12 @@ class AppMenuButton<T> extends StatelessWidget {
         onPressed: open,
       ),
       entries: [
-        for (final e in items) M3EMenuEntry(label: e.$2, value: e.$1),
+        for (final e in items)
+          M3EMenuEntry(
+            label: e.$2,
+            value: e.$1,
+            trailing: e.$1 == selectedValue ? const _SelectedCheck() : null,
+          ),
       ],
       selectedValue: selectedValue,
       onSelected: (v) {

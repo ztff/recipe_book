@@ -442,19 +442,22 @@ class _CookModePageState extends State<CookModePage> with WidgetsBindingObserver
             ),
           const Spacer(),
           if (t == null)
-            FilledButton.tonalIcon(
+            AppFilledButton.icon(
+              tonal: true,
               onPressed: () => _startTimer(),
               icon: const Icon(Icons.play_arrow),
               label: const Text('计时'),
             )
           else if (running)
-            FilledButton.tonalIcon(
+            AppFilledButton.icon(
+              tonal: true,
               onPressed: () => _pauseTimer(),
               icon: const Icon(Icons.pause),
               label: const Text('暂停'),
             )
           else
-            FilledButton.tonalIcon(
+            AppFilledButton.icon(
+              tonal: true,
               onPressed: () => _resumeTimer(),
               icon: const Icon(Icons.play_arrow),
               label: const Text('继续'),

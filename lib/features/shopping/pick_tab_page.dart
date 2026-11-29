@@ -140,10 +140,15 @@ class _PickTabPageState extends State<PickTabPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    // 底栏内容高约 68，提示条要让开它。
+    return AppBottomBarInset(
+      height: 68,
+      child: Scaffold(
       appBar: appTopBar(
         context,
         title: '选菜',
+        // 同菜谱页：tab 根页固定不显示返回键。
+        back: false,
         actions: [
           if (_servings.isNotEmpty)
             AppTextButton(
@@ -248,6 +253,7 @@ class _PickTabPageState extends State<PickTabPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -261,7 +267,8 @@ class _PickTabPageState extends State<PickTabPage> {
           Expanded(
             child: SizedBox(
               height: 46,
-              child: FilledButton.tonalIcon(
+              child: AppFilledButton.icon(
+                tonal: true,
                 onPressed: _random,
                 icon: const Icon(Icons.casino_outlined, size: 18),
                 label: const Text('今天吃什么'),

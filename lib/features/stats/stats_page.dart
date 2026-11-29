@@ -23,7 +23,7 @@ class _StatsPageState extends State<StatsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: appTopBar(context, title: '统计'),
+      appBar: appTopBar(context, title: '统计', back: false),
       body: StreamBuilder<StatsSummary>(
         stream: _stream,
         builder: (context, snap) {
@@ -42,24 +42,30 @@ class _StatsPageState extends State<StatsPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        Row(
-          children: [
-            _cell(context, '菜谱', s.totalRecipes.toString()),
-            _cell(context, '做过', s.totalCooks.toString() + ' 次'),
-          ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cell(context, '菜谱', s.totalRecipes.toString()),
+              _cell(context, '做过', s.totalCooks.toString() + ' 次'),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            _cell(
-              context,
-              '平均分',
-              s.averageRating == null
-                  ? '—'
-                  : s.averageRating!.toStringAsFixed(1),
-            ),
-            _cell(context, '近 30 天', s.cookedLast30Days.toString() + ' 次'),
-          ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cell(
+                context,
+                '平均分',
+                s.averageRating == null
+                    ? '—'
+                    : s.averageRating!.toStringAsFixed(1),
+              ),
+              _cell(context, '近 30 天', s.cookedLast30Days.toString() + ' 次'),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
         Text('最常做', style: Theme.of(context).textTheme.titleMedium),
