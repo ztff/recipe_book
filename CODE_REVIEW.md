@@ -205,3 +205,222 @@
   - `test/step_image_store_test.dart` +1（同名避让）
   - 另有 R12 的 `test/list_default_sort_test.dart`
 - 仍需真机验证（host 测试覆盖不到原生效果）：OCR 并发与销毁（R20/R21）、长截图识别耗时、步骤图 1600 等比缩、导入遮罩与缺图提示。
+
+---
+
+# 第二轮审查（2026-11-29，1.7.47 之后）
+
+基线：`flutter analyze` 0 issue；`flutter test` 219 项全过；`lib/` 70 个文件 14885 行（不含 `third_party/`）。
+方法：静态扫描 + 逐文件读关键路径（db / backup / lan_share / lan_payload / image_migrate / cook_timer / 编辑页）。第一轮 31 条已修的没有重复列。
+
+## 总览
+
+| 等级 | 含义 | 条数 |
+|---|---|---|
+| P0 | 安全或资源耗尽，正常使用就可能被外部触发 | 7 |
+| P1 | 稳定性 / 数据完整性，出问题时用户会丢东西或看到崩溃 | 9 |
+| P2 | 结构问题，不修也能跑，但每加一个功能都更贵 | 6 |
+| P3 | 小项 / 体验 / 口径不一致 | 9 |
+| 合计 | | **31 条（R32–R62）** |
+
+---
+
+## 一、P0：安全与资源
+
+### R32 局域网收菜谱没有任何授权确认（待修）
+- 位置：`lib/core/lan_share.dart:231-250`、`lib/main.dart:88-92`
+- 现象：`POST /recipe` 收到 JSON 直接调 `save()` 落库，成功后只弹一条「收到菜谱」。整条链路没有配对、没有确认、没有来源标识（只有发送端的机型名，而且那部分只在 UDP 发现包里）。
+- 影响：同一 Wi-Fi 下任何一台设备（含被植入的 IoT、别人的手机）只要扫到 UDP 45455 拿到端口，就能无限往你库里塞菜谱，且**你只是收到一条提示**。配合 R33 还能把手机存储占满。
+- 建议：加一层「首次接收需确认」（弹窗显示设备名 + 菜名 + 图片数，「接收 / 拒绝」），或者在设置里给「免确认」开关并默认关；落库前记一条来源 IP。
+
+### R33 单请求 32MB 全量进内存，图片张数不设上限（待修）
+- 位置：`lan_share.dart:264-273`（`_readBody` 上限 32MB）、`lan_payload.dart:150-161`（每张 8MB，但**不限张数**）
+- 现象：请求体先全部堆进 `List<int>`（32MB），再 `utf8.decode` 成字符串（再 32MB 量级），再 `jsonDecode` 成对象，再逐张 `base64Decode`（每张 8MB → 6MB 二进制 + 中间串）。峰值轻松过 100MB；图片 100 张就是 800MB 写盘。
+- 影响：低端机 OOM 闪退，或者把存储写满。这是「一次请求就能打死 App」的路径。
+- 建议：body 上限降到 8MB；图片张数（如 ≤ 20）和总量（如 ≤ 32MB）双限；`_readBody` 边读边判总长，别先 `addAll`。
+
+### R34 图片解码与落盘在主 isolate（待修）
+- 位置：`lan_payload.dart:150-161`（`base64Decode` + `writeAsBytesSync`）
+- 现象：接收/导入时在主线程解 base64 并同步写盘；单张最大 8MB。
+- 影响：接收一条带图菜谱时界面卡住几百毫秒到数秒；叠加 R33 直接 ANR。
+- 建议：`compute` / `Isolate.run` 里解码写盘，回到主线程只拿文件名。
+
+### R35 HTTP 接收端没有并发上限（待修）
+- 位置：`lan_share.dart:180`（`http.listen(_handle)` 无排队）
+- 现象：每个连接一个 `_handle`，可以同时跑多个 `save()`，同时写同一个 sqlite 连接。
+- 影响：并发写库争用（sqlite 单写者），最坏部分请求 500；也给 R33 的放大攻击提供多路。
+- 建议：加一个简单信号量/队列（同时处理 1–2 个），超出直接 429。
+
+### R36 Manifest 的备份与明文流量策略过宽（待修）
+- 位置：`android/app/src/main/AndroidManifest.xml`
+- 现象：没有 `android:allowBackup="false"`，也没有 `android:dataExtractionRules` / `fullBackupContent`；`android:usesCleartextTraffic="true"` 是**整个应用**级别的。
+- 影响：(a) 云备份 / `adb backup` 可以把整个菜谱库和所有照片带走（含别人发来的菜谱），对「离线私密」这个定位是矛盾的；(b) 明文放开是全局的，将来接任何 http 域名都不会被系统拦。
+- 建议：`allowBackup="false"` + 自定义 `networkSecurityConfig` 只对局域网段放开 cleartext。
+
+### R37 导入备份不限解包体积（待修）
+- 位置：`lib/data/backup.dart:73`（`extractFileToDisk(zipFile.path, tmp.path)`）
+- 现象：`archive` 4.7.1 自己会拒绝越界路径（`EntryWriter` 有 path 校验），但**没有传 `maxSize`**，也没有解包前的体积预检。
+- 影响：一个几 MB 的压缩炸弹可以解出几 GB 写进系统临时目录，把存储占满；用户点的还是一个「导入备份」的正常按钮。
+- 建议：传 `maxSize`（如 512MB）；解包前用 `File.lengthSync()` 做一次粗判。
+
+### R38 设备名对同网段无鉴权暴露（待修）
+- 位置：`lan_share.dart:194`（UDP 应答带 `deviceName`）、`lan_share.dart:226-229`（`GET /hello` 返回 `{'app':'recipe_book','name':deviceName}`）
+- 现象：任何同网设备发一个 `RECIPE_BOOK_V1` 包，就能拿到你的机型名和 HTTP 端口；`/hello` 还能再确认一次。
+- 影响：弱信息泄露（机型 ≈ 设备画像），也让 R32 的发现成本几乎为零。
+- 建议：设备名只在「用户主动点分享/接收」时回，`/hello` 去掉 `name` 或加一次性随机串。
+
+---
+
+## 二、P1：稳定性与数据完整性
+
+### R39 数据库迁移没有事务、没有 schema 版本号（待修）
+- 位置：`lib/data/db.dart:565-654`（`_migrate`）、`657-663`（`_ensureColumn`）
+- 现象：`CREATE TABLE IF NOT EXISTS` × 8 + `_ensureColumn` × 4 + `CREATE INDEX` 各自自动提交；版本判断靠「列在不在」（`PRAGMA table_info`），没有 `PRAGMA user_version`。
+- 影响：迁移中途被杀 → 库停在「表有、索引没有」或「列加了一半」的中间态，下次启动靠幂等性碰运气；以后再加迁移（比如拆表、改类型）没有版本锚点，只能继续堆探列判断。
+- 建议：`BEGIN IMMEDIATE` / `COMMIT` 包住整个 `_migrate`；加 `user_version`，每次改动 +1，按版本号顺序执行。
+
+### R40 `reopen()` 先换连接再迁移，异常后对象处于半可用态（观察）
+- 位置：`db.dart:385-402`
+- 现象：`_db = next` 之后才 `_migrate()`；`_migrate` 抛错时 `_db` 已经指向新连接（虽然会把 `next` 关掉，但 `_db` 仍指向那个已关的对象），随后 `rethrow`。
+- 影响：调用方（导入流程）有回滚兜底，但如果将来别处直接调 `reopen()`，会拿到一个「看着正常、一查就抛 Database closed」的对象。
+- 建议：迁移成功后再赋值 `_db`（先 `next` 局部迁移，成功后 `_db = next`）。
+
+### R41 选图返回后直接 setState，没有 mounted（待修）
+- 位置：`lib/features/recipes/recipe_edit_page.dart:431-438`
+- 现象：`await _pickSourceImage()` 之后直接 `setState(() => _ocrBusy = false)`；同一个函数往下一行就是 `if (mounted) setState(...)`，口径不一致。
+- 影响：用户在选图界面停留期间这个页面被销毁（返回、被系统回收）→ 抛 `setState() called after dispose()`；debug 下红屏，release 下日志噪声 + 状态不一致。
+- 建议：这一处补 `if (!mounted) return;`。全文件统一「await 之后要么 mounted 要么 return」。
+
+### R42 `use_build_context_synchronously` 被关掉了（待修）
+- 位置：`analysis_options.yaml:13`
+- 现象：显式关掉这条 lint，等于放弃「await 之后再用 context」的全量静态检查。
+- 影响：这类 bug 只在真机上偶发（Navigator/Theme 取到已销毁的 context），测试很难抓。现在可疑点 3 处，规模只会涨。
+- 建议：打开这条 lint，把现有 3 处换成「先取 `NavigatorState`/`ThemeData` 再 await」的写法。
+
+### R43 86 处 `catch (_) {}` 把失败完全吞掉（观察）
+- 位置（Top）：`data/backup.dart` 15、`core/lan_share.dart` 13、`data/ocr_raw_store.dart` 8、`recipe_edit_page.dart` 6、`core/cook_notify.dart` 5、`core/image_migrate.dart` 5、`data/db.dart` 5
+- 现象：其中一部分是有意为之（清理临时文件、探测设备名），但也有「保存/写文件失败也静默」的。
+- 影响：用户看到界面正常，实际数据没写进去；出问题时 `backup.log` 里也没有痕迹，只能靠猜。
+- 建议：给「会丢用户数据」的那几类换成 `catch (e, st)` + 写一行日志（项目已有 `_blog` 机制，直接复用），其余保留。
+
+### R44 内置规则逐条 INSERT，无事务（待修）
+- 位置：`db.dart:415-425`
+- 现象：60+ 条规则每条一个隐式事务。
+- 影响：每次启动/导入多几十次 fsync；在慢存储上能感知到启动变慢。
+- 建议：`BEGIN/COMMIT` 包一层，或 `INSERT ... VALUES (...),(...)` 批量。
+
+### R45 `snapshotTo` 先删目标再写（观察）
+- 位置：`db.dart:345-349`
+- 现象：目标文件存在就先 `deleteSync()`，再 `VACUUM INTO`。
+- 影响：手动导出覆盖同名备份时，如果 VACUUM 失败（空间不足），用户原有的那份备份已经没了。自动备份用带时间戳的新文件名，不受影响。
+- 建议：先写 `xxx.tmp` 再 `rename` 覆盖。
+
+### R46 局域网探索把所有失败原因吞掉（待修）
+- 位置：`lan_share.dart:79-84`、`91-109`
+- 现象：没连 Wi-Fi、被系统限制广播、端口冲突，最终都表现为「附近没有设备」。
+- 影响：用户无法自查（要不要检查 Wi-Fi？要不要关热点？），支持成本全落在你身上。
+- 建议：`discoverDevices` 返回 `(devices, reason)`，界面上区分「未连 Wi-Fi / 找不到设备 / 广播被拦」。
+
+### R47 分享大图没有压缩预检，容易超时（观察）
+- 位置：`lan_payload.dart:47-57`、`lan_share.dart:113-135`
+- 现象：单张 ≤8MB 原样 base64（体积 +33%），连接超时 6 秒，没有重试。
+- 影响：一张 8MB 图在慢 Wi-Fi 下必然超时，用户看到的是一个笼统的异常。
+- 建议：发送前统一压到 cover 那种尺寸（`makeThumbnail` 已具备），或提高超时并给「正在发送 n%」。
+
+---
+
+## 三、P2：结构
+
+### R48 四个巨型文件（观察）
+- `recipe_edit_page.dart` 1552 行、`db.dart` 1185、`screenshot_parser.dart` 766、`recipe_detail_page.dart` 713。
+- 编辑页一个文件里同时有：表单、用料行、步骤卡、OCR 入口、裁图跳转、计时预设、撤销提示条。改一处要读一千多行。
+- 建议：按「表单 / 用料 / 步骤」拆三个 widget 文件，状态留在页面里；`db.dart` 拆出 `recipe_queries` / `shopping_queries` / `stats_queries`。
+
+### R49 `app_settings.dart` 反向依赖 `main.dart`（待修）
+- 位置：`lib/core/app_settings.dart:3-4`、`118-135`
+- 现象：`core` 层 import `main.dart` 只为拿全局 `appDb`，形成 `main → app → features → app_settings → main` 的环。
+- 影响：测试只能通过全局变量注入数据库；以后想把 core 单独抽包（比如 Windows 版复用）会被这个环卡住。
+- 建议：`appDb` 改成显式注入（构造参数或一个 `AppScope` InheritedWidget），`app_settings` 只接收 `AppDb`。
+
+### R50 UI 层直接操作文件系统（观察）
+- 位置：`step_crop_review_page.dart:223/233`（`deleteSync`）、`pick_image.dart`、`lan_payload.dart`、`image_migrate.dart`
+- 现象：文件增删散在页面和 core 里，没有 storage 层收口。
+- 影响：和刚做完的 material 收口是同一类问题——想改存储策略（换目录、加密、清理口径）要改十几处。
+- 建议：加 `lib/data/image_store.dart`，页面只调「存一张 / 删一张 / 按菜谱清」，文件路径不出这一层。
+
+### R51 输入校验三处各写一遍（观察）
+- 位置：`shopping_page._submit`、`ingredient_rules_page._edit`、`recipe_edit_page._askChoice`
+- 现象：名字必填、数量解析、单位兜底，三份相似逻辑。
+- 建议：抽 `parseQty(String)` + `requireName(String)` 到 `core/validate.dart`，三处共用（也能顺手统一错误文案）。
+
+### R52 注释与实现有出入（待修）
+- `update_checker.dart:5`「应用本身不联网」——但 `LanReceiver` 默认开机常开 HTTP 服务；
+- `lan_share.dart:264`「超过 32MB 直接拒绝」——但单张图 8MB、张数不限，实际能远超；
+- `app_settings.dart` 的 `text_scale` 注释说「85%–135%」——读取时不 clamp（见 R54）。
+- 影响：新人（或半年后的你）按注释理解会判断错安全边界。
+- 建议：这三处按实际行为改写。
+
+### R53 缺一个「数据层出口」的测试守卫（建议）
+- 现状：material 收口有 `test/material_free_guard_test.dart` 守着，但「页面直接 `dart:io`」没有任何约束。
+- 建议：加一条 guard 测试：`lib/features/**` 里出现 `File(` / `Directory(` 就红，逼着走 storage 层。
+
+---
+
+## 四、P3：小项
+
+### R54 `textScale` 从库读取不 clamp（待修）
+- 位置：`app_settings.dart:107`
+- `double.tryParse(g('text_scale') ?? '1') ?? 1.0`：库被改坏（或旧版本写过 0）会让整站字号变成 0 或 10，界面直接不可用。
+- 建议：`.clamp(0.85, 1.35)`，和滑块范围一致。
+
+### R55 设置持久化 10 次独立写（观察）
+- 位置：`app_settings.dart:120-131`
+- 10 条 `setSetting` 各自提交；中途中断会出现「主题存了、字号没存」。
+- 建议：包一个事务。
+
+### R56 无障碍：几乎没有语义标注（观察）
+- 全库 `Semantics(` 0 处，`semanticLabel` 12 处，tooltip 7 处。
+- 自绘的卡片、胶囊、滑块、步骤卡对 TalkBack 基本是「一堆没名字的按钮」。
+- 建议：优先给「图标按钮 + 自绘可点区域」补 `semanticLabel`，成本低收益高。
+
+### R57 `debugPrint` 进 release 包（观察）
+- 16 处，含 `image_migrate` 的文件名与迁移进度、`backup` 的错误串。
+- release 下仍写 logcat，包含完整文件路径。
+- 建议：包一个 `debugLog()`，`kReleaseMode` 时只保留「错误级」并脱掉路径。
+
+### R58 局域网收到菜谱时无「来自谁」的标识（待修）
+- 只弹「收到菜谱「xxx」」，用户无法判断是不是自己要的。
+- 建议：`sendRecipeTo` 里带上发送端 `deviceName`，接收提示写成「收到「小明的手机」发来的「葱油拌面」」。（与 R32 的确认弹窗一起做最省事。）
+
+### R59 `_uniqueName` 与并发写有竞态（观察）
+- `lan_payload.dart:140-148`：先查全集再拼后缀，两个请求同时到达会算出同一个名字。
+- 建议：唯一性交给库（`UNIQUE` 索引 + 冲突重试），或在 R35 的队列下串行化。
+
+### R60 图片落盘在 `saveRecipe` 之前（观察）
+- `lan_payload.dart:69`：先把封面写盘，再校验（名字为空 / 内容为空会抛错），失败的请求会留下孤儿图；虽然有 7 天孤儿清理兜底，但白写了盘。
+- 建议：校验通过后再落图，或失败分支里删掉刚写的文件。
+
+### R61 三份「备份/导出」入口口径分散（观察）
+- 自动备份（`core/backup.dart` + 原生 channel 落盘）、手动导出（`data/backup.dart` 的 zip）、共享导出（`lan_payload`）三套都在打「库 + 图」，压缩参数和图片筛选口径各写一遍。
+- 建议：抽一个 `buildBackupArchive(dest, {includeImages})`，三处复用。
+
+### R62 桌面端仍是半成品（观察）
+- `windows/` 目录在，`main.dart` 里有 `startup.log`、`Platform.resolvedExecutable` 这类桌面分支，但 `third_party` 与原生能力（OCR、通知、备份 channel）只做了 Android。
+- 与「Windows 版对齐 1.7.x 暂缓」的结论一致，记录在此，避免以后误以为可以直接出包。
+
+---
+
+## 五、建议的修复顺序
+
+1. **R32 + R38 + R33**：局域网接收的确认 + 体积/张数上限。这三条是唯一「外部设备能主动打到 App」的面，一起做只改 `lan_share.dart` / `lan_payload.dart` 两个文件。
+2. **R39 + R40**：迁移事务化 + `user_version` + `reopen` 赋值顺序。数据安全的根，越晚改成本越高。
+3. **R41 + R42**：`mounted` 与 lint 打开，一次性清掉异步 UI 的坑。
+4. **R34 + R43**：图片落盘挪到 isolate；把「会丢用户数据」的 `catch (_)` 补日志。
+5. **R36 + R37**：Manifest 备份/明文收窄，导入解包限体积。
+6. 其余按 R48 → R49 → R50 的结构改造排期，可以和功能批次混着做。
+
+## 六、结论
+
+- 数据安全这条线（备份回滚、图片删除顺序、孤儿清理保护）经过第一轮 31 条修复后已经相当扎实，这轮没有再发现能直接丢库的问题。
+- 真正的短板换到了**入口**：局域网接收是唯一一处「不经过用户、外部设备就能改数据」的路径，且没有确认、没有上限、没有并发控制。
+- 其次是**结构性欠账**：迁移无版本号、core 反向依赖 main、UI 直接碰文件系统——都属于「现在不改，下一个大功能会加倍付账」的类型。
