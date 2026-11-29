@@ -70,7 +70,19 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
   importingBackup = true;
   final tmp = await Directory.systemTemp.createTemp('rb_backup');
   try {
-    await extractFileToDisk(zipFile.path, tmp.path);
+    // 1.7.49：先看包本身多大，再限制解出来的总量。
+    // 以前只解不设限，一个几 MB 的压缩炸弹能把系统临时目录写满。
+    final zipBytes = await zipFile.length();
+    if (zipBytes > 256 * 1024 * 1024) {
+      throw Exception(
+        '备份包太大（' + (zipBytes ~/ (1024 * 1024)).toString() + 'MB），不像一份菜谱备份',
+      );
+    }
+    await extractFileToDisk(
+      zipFile.path,
+      tmp.path,
+      maxSize: 512 * 1024 * 1024,
+    );
     final incoming = File(p.join(tmp.path, 'recipe_book.sqlite'));
     if (!await incoming.exists()) {
       throw Exception('备份包里没有 recipe_book.sqlite');

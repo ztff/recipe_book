@@ -251,13 +251,13 @@
 - 影响：并发写库争用（sqlite 单写者），最坏部分请求 500；也给 R33 的放大攻击提供多路。
 - 建议：加一个简单信号量/队列（同时处理 1–2 个），超出直接 429。
 
-### R36 Manifest 的备份与明文流量策略过宽（待修）
+### R36 Manifest 的备份与明文流量策略过宽（部分已修｜1.7.49）
 - 位置：`android/app/src/main/AndroidManifest.xml`
 - 现象：没有 `android:allowBackup="false"`，也没有 `android:dataExtractionRules` / `fullBackupContent`；`android:usesCleartextTraffic="true"` 是**整个应用**级别的。
 - 影响：(a) 云备份 / `adb backup` 可以把整个菜谱库和所有照片带走（含别人发来的菜谱），对「离线私密」这个定位是矛盾的；(b) 明文放开是全局的，将来接任何 http 域名都不会被系统拦。
 - 建议：`allowBackup="false"` + 自定义 `networkSecurityConfig` 只对局域网段放开 cleartext。
 
-### R37 导入备份不限解包体积（待修）
+### R37 导入备份不限解包体积（已修｜1.7.49）
 - 位置：`lib/data/backup.dart:73`（`extractFileToDisk(zipFile.path, tmp.path)`）
 - 现象：`archive` 4.7.1 自己会拒绝越界路径（`EntryWriter` 有 path 校验），但**没有传 `maxSize`**，也没有解包前的体积预检。
 - 影响：一个几 MB 的压缩炸弹可以解出几 GB 写进系统临时目录，把存储占满；用户点的还是一个「导入备份」的正常按钮。
@@ -273,13 +273,13 @@
 
 ## 二、P1：稳定性与数据完整性
 
-### R39 数据库迁移没有事务、没有 schema 版本号（待修）
+### R39 数据库迁移没有事务、没有 schema 版本号（已修｜1.7.49）
 - 位置：`lib/data/db.dart:565-654`（`_migrate`）、`657-663`（`_ensureColumn`）
 - 现象：`CREATE TABLE IF NOT EXISTS` × 8 + `_ensureColumn` × 4 + `CREATE INDEX` 各自自动提交；版本判断靠「列在不在」（`PRAGMA table_info`），没有 `PRAGMA user_version`。
 - 影响：迁移中途被杀 → 库停在「表有、索引没有」或「列加了一半」的中间态，下次启动靠幂等性碰运气；以后再加迁移（比如拆表、改类型）没有版本锚点，只能继续堆探列判断。
 - 建议：`BEGIN IMMEDIATE` / `COMMIT` 包住整个 `_migrate`；加 `user_version`，每次改动 +1，按版本号顺序执行。
 
-### R40 `reopen()` 先换连接再迁移，异常后对象处于半可用态（观察）
+### R40 `reopen()` 先换连接再迁移，异常后对象处于半可用态（已修｜1.7.49）
 - 位置：`db.dart:385-402`
 - 现象：`_db = next` 之后才 `_migrate()`；`_migrate` 抛错时 `_db` 已经指向新连接（虽然会把 `next` 关掉，但 `_db` 仍指向那个已关的对象），随后 `rethrow`。
 - 影响：调用方（导入流程）有回滚兜底，但如果将来别处直接调 `reopen()`，会拿到一个「看着正常、一查就抛 Database closed」的对象。
@@ -303,13 +303,13 @@
 - 影响：用户看到界面正常，实际数据没写进去；出问题时 `backup.log` 里也没有痕迹，只能靠猜。
 - 建议：给「会丢用户数据」的那几类换成 `catch (e, st)` + 写一行日志（项目已有 `_blog` 机制，直接复用），其余保留。
 
-### R44 内置规则逐条 INSERT，无事务（待修）
+### R44 内置规则逐条 INSERT，无事务（已修｜1.7.49）
 - 位置：`db.dart:415-425`
 - 现象：60+ 条规则每条一个隐式事务。
 - 影响：每次启动/导入多几十次 fsync；在慢存储上能感知到启动变慢。
 - 建议：`BEGIN/COMMIT` 包一层，或 `INSERT ... VALUES (...),(...)` 批量。
 
-### R45 `snapshotTo` 先删目标再写（观察）
+### R45 `snapshotTo` 先删目标再写（已修｜1.7.49）
 - 位置：`db.dart:345-349`
 - 现象：目标文件存在就先 `deleteSync()`，再 `VACUUM INTO`。
 - 影响：手动导出覆盖同名备份时，如果 VACUUM 失败（空间不足），用户原有的那份备份已经没了。自动备份用带时间戳的新文件名，不受影响。
@@ -373,7 +373,7 @@
 - `double.tryParse(g('text_scale') ?? '1') ?? 1.0`：库被改坏（或旧版本写过 0）会让整站字号变成 0 或 10，界面直接不可用。
 - 建议：`.clamp(0.85, 1.35)`，和滑块范围一致。
 
-### R55 设置持久化 10 次独立写（观察）
+### R55 设置持久化 10 次独立写（已修｜1.7.49）
 - 位置：`app_settings.dart:120-131`
 - 10 条 `setSetting` 各自提交；中途中断会出现「主题存了、字号没存」。
 - 建议：包一个事务。

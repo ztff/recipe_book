@@ -115,16 +115,19 @@ class AppSettings {
   }
 
   void persist(AppDb db) {
-    db.setSetting('theme_mode', themeMode.name);
-    db.setSetting('seed_index', seedIndex.toString());
-    db.setSetting('text_scale', textScale.toStringAsFixed(2));
-    db.setSetting('keep_awake', keepAwake ? '1' : '0');
-    db.setSetting('timer_sound', timerSound ? '1' : '0');
-    db.setSetting('timer_vibrate', timerVibrate ? '1' : '0');
-    db.setSetting('timer_notify', timerNotify ? '1' : '0');
-    db.setSetting('default_sort', defaultSort);
-    db.setSetting('lan_receive', lanReceive ? '1' : '0');
-    db.setSetting('nav_order', encodeNavOrder(navOrder));
+    // 十条设置一次提交：中途被打断时不会出现「主题存了、字号没存」
+    db.runInTransaction(() {
+      db.setSetting('theme_mode', themeMode.name);
+      db.setSetting('seed_index', seedIndex.toString());
+      db.setSetting('text_scale', textScale.toStringAsFixed(2));
+      db.setSetting('keep_awake', keepAwake ? '1' : '0');
+      db.setSetting('timer_sound', timerSound ? '1' : '0');
+      db.setSetting('timer_vibrate', timerVibrate ? '1' : '0');
+      db.setSetting('timer_notify', timerNotify ? '1' : '0');
+      db.setSetting('default_sort', defaultSort);
+      db.setSetting('lan_receive', lanReceive ? '1' : '0');
+      db.setSetting('nav_order', encodeNavOrder(navOrder));
+    });
   }
 }
 

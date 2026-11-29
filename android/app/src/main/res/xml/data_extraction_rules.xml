@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  1.7.49：菜谱库和照片不进云备份、也不随换机迁移。
+  这个 App 的定位是「离线、数据在自己手里」，备份只走 App 内导出的 zip；
+  交给系统云备份等于把整个库（含别人发来的菜谱）复制到账号里。
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+    </device-transfer>
+</data-extraction-rules>

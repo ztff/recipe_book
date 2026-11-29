@@ -327,6 +327,12 @@ class StatsSummary {
   final List<({int at, int? rating, String name})> recentCooks;
 }
 
+/// 数据库 schema 版本，记在 `PRAGMA user_version` 里。
+///
+/// 改表结构就 +1，并在 `_migrateOn` 里按版本补对应的迁移。
+/// 1 = 1.7.49 之前实际已经在用的那套结构（这次只是把版本号补上并事务化）。
+const int kSchemaVersion = 1;
+
 class AppDb {
   AppDb._(this._db) {
     _db.execute('PRAGMA foreign_keys = ON');
@@ -342,10 +348,20 @@ class AppDb {
   /// 现在库用的是默认的 rollback journal，单纯复制文件其实也拿不到坏数据；
   /// 但一旦以后开了 WAL，或者正好有并发写在跑，裸拷就可能拿到半截事务。
   /// 统一用 VACUUM INTO 先把库整理成单文件再写，备份才长期靠得住。
+  ///
+  /// 1.7.49：先写 `path.tmp`，成功了才顶替目标。VACUUM 中途失败（磁盘满）
+  /// 时用户原来那份备份还在，不会被「先删后写」清掉。
   void snapshotTo(String path) {
+    final tmp = File('$path.tmp');
+    if (tmp.existsSync()) {
+      try {
+        tmp.deleteSync();
+      } catch (_) {}
+    }
+    _db.execute('VACUUM INTO ?', [tmp.path]);
     final f = File(path);
     if (f.existsSync()) f.deleteSync();
-    _db.execute('VACUUM INTO ?', [path]);
+    tmp.renameSync(path);
   }
 
   static Future<AppDb> open({Directory? dataDir}) async {
@@ -388,10 +404,24 @@ class AppDb {
       throw StateError('数据库路径未知，无法重开');
     }
     final next = sqlite3.open(path);
+    final old = _db;
     try {
       next.execute('PRAGMA foreign_keys = ON');
+      // 1.7.49：迁移跑在新连接上，**成功之后**才把 _db 换过去。
+      // 以前是先换再迁移，迁移一抛错，_db 就停在「看着正常、一查就抛
+      // Database closed」的状态（导入流程虽能回滚，但别处调用没有这层保护）。
+      _migrateOn(next);
+      if (!afterImport || _ingredientRulesEmpty(next)) {
+        _syncBuiltinIngredientRulesOn(next);
+      }
       _db = next;
-      _migrate(seedRules: !afterImport || _ingredientRulesEmpty());
+      if (!identical(old, next)) {
+        try {
+          old.close();
+        } catch (_) {
+          // 导入流程里外层已经关过了，这里再关一次会抛，忽略即可
+        }
+      }
       _ping();
     } catch (_) {
       try {
@@ -402,9 +432,9 @@ class AppDb {
   }
 
   /// 规则表里是不是空的。表还不存在（很老的库）也当成空。
-  bool _ingredientRulesEmpty() {
+  bool _ingredientRulesEmpty(Database db) {
     try {
-      final rows = _db.select('SELECT COUNT(*) AS c FROM ingredient_rules');
+      final rows = db.select('SELECT COUNT(*) AS c FROM ingredient_rules');
       return ((rows.first['c'] as int?) ?? 0) == 0;
     } catch (_) {
       return true;
@@ -412,33 +442,71 @@ class AppDb {
   }
 
   /// 把内置规则补进数据库。只插不存在的，用户改过的一律不碰。
-  void syncBuiltinIngredientRules() {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    for (final r in builtinIngredientRules()) {
-      _db.execute(
-        'INSERT OR IGNORE INTO ingredient_rules (name, grp, unit, builtin, enabled, updated_at) '
-        'VALUES (?,?,?,1,1,?)',
-        [r.name, r.grp, r.unit, now],
-      );
-    }
-    _migrateIngredientRuleValues();
+  void syncBuiltinIngredientRules() => _syncBuiltinIngredientRulesOn(_db);
+
+  void _syncBuiltinIngredientRulesOn(Database db) {
+    _inTransactionOn(db, () {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final r in builtinIngredientRules()) {
+        db.execute(
+          'INSERT OR IGNORE INTO ingredient_rules (name, grp, unit, builtin, enabled, updated_at) '
+          'VALUES (?,?,?,1,1,?)',
+          [r.name, r.grp, r.unit, now],
+        );
+      }
+      _migrateIngredientRuleValues(db);
+    });
   }
 
   /// 内置规则本身改了口径（比如水从调料改主料）时，把还停在旧值的行跟一下。
   /// 用户手动改成别的分组的，一律不碰。
-  void _migrateIngredientRuleValues() {
-    final raw = getSetting('ingredient_rule_version');
-    final version = raw == null ? 0 : (int.tryParse(raw) ?? 0);
+  void _migrateIngredientRuleValues(Database db) {
+    final raw = db.select('SELECT value FROM app_settings WHERE key = ?', [
+      'ingredient_rule_version',
+    ]);
+    final value = raw.isEmpty ? null : raw.first['value'] as String?;
+    final version = value == null ? 0 : (int.tryParse(value) ?? 0);
     if (version >= 2) return;
     for (final w in kWaterNames) {
-      _db.execute(
+      db.execute(
         "UPDATE ingredient_rules SET grp = '主料' "
         "WHERE name = ? AND builtin = 1 AND grp = '调料'",
         [w],
       );
     }
-    setSetting('ingredient_rule_version', '2');
+    db.execute(
+      'INSERT INTO app_settings(key, value) VALUES(?, ?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      ['ingredient_rule_version', '2'],
+    );
   }
+
+  /// 在事务里跑一段。已经处在事务中就直接跑（SQLite 不支持嵌套 BEGIN）。
+  void _inTransactionOn(Database db, void Function() body) {
+    if (!db.autocommit) {
+      body();
+      return;
+    }
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      body();
+      db.execute('COMMIT');
+    } catch (_) {
+      try {
+        db.execute('ROLLBACK');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// 给外部用的事务（比如设置一次性写十条）。
+  void runInTransaction(void Function() body) => _inTransactionOn(_db, body);
+
+  /// 当前库的 schema 版本（`PRAGMA user_version`）。
+  int get dbSchemaVersion => _db.userVersion;
+
+  /// 代码期望的 schema 版本。
+  static const int schemaVersion = kSchemaVersion;
 
   List<IngredientRuleRow> ingredientRules({String keyword = ''}) {
     final k = keyword.trim();
@@ -562,8 +630,22 @@ class AppDb {
     return changed;
   }
 
-  void _migrate({bool seedRules = true}) {
-    _db.execute('''
+  void _migrate() {
+    _migrateOn(_db);
+    _syncBuiltinIngredientRulesOn(_db);
+  }
+
+  /// 建表 / 补列：**整体一个事务**，并用 `PRAGMA user_version` 记版本。
+  ///
+  /// 1.7.49 起：以前每一步各自提交，迁移中途被杀会停在「表建了、列没加」的
+  /// 中间态；版本也只能靠「列在不在」反推，越往后越脆。
+  ///
+  /// 只负责结构，不补内置规则——「要不要补规则」由调用方决定
+  /// （导入备份时备份是完整快照，不该被塞数据），两边混在一起会互相牵制。
+  void _migrateOn(Database db) {
+    if (db.userVersion >= kSchemaVersion) return;
+    _inTransactionOn(db, () {
+      db.execute('''
       CREATE TABLE IF NOT EXISTS recipes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
@@ -640,25 +722,26 @@ class AppDb {
       );
       CREATE INDEX IF NOT EXISTS idx_ing_recipe ON ingredients(recipe_id);
     ''');
-    _ensureColumn('steps', 'image_path', 'TEXT');
-    _ensureColumn('recipes', 'tips', 'TEXT');
-    // 手动指定荤/素/主食。老库补一列空的，等于沿用自动判定。
-    _ensureColumn('recipes', 'kind', "TEXT NOT NULL DEFAULT ''");
-    // 勾「已买」时记下当时的量，改了人数重新生成也能算出还差多少。
-    _ensureColumn('shopping_items', 'bought_qty', 'REAL');
-    if (seedRules) syncBuiltinIngredientRules();
-    _db.execute('''
+      _ensureColumn(db, 'steps', 'image_path', 'TEXT');
+      _ensureColumn(db, 'recipes', 'tips', 'TEXT');
+      // 手动指定荤/素/主食。老库补一列空的，等于沿用自动判定。
+      _ensureColumn(db, 'recipes', 'kind', "TEXT NOT NULL DEFAULT ''");
+      // 勾「已买」时记下当时的量，改了人数重新生成也能算出还差多少。
+      _ensureColumn(db, 'shopping_items', 'bought_qty', 'REAL');
+      db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
       CREATE INDEX IF NOT EXISTS idx_log_recipe ON cook_logs(recipe_id);
     ''');
+      db.execute('PRAGMA user_version = ' + kSchemaVersion.toString());
+    });
   }
 
   /// 老库升级：表已经存在时 CREATE TABLE IF NOT EXISTS 不会补新列。
-  void _ensureColumn(String table, String column, String type) {
-    final info = _db.select('PRAGMA table_info(' + table + ')');
+  void _ensureColumn(Database db, String table, String column, String type) {
+    final info = db.select('PRAGMA table_info(' + table + ')');
     final exists = info.any((r) => (r['name'] as String?) == column);
     if (!exists) {
-      _db.execute('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + type);
+      db.execute('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + type);
     }
   }
 

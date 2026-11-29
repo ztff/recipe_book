@@ -1,6 +1,18 @@
 # 下个版本
 
-> 1.7.48 已出测试包（局域网收菜谱要确认、8MB/20 张上限、单条串行）。下一个版本开工前逐条确认。
+> 1.7.49 已出测试包（迁移事务化 + schema 版本号、备份写入顺序、解包限体积、关云备份）。下一个版本开工前逐条确认。
+
+## 1.7.49（按 CODE_REVIEW 第二轮 R36/R37/R39/R40/R44/R45/R55 修）
+
+- [x] R39 `_migrate` 包一个事务 + `PRAGMA user_version`（`kSchemaVersion = 1`），建表和补列要么全成要么全退
+- [x] R40 `reopen()` 迁移成功后才换 `_db`，失败不会再留下半可用对象
+- [x] R44 内置规则批量插入走事务（`_inTransactionOn`），启动少几十次 fsync
+- [x] R45 `snapshotTo` 先写 `.tmp` 再顶替，VACUUM 失败不毁旧备份
+- [x] R55 设置一次性写十条走一个事务
+- [x] R37 导入备份：包体积 > 256MB 拒收，解包 `maxSize` 512MB
+- [x] R36 部分修：`allowBackup=false` + `dataExtractionRules` 关掉云备份/换机迁移；`usesCleartextTraffic` 无法按私网段限制（Android 只支持按域名放行），保留并在 Manifest 里写明原因
+- [x] 新增 3 条测试（schema 版本号、重开不重复补规则、快照覆盖不留 .tmp），226 项全绿
+- 留在下一版：R48 拆分巨型文件、R49 去掉 core→main 反向依赖、R50 加图片存储层
 
 ## 1.7.48（按 CODE_REVIEW 第二轮 R32/R33/R34/R35/R38/R41/R54 修）
 

@@ -11,7 +11,17 @@
         android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="true">
+        <!--
+          usesCleartextTraffic 仍为 true：局域网收菜谱走的是 http://192.168.x.x:端口，
+          而 Android 的 networkSecurityConfig 只能按域名放行、无法按私有网段放行
+          （IP 字面量只会精确匹配），关掉就整体收不到菜谱。
+          代价是全局允许明文请求；本 App 除局域网外不发任何 http 请求（更新检查是
+          交给系统浏览器打开），所以实际暴露面只有内网。
+        -->
         <!-- 系统闹钟到点后在这里发通知，不经过界面 -->
         <receiver
             android:name=".TimerAlarmReceiver"
