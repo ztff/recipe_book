@@ -1,8 +1,10 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../platform/material_bridge.dart';
 
 import '../core/design_tokens.dart';
 import 'app_controls.dart';
+import 'smooth.dart';
 
 /// 一个「选一项」的入口：点开是 M3E 的弹出菜单。
 ///
@@ -47,9 +49,9 @@ class AppSelectField<T> extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-          decoration: BoxDecoration(
+          decoration: smoothDecoration(
             color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(AppRadius.control),
+            radius: AppRadius.control,
           ),
           child: Row(
             children: [

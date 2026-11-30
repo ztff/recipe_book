@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../platform/material_bridge.dart';
 
 import '../core/design_tokens.dart';
+import 'smooth.dart';
 
 /// 输入框与分段按钮的统一出口。
 
@@ -137,10 +139,12 @@ class AppTextField extends StatelessWidget {
     );
     if (borderless) return field;
     return Container(
-      decoration: BoxDecoration(
+      // 1.8.94：外壳用平滑圆角（squircle）。M3E 的内胆只收圆弧，好在它底色
+      // 是全透明的，真正被看见的圆角就是外面这一层，两者不冲突。
+      decoration: smoothDecoration(
         color: tint ?? scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(
+        radius: AppRadius.field,
+        side: BorderSide(
           color: scheme.outlineVariant.withValues(alpha: 0.9),
           width: 1,
         ),

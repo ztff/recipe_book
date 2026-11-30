@@ -18,7 +18,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.8.93+103
+version: 1.8.94+104
 
 environment:
   sdk: ^3.13.7
@@ -54,6 +54,7 @@ dependencies:
   # 1.7.39 起全量换 Material 3 Expressive；1.7.40 起改为 vendor 在 third_party/（见其 VENDORED.md）
   material_3_expressive:
     path: third_party/material_3_expressive
+  figma_squircle: ^0.6.3
 
 dev_dependencies:
   flutter_test:
@@ -102,4 +103,5 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
 

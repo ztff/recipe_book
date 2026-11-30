@@ -20,6 +20,7 @@ import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
 import '../../widgets/staggered_enter.dart';
 import '../../widgets/empty_glow.dart';
+import '../../widgets/swipe_actions.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -200,7 +201,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
       final r = cooked.first;
       final days = now.difference(r.lastCookedAt!).inDays;
       // 0 天不能写「0 天没做了」——那是句病句。刚做过就说"最近"。
-      final when = days <= 0 ? '最近做过' : (days == 1 ? '昨天做过' : days.toString() + ' 天没做了');
+      final when = days <= 0
+          ? '最近做过'
+          : (days == 1 ? '昨天做过' : days.toString() + ' 天没做了');
       return (recipe: r, reason: when + ' · ' + r.minutes.toString() + ' 分钟');
     }
     final rest = [...all]
@@ -211,9 +214,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
 
   /// 进详情页。
   void _openDetail(RecipeRow r) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)));
   }
 
   /// 直接从「今天」卡进烹饪模式，不用先进详情再点一次。
@@ -224,9 +227,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
       _openDetail(r);
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => CookModePage(detail: d)),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => CookModePage(detail: d)));
   }
 
   @override
@@ -301,7 +303,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
           final searching = _q.trim().isNotEmpty;
           // 「今天」卡只在这本菜谱"什么都没筛"的时候出现：一旦设了筛选条件，
           // 卡片里推的菜可能根本不在结果里，就成了干扰。
-          final filtering = _cuisine != null || _maxMinutes != null || _tag != null;
+          final filtering =
+              _cuisine != null || _maxMinutes != null || _tag != null;
           var today = (searching || filtering) ? null : _pickToday(all);
           // 同一道菜不能在一屏出现两次（上面一张大卡、下面又一张一样的卡，
           // 看着像重复渲染的 bug）。今日卡把那道菜从列表里拿走；库里只有
@@ -523,7 +526,18 @@ class _RecipeListPageState extends State<RecipeListPage> {
                           padding: const EdgeInsets.only(
                             bottom: AppSpace.cardGap,
                           ),
-                          child: card,
+                          // 1.8.94：左滑露出「开始做」，不用先进详情再点一次。
+                          // 手势只在水平方向生效，竖直滚动仍归列表。
+                          child: SwipeActions(
+                            actionWidth: 96,
+                            action: const SwipeActionButton(
+                              icon: Icons.local_fire_department_outlined,
+                              label: '开始做',
+                            ),
+                            semanticLabel: '开始做 ' + r.name,
+                            onAction: () => _openCook(r),
+                            child: card,
+                          ),
                         ),
                       );
                     },

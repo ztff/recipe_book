@@ -7,6 +7,7 @@ import '../data/image_store.dart';
 import '../data/db.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
+import 'smooth.dart';
 
 /// 首页的图文卡（1.9 P1 起是默认卡片）。
 ///
@@ -94,7 +95,10 @@ class RecipeCard extends StatelessWidget {
                   ),
                   if (_chipOf(recipe) != null) ...[
                     const SizedBox(height: AppSpace.md - 2),
-                    _MiniChip(text: _chipOf(recipe)!, highlight: recipe.cookCount > 0),
+                    _MiniChip(
+                      text: _chipOf(recipe)!,
+                      highlight: recipe.cookCount > 0,
+                    ),
                   ],
                 ],
               ),
@@ -146,8 +150,8 @@ class RecipeCompactTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.control),
+              SmoothClip(
+                radius: AppRadius.control,
                 child: SizedBox(
                   width: 72,
                   height: 72,
@@ -258,7 +262,9 @@ class _MiniChip extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: highlight ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
+          color: highlight
+              ? scheme.onSecondaryContainer
+              : scheme.onSurfaceVariant,
           fontSize: AppType.label,
           height: 1.2,
           letterSpacing: 0.2,
