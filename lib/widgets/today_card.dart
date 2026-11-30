@@ -25,6 +25,7 @@ class TodayCard extends StatelessWidget {
     required this.recipe,
     required this.reason,
     required this.onOpen,
+    this.onLongPress,
   });
 
   final RecipeRow recipe;
@@ -32,6 +33,12 @@ class TodayCard extends StatelessWidget {
   /// 一句话理由：「12 天没做了」/「还没做过」/「今天做过」。
   final String reason;
   final VoidCallback onOpen;
+
+  /// 长按：弹「开始做 / 加到采购清单」的菜单。
+  ///
+  /// 撤掉图上那颗按钮之后，这张卡是首页最大的一块"今天该做这道"的暗示，
+  /// 开火入口就该还挂在这儿——只是从常驻按钮挪进长按。
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +48,7 @@ class TodayCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: AppTappable(
         onTap: onOpen,
+        onLongPress: onLongPress,
         semanticLabel: '今天做 ' + recipe.name,
         child: AspectRatio(
           aspectRatio: kCoverAspect,

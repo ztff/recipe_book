@@ -8,7 +8,9 @@ import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/recipe_card.dart';
 import '../../widgets/today_card.dart';
+import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
+import 'card_actions.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
 import '../../widgets/app_buttons.dart';
@@ -218,6 +220,29 @@ class _RecipeListPageState extends State<RecipeListPage> {
     ).push(MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)));
   }
 
+  /// 直接从卡片进烹饪模式（长按菜单里的「开始做」）。
+  void _openCook(RecipeRow r) {
+    final d = appDb.detail(r.id);
+    if (d == null) {
+      // 读不出来（刚删、库正在重开）就退回详情页，别把用户卡在原地
+      _openDetail(r);
+      return;
+    }
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => CookModePage(detail: d)));
+  }
+
+  /// 长按卡片：先让用户选"开始做"还是"加采购清单"，再各自往下走。
+  Future<void> _openCardActions(RecipeRow r) async {
+    final action = await showCardActions(context, recipe: r);
+    if (!mounted || action == null) return;
+    if (action == CardAction.cook) {
+      _openCook(r);
+    } else {
+      await addRecipeToShopping(context, r);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -420,6 +445,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         recipe: pick.recipe,
                         reason: pick.reason,
                         onOpen: () => _openDetail(pick.recipe),
+                        onLongPress: () => _openCardActions(pick.recipe),
                       ),
                     ),
                   ),
@@ -470,7 +496,10 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         final hasImage =
                             r.imagePath != null && r.imagePath!.isNotEmpty;
                         void onTap() => _openDetail(r);
-                        void onLong() => addRecipeToShopping(context, r);
+                        // 1.9.3：长按不再是"直接加清单"，而是先弹一个小菜单
+                        // （开始做 / 加到采购清单）——首页撤掉按钮之后，
+                        // 这里是唯一不用进详情就能开火的路。
+                        void onLong() => _openCardActions(r);
                         // 没拍过照的菜不硬撑一张 4:3 大图：那种"空图 + 中间一个
                         // 小图标"的卡最像半成品。有图才给大图卡，没图用紧凑行
                         // ——顺便也提醒"这道菜还差一张照片"。

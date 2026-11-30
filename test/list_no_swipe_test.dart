@@ -16,68 +16,59 @@ import 'package:recipe_book/widgets/swipe_actions.dart';
 /// 顺手加回去的组件（清单行还在用它，改列表页时很可能整段复制过来）。
 /// 一旦有人给它接上新动作，这里立刻红，逼着先想清楚"这个动作值不值得藏"。
 void main() {
-  /// 两道菜：带图的那道留在列表里当大图卡，不带图的那道会被推成「今天」。
+  /// 三道都有图：今日卡拿走一道，列表里还剩两张——不依赖"今天推哪道"。
+  ///
+  /// （内存库在同一个测试进程里是复用的，上一用例做过的菜会留在库里，
+  /// 今日卡推谁不能预设，所以只断言"还有卡"而不是"某一张卡"。）
   void seed() {
     final db = AppDb.memory();
     app.appDb = db;
     addTearDown(db.close);
     addTearDown(() => appSettings.value = const AppSettings());
     appSettings.value = const AppSettings(defaultSort: 'name');
-    // 卡片要拼图片路径，得有个能写的目录；文件本身可以不存在，
-    // Image.file 的 errorBuilder 会退回占位块，卡还是那张卡。
     appImageDir = Directory.systemTemp.createTempSync('list_no_swipe_');
-    db.saveRecipe(
-      RecipeDraft(
-        name: 'a拌面',
-        ingredients: [DraftIngredient(name: '面')],
-        steps: [DraftStep(text: '拌')],
-        imagePath: 'fake_cover_a.jpg',
-      ),
-      '',
-    );
-    db.saveRecipe(
-      RecipeDraft(
-        name: 'z炖蛋',
-        ingredients: [DraftIngredient(name: '蛋')],
-        steps: [DraftStep(text: '蒸')],
-      ),
-      '',
-    );
+    for (final name in ['a拌面', 'b牛腩', 'c鸡翅']) {
+      db.saveRecipe(
+        RecipeDraft(
+          name: name,
+          ingredients: [DraftIngredient(name: '盐')],
+          steps: [DraftStep(text: '随便做')],
+          imagePath: 'fake_cover.jpg',
+        ),
+        '',
+      );
+    }
   }
 
-  testWidgets('菜谱列表不接左滑，今日卡也没有「开始做」按钮', (tester) async {
+  Future<void> open(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-
-    seed();
     await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
     await tester.pumpAndSettle();
+  }
 
-    expect(find.byType(RecipeCard), findsOneWidget, reason: '带图的菜走大图卡');
+  testWidgets('菜谱列表不接左滑，卡片上也没有「开始做」按钮', (tester) async {
+    seed();
+    await open(tester);
+
+    expect(find.byType(RecipeCard), findsWidgets, reason: '有图的菜走大图卡');
     expect(find.byType(SwipeActions), findsNothing,
-        reason: '列表卡不接左滑：开始做回详情页，加购在长按，删除要确认');
+        reason: '列表卡不接左滑：开始做在长按菜单里，删除要确认');
     expect(find.text('开始做'), findsNothing,
-        reason: '今日卡撤掉「开始做」，只留菜名 + 一句理由');
+        reason: '卡片上不摆常驻按钮；长按菜单里的那个只有弹层打开时才在');
   });
 
   testWidgets('往左拖一张卡，拖完还是那张卡，不会冒出动作块', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.75;
-    addTearDown(tester.view.reset);
-
     seed();
-    await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
-    await tester.pumpAndSettle();
+    await open(tester);
 
-    final card = find.byType(RecipeCard);
-    expect(card, findsOneWidget);
+    final card = find.byType(RecipeCard).first;
     final before = tester.getTopLeft(card);
     await tester.drag(card, const Offset(-140, 0));
     await tester.pumpAndSettle();
 
     expect(find.byType(SwipeActions), findsNothing);
-    expect(tester.getTopLeft(find.byType(RecipeCard)), before,
-        reason: '卡片本身不该被拖走');
+    expect(tester.getTopLeft(card), before, reason: '卡片本身不该被拖走');
   });
 }
