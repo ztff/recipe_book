@@ -88,7 +88,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (s.timerVibrate) '震动',
     ];
     return Scaffold(
-      appBar: appTopBar(context, title: '设置', back: false),
+      appBar: appTabBar(context, title: '设置'),
       body: ScrollShade(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

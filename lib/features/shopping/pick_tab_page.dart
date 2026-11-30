@@ -147,11 +147,9 @@ class _PickTabPageState extends State<PickTabPage> {
     return AppBottomBarInset(
       height: 68,
       child: Scaffold(
-        appBar: appTopBar(
+        appBar: appTabBar(
           context,
           title: '选菜',
-          // 同菜谱页：tab 根页固定不显示返回键。
-          back: false,
           actions: [
             if (_servings.isNotEmpty)
               AppTextButton(

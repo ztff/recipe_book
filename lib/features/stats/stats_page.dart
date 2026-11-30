@@ -34,7 +34,7 @@ class _StatsPageState extends State<StatsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: appTopBar(context, title: '统计', back: false),
+      appBar: appTabBar(context, title: '统计'),
       body: ScrollShade(
         child: StreamBuilder<StatsSummary>(
           stream: _stream,

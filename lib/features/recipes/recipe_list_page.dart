@@ -236,31 +236,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: appTopBar(
+      appBar: appTabBar(
         context,
         title: '我的食谱',
-        // 1.8.7：首页标题从 22 提到 30、字距收到 -0.8。这一屏的"大标题"是
-        // 整页唯一的视觉落点，之前它和卡片标题只差 5 号，整页平得像表格。
-        titleStyle: TextStyle(
-          fontSize: 30,
-          height: 1.1,
-          // 1.8.92：全站唯一一处宋体，只给这个应用名。中文黑体的大标题再粗
-          // 也像系统默认，把这一行换成宋体之后，开局第一眼才有"纸上的书名"。
-          // 'serif' 走系统字体族，Android 上落到 Noto Serif CJK，不额外打包字库。
-          fontFamily: 'serif',
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.8,
-          color: scheme.onSurface,
-        ),
-        // 30 号字塞进 64 的单行栏会顶到状态栏，直接换成 M3E 的双行大标题栏
-        // （112dp，滚动时自己收回单行），大标题有它该占的高度。
-        large: true,
-        // 整页滚动（标题、搜索、筛选一起滚），顶栏必须是实色，否则卡片会
-        // 从「我的食谱」四个字底下穿过去。
-        backgroundColor: scheme.surface,
-        // tab 根页永远没有上一层可退，别按 canPop 判断（1.7.42 实测出现过
-        // 首页顶栏冒出返回键、点了没反应）。
-        back: false,
         actions: [
           AppMenuButton<String>(
             icon: const Icon(Icons.sort),
