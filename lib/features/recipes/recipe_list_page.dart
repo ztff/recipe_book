@@ -8,7 +8,6 @@ import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/recipe_card.dart';
 import '../../widgets/today_card.dart';
-import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
@@ -20,7 +19,6 @@ import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
 import '../../widgets/staggered_enter.dart';
 import '../../widgets/empty_glow.dart';
-import '../../widgets/swipe_actions.dart';
 import '../../widgets/scroll_shade.dart';
 
 class RecipeListPage extends StatefulWidget {
@@ -218,18 +216,6 @@ class _RecipeListPageState extends State<RecipeListPage> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)));
-  }
-
-  /// 直接从「今天」卡进烹饪模式，不用先进详情再点一次。
-  void _openCook(RecipeRow r) {
-    final d = appDb.detail(r.id);
-    if (d == null) {
-      // 读不出来（刚删、库正在重开）就退回详情页，别把用户卡在原地
-      _openDetail(r);
-      return;
-    }
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => CookModePage(detail: d)));
   }
 
   @override
@@ -434,7 +420,6 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         recipe: pick.recipe,
                         reason: pick.reason,
                         onOpen: () => _openDetail(pick.recipe),
-                        onCook: () => _openCook(pick.recipe),
                       ),
                     ),
                   ),
@@ -509,18 +494,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
                             padding: const EdgeInsets.only(
                               bottom: AppSpace.cardGap,
                             ),
-                            // 1.8.94：左滑露出「开始做」，不用先进详情再点一次。
-                            // 手势只在水平方向生效，竖直滚动仍归列表。
-                            child: SwipeActions(
-                              actionWidth: 96,
-                              action: const SwipeActionButton(
-                                icon: Icons.local_fire_department_outlined,
-                                label: '开始做',
-                              ),
-                              semanticLabel: '开始做 ' + r.name,
-                              onAction: () => _openCook(r),
-                              child: card,
-                            ),
+                            // 1.9.2：撤掉 1.8.94 加的「左滑开始做」。卡片上已经没有
+                            // 任何值得藏进手势的动作——开始做挪回详情页，加购在长按，
+                            // 删除必须走详情页那道确认（本地库没有云端副本，误删
+                            // 只剩一条撤销提示条，手势太容易被滚动手势带出来）。
+                            // 手势位空着比塞一个半重要的动作好：现在整块卡面就是
+                            // 一个"点开"目标，命中区域也更大。
+                            child: card,
                           ),
                         );
                       },
