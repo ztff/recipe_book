@@ -565,53 +565,85 @@ class _CookModePageState extends State<CookModePage>
   /// 一步一屏：说明文字 28 号，计时胶囊就嵌在这一步里。
   Widget _stepPage(BuildContext context, int i) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // 1.8.96：当前这一页背后一盏暖光池。烹饪时一屏只该有一个焦点，这层光
+    // 替掉了"再加描边/徽标"那种更吵的强调方式。切页时 190ms 淡入淡出，
+    // 翻走的页面自动灭掉；系统开了"减少动态效果"就立刻切换。
+    final glowing = i == _index;
     return LayoutBuilder(
-      builder: (c, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-        child: ConstrainedBox(
-          // 文字短的时候整块垂直居中（中段不留大片空白），长的时候从顶上往下排。
-          constraints: BoxConstraints(
-            minHeight: (box.maxHeight - 48).clamp(0, double.infinity),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_steps[i].imagePath != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: GestureDetector(
-                    onTap: () => showPhotoViewer(
-                      context,
-                      imageFullPath(_steps[i].imagePath!),
-                      caption: '第 ' + (i + 1).toString() + ' 步',
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.file(
-                        imageFile(_steps[i].imagePath!),
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
-                    ),
+      builder: (c, box) => Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: glowing ? 1 : 0,
+              duration: AppMotion.enabled(context)
+                  ? AppMotion.state
+                  : Duration.zero,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, 0.02),
+                    radius: 0.95,
+                    colors: [
+                      scheme.primary.withValues(alpha: dark ? 0.14 : 0.10),
+                      scheme.primary.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.78],
                   ),
                 ),
-              Text(
-                _steps[i].text,
-                style: TextStyle(
-                  fontSize: 28,
-                  height: 1.4,
-                  fontWeight: FontWeight.w400,
-                  letterSpacing: -0.2,
-                  color: scheme.onSurface,
-                ),
               ),
-              // 计时胶囊嵌在步骤里：设了时长的步骤才出现，翻到哪步就在哪步操作。
-              _timerPill(context, i),
-            ],
+            ),
           ),
-        ),
+          SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            child: ConstrainedBox(
+              // 文字短的时候整块垂直居中（中段不留大片空白），长的时候从顶上往下排。
+              constraints: BoxConstraints(
+                minHeight: (box.maxHeight - 48).clamp(0, double.infinity),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_steps[i].imagePath != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: GestureDetector(
+                        onTap: () => showPhotoViewer(
+                          context,
+                          imageFullPath(_steps[i].imagePath!),
+                          caption: '第 ' + (i + 1).toString() + ' 步',
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.file(
+                            imageFile(_steps[i].imagePath!),
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Text(
+                    _steps[i].text,
+                    style: TextStyle(
+                      fontSize: 28,
+                      height: 1.4,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  // 计时胶囊嵌在步骤里：设了时长的步骤才出现，翻到哪步就在哪步操作。
+                  _timerPill(context, i),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

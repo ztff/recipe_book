@@ -13,6 +13,7 @@ import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/scroll_shade.dart';
 
 /// 设置首页：分组标签 + 行 + 一根发丝线，没有卡片容器（1.8.92 / P4）。
 ///
@@ -88,81 +89,86 @@ class _SettingsPageState extends State<SettingsPage> {
     ];
     return Scaffold(
       appBar: appTopBar(context, title: '设置', back: false),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.page,
-          AppSpace.sm,
-          AppSpace.page,
-          AppSpace.pageBottom,
-        ),
-        children: [
-          // 顶部三格：只是数字，不是卡片。
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.lg),
-            child: Row(
-              children: [
-                _stat(context, '菜谱', _recipeCount),
-                _stat(context, '图片', _images),
-                _stat(context, '做菜记录', _cookCount),
-              ],
-            ),
+      body: ScrollShade(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.sm,
+            AppSpace.page,
+            AppSpace.pageBottom,
           ),
-          _group(context, '界面', [
-            _Entry(
-              '外观与列表',
-              themeLabel +
-                  ' · 字号 ' +
-                  (s.textScale * 100).round().toString() +
-                  '% · 默认排序 ' +
-                  kSortOptions
-                      .firstWhere((o) => o.$1 == s.defaultSort,
-                          orElse: () => kSortOptions.first)
-                      .$2,
-              () => _open(const AppearanceSettingsPage()),
-            ),
-            _Entry(
-              '烹饪模式',
-              cookTags.isEmpty ? '都没有开' : cookTags.join(' · '),
-              () => _open(const CookSettingsPage()),
-            ),
-            _Entry(
-              '底部导航栏',
-              '顺序：' + [for (final p in s.navOrder) navPageLabel(p)].join(' · '),
-              () => _open(const NavOrderSettingsPage()),
-            ),
-          ]),
-          _group(context, '数据', [
-            _Entry(
-              '数据与备份',
-              // 1.8.92：副标题只留"什么时候备份过"，导入/导出的说明在二级页里，
-              // 挤在这行末尾会被截成「… 导入 / 导出 …」。
-              _lastBackup == null ? '还没备份过' : '上次备份 ' + fmtTime(_lastBackup!),
-              () => _open(const DataSettingsPage()),
-            ),
-            _Entry(
-              '识别',
-              '识别规则、重新套用、导出识别记录',
-              () => _open(const RecognitionSettingsPage()),
-            ),
-          ]),
-          _group(context, '其他', [
-            _Entry(
-              '关于',
-              '版本、获取更新、离线说明',
-              () => _open(const AboutSettingsPage()),
-            ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.xl),
-            child: Text(
-              '所有数据只存在这台手机上，不上传。',
-              style: TextStyle(
-                fontSize: AppType.label,
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+          children: [
+            // 顶部三格：只是数字，不是卡片。
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.lg),
+              child: Row(
+                children: [
+                  _stat(context, '菜谱', _recipeCount),
+                  _stat(context, '图片', _images),
+                  _stat(context, '做菜记录', _cookCount),
+                ],
               ),
             ),
-          ),
-        ],
+            _group(context, '界面', [
+              _Entry(
+                '外观与列表',
+                themeLabel +
+                    ' · 字号 ' +
+                    (s.textScale * 100).round().toString() +
+                    '% · 默认排序 ' +
+                    kSortOptions
+                        .firstWhere(
+                          (o) => o.$1 == s.defaultSort,
+                          orElse: () => kSortOptions.first,
+                        )
+                        .$2,
+                () => _open(const AppearanceSettingsPage()),
+              ),
+              _Entry(
+                '烹饪模式',
+                cookTags.isEmpty ? '都没有开' : cookTags.join(' · '),
+                () => _open(const CookSettingsPage()),
+              ),
+              _Entry(
+                '底部导航栏',
+                '顺序：' +
+                    [for (final p in s.navOrder) navPageLabel(p)].join(' · '),
+                () => _open(const NavOrderSettingsPage()),
+              ),
+            ]),
+            _group(context, '数据', [
+              _Entry(
+                '数据与备份',
+                // 1.8.92：副标题只留"什么时候备份过"，导入/导出的说明在二级页里，
+                // 挤在这行末尾会被截成「… 导入 / 导出 …」。
+                _lastBackup == null ? '还没备份过' : '上次备份 ' + fmtTime(_lastBackup!),
+                () => _open(const DataSettingsPage()),
+              ),
+              _Entry(
+                '识别',
+                '识别规则、重新套用、导出识别记录',
+                () => _open(const RecognitionSettingsPage()),
+              ),
+            ]),
+            _group(context, '其他', [
+              _Entry(
+                '关于',
+                '版本、获取更新、离线说明',
+                () => _open(const AboutSettingsPage()),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xl),
+              child: Text(
+                '所有数据只存在这台手机上，不上传。',
+                style: TextStyle(
+                  fontSize: AppType.label,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -174,10 +180,7 @@ class _SettingsPageState extends State<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(
-            top: AppSpace.xl,
-            bottom: AppSpace.sm,
-          ),
+          padding: const EdgeInsets.only(top: AppSpace.xl, bottom: AppSpace.sm),
           child: Text(
             title,
             style: TextStyle(

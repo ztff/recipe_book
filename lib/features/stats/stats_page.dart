@@ -1,4 +1,5 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../platform/material_bridge.dart';
 
 import '../../core/design_tokens.dart';
@@ -9,6 +10,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/animated_number.dart';
+import '../../widgets/scroll_shade.dart';
 
 /// 做菜统计：一张 2×3 的矩阵卡，卡下一句总结。1.8.92（P4）。
 ///
@@ -33,15 +35,17 @@ class _StatsPageState extends State<StatsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: appTopBar(context, title: '统计', back: false),
-      body: StreamBuilder<StatsSummary>(
-        stream: _stream,
-        builder: (context, snap) {
-          final s = snap.data;
-          if (s == null) {
-            return const Center(child: AppProgress.circular());
-          }
-          return _body(context, s);
-        },
+      body: ScrollShade(
+        child: StreamBuilder<StatsSummary>(
+          stream: _stream,
+          builder: (context, snap) {
+            final s = snap.data;
+            if (s == null) {
+              return const Center(child: AppProgress.circular());
+            }
+            return _body(context, s);
+          },
+        ),
       ),
     );
   }
@@ -70,7 +74,12 @@ class _StatsPageState extends State<StatsPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _num(context, '菜谱', s.totalRecipes.toDouble(), suffix: ' 道'),
+                    _num(
+                      context,
+                      '菜谱',
+                      s.totalRecipes.toDouble(),
+                      suffix: ' 道',
+                    ),
                     _num(context, '做过', s.totalCooks.toDouble(), suffix: ' 次'),
                   ],
                 ),
@@ -78,7 +87,12 @@ class _StatsPageState extends State<StatsPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _num(context, '做过的天', s.cookedDays.toDouble(), suffix: ' 天'),
+                    _num(
+                      context,
+                      '做过的天',
+                      s.cookedDays.toDouble(),
+                      suffix: ' 天',
+                    ),
                     _num(context, '平均分', s.averageRating, decimals: 1),
                   ],
                 ),
@@ -86,9 +100,12 @@ class _StatsPageState extends State<StatsPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _text(context, '最常做', top?.name, tail: top == null
-                        ? null
-                        : top.count.toString() + ' 次'),
+                    _text(
+                      context,
+                      '最常做',
+                      top?.name,
+                      tail: top == null ? null : top.count.toString() + ' 次',
+                    ),
                     _text(
                       context,
                       '最近做',
@@ -96,9 +113,9 @@ class _StatsPageState extends State<StatsPage> {
                       tail: last == null
                           ? null
                           : DateTime.fromMillisecondsSinceEpoch(last.at)
-                              .toLocal()
-                              .toString()
-                              .substring(5, 10),
+                                .toLocal()
+                                .toString()
+                                .substring(5, 10),
                     ),
                   ],
                 ),
@@ -113,9 +130,13 @@ class _StatsPageState extends State<StatsPage> {
             right: AppSpace.xs,
           ),
           child: Text(
-            _summary(s, top?.name, last == null
-                ? null
-                : DateTime.fromMillisecondsSinceEpoch(last.at).toLocal()),
+            _summary(
+              s,
+              top?.name,
+              last == null
+                  ? null
+                  : DateTime.fromMillisecondsSinceEpoch(last.at).toLocal(),
+            ),
             style: TextStyle(
               fontSize: AppType.caption,
               height: 1.4,
@@ -135,11 +156,13 @@ class _StatsPageState extends State<StatsPage> {
     final buf = StringBuffer();
     if (topName != null) buf.write('最常做的是' + topName + '。');
     if (lastAt != null) {
-      buf.write('上次做是 ' +
-          lastAt.month.toString() +
-          ' 月 ' +
-          lastAt.day.toString() +
-          ' 日。');
+      buf.write(
+        '上次做是 ' +
+            lastAt.month.toString() +
+            ' 月 ' +
+            lastAt.day.toString() +
+            ' 日。',
+      );
     }
     buf.write('近 30 天做了 ' + s.cookedLast30Days.toString() + ' 次。');
     return buf.toString();

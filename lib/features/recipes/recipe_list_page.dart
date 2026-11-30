@@ -21,6 +21,7 @@ import '../../widgets/app_selects.dart';
 import '../../widgets/staggered_enter.dart';
 import '../../widgets/empty_glow.dart';
 import '../../widgets/swipe_actions.dart';
+import '../../widgets/scroll_shade.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -281,150 +282,132 @@ class _RecipeListPageState extends State<RecipeListPage> {
         icon: const Icon(Icons.add),
         label: '记一道菜',
       ),
-      body: StreamBuilder<List<RecipeRow>>(
-        stream: _stream,
-        builder: (context, snap) {
-          if (!snap.hasData) {
-            return const Center(child: AppProgress.circular());
-          }
-          final all = snap.data!;
-          // 用料索引和标签列表跟着这一批菜谱刷新一次，供下面的搜索/筛选用
-          _refreshIndexIfStale(all);
-          final rows = _filter(all);
-          // 闸门在"第一次拿到数据"这一帧之后合上（流是异步的，不能放在
-          // initState 里等——那时列表还没建，动画会一次都不播）。
-          if (!_introScheduled && rows.isNotEmpty) {
-            _introScheduled = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _introDone = true;
-            });
-          }
-          // 搜索态是"找已知的那道菜"：列表换成紧凑行，一屏多看几条，扫字比扫图快。
-          final searching = _q.trim().isNotEmpty;
-          // 「今天」卡只在这本菜谱"什么都没筛"的时候出现：一旦设了筛选条件，
-          // 卡片里推的菜可能根本不在结果里，就成了干扰。
-          final filtering =
-              _cuisine != null || _maxMinutes != null || _tag != null;
-          var today = (searching || filtering) ? null : _pickToday(all);
-          // 同一道菜不能在一屏出现两次（上面一张大卡、下面又一张一样的卡，
-          // 看着像重复渲染的 bug）。今日卡把那道菜从列表里拿走；库里只有
-          // 这一道菜的时候干脆不出今日卡，直接当普通列表项。
-          var listRows = rows;
-          if (today != null) {
-            final others = rows.where((r) => r.id != today!.recipe.id).toList();
-            if (others.isEmpty) {
-              today = null;
-            } else {
-              listRows = others;
+      body: ScrollShade(
+        child: StreamBuilder<List<RecipeRow>>(
+          stream: _stream,
+          builder: (context, snap) {
+            if (!snap.hasData) {
+              return const Center(child: AppProgress.circular());
             }
-          }
-          final pick = today;
-          // 整页放在一条滚动视图里：1.8.7 的时候搜索栏和两行胶囊是钉住的，
-          // 往下滚卡片会直接从胶囊底下被切掉，切口的边缘很脏。现在标题、搜索、
-          // 筛选一起滚走，最后只剩大标题栏收成单行——视野干净，也更省地方。
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Column(
-                  children: [
-                    // 副标题：这本菜谱现在有多少道、上次做的是哪道。
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _subtitle(all),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: AppType.caption,
-                            height: 1.3,
-                            color: scheme.onSurfaceVariant,
+            final all = snap.data!;
+            // 用料索引和标签列表跟着这一批菜谱刷新一次，供下面的搜索/筛选用
+            _refreshIndexIfStale(all);
+            final rows = _filter(all);
+            // 闸门在"第一次拿到数据"这一帧之后合上（流是异步的，不能放在
+            // initState 里等——那时列表还没建，动画会一次都不播）。
+            if (!_introScheduled && rows.isNotEmpty) {
+              _introScheduled = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _introDone = true;
+              });
+            }
+            // 搜索态是"找已知的那道菜"：列表换成紧凑行，一屏多看几条，扫字比扫图快。
+            final searching = _q.trim().isNotEmpty;
+            // 「今天」卡只在这本菜谱"什么都没筛"的时候出现：一旦设了筛选条件，
+            // 卡片里推的菜可能根本不在结果里，就成了干扰。
+            final filtering =
+                _cuisine != null || _maxMinutes != null || _tag != null;
+            var today = (searching || filtering) ? null : _pickToday(all);
+            // 同一道菜不能在一屏出现两次（上面一张大卡、下面又一张一样的卡，
+            // 看着像重复渲染的 bug）。今日卡把那道菜从列表里拿走；库里只有
+            // 这一道菜的时候干脆不出今日卡，直接当普通列表项。
+            var listRows = rows;
+            if (today != null) {
+              final others = rows
+                  .where((r) => r.id != today!.recipe.id)
+                  .toList();
+              if (others.isEmpty) {
+                today = null;
+              } else {
+                listRows = others;
+              }
+            }
+            final pick = today;
+            // 整页放在一条滚动视图里：1.8.7 的时候搜索栏和两行胶囊是钉住的，
+            // 往下滚卡片会直接从胶囊底下被切掉，切口的边缘很脏。现在标题、搜索、
+            // 筛选一起滚走，最后只剩大标题栏收成单行——视野干净，也更省地方。
+            return CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      // 副标题：这本菜谱现在有多少道、上次做的是哪道。
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _subtitle(all),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppType.caption,
+                              height: 1.3,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Padding(
-                      // 1.8.7：屏边距 12 → 20，和列表左右边界对齐，整页一条竖线。
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                      child: AppTextField(
-                        controller: _searchCtrl,
-                        focusNode: _searchFocus,
-                        onChanged: (v) => setState(() => _q = v),
-                        hint: '搜菜名、拼音、标签、用料',
-                        leading: const Icon(Icons.search),
-                        trailing: _q.isEmpty
-                            ? null
-                            : AppIconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  setState(() => _q = '');
-                                },
-                              ),
-                      ),
-                    ),
-                    // 1.9：筛选从 M3E chip 换成「实底选中 / 纯文字未选中」的胶囊。
-                    // 一排十个带底胶囊看起来像十个按钮，换掉之后一行只留一个焦点。
-                    SizedBox(
-                      height: 46,
-                      child: AppEdgeFade(
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-                          children: [
-                            AppPill(
-                              label: '全部',
-                              selected:
-                                  _cuisine == null &&
-                                  _maxMinutes == null &&
-                                  _tag == null,
-                              onTap: () => setState(() {
-                                _cuisine = null;
-                                _maxMinutes = null;
-                                _tag = null;
-                              }),
-                            ),
-                            const SizedBox(width: 4),
-                            for (final c in kCuisines) ...[
-                              AppPill(
-                                label: c,
-                                selected: _cuisine == c,
-                                onTap: () => setState(
-                                  () => _cuisine = _cuisine == c ? null : c,
+                      Padding(
+                        // 1.8.7：屏边距 12 → 20，和列表左右边界对齐，整页一条竖线。
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        child: AppTextField(
+                          controller: _searchCtrl,
+                          focusNode: _searchFocus,
+                          onChanged: (v) => setState(() => _q = v),
+                          hint: '搜菜名、拼音、标签、用料',
+                          leading: const Icon(Icons.search),
+                          trailing: _q.isEmpty
+                              ? null
+                              : AppIconButton(
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() => _q = '');
+                                  },
                                 ),
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            for (final m in kDurations) ...[
-                              AppPill(
-                                label: '≤' + m.toString() + '分',
-                                selected: _maxMinutes == m,
-                                onTap: () => setState(
-                                  () =>
-                                      _maxMinutes = _maxMinutes == m ? null : m,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                          ],
                         ),
                       ),
-                    ),
-                    if (_allTags.isNotEmpty)
+                      // 1.9：筛选从 M3E chip 换成「实底选中 / 纯文字未选中」的胶囊。
+                      // 一排十个带底胶囊看起来像十个按钮，换掉之后一行只留一个焦点。
                       SizedBox(
-                        height: 42,
+                        height: 46,
                         child: AppEdgeFade(
                           child: ListView(
                             scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                            padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
                             children: [
-                              for (final t in _allTags) ...[
+                              AppPill(
+                                label: '全部',
+                                selected:
+                                    _cuisine == null &&
+                                    _maxMinutes == null &&
+                                    _tag == null,
+                                onTap: () => setState(() {
+                                  _cuisine = null;
+                                  _maxMinutes = null;
+                                  _tag = null;
+                                }),
+                              ),
+                              const SizedBox(width: 4),
+                              for (final c in kCuisines) ...[
                                 AppPill(
-                                  label: '#' + t,
-                                  selected: _tag == t,
+                                  label: c,
+                                  selected: _cuisine == c,
                                   onTap: () => setState(
-                                    () => _tag = _tag == t ? null : t,
+                                    () => _cuisine = _cuisine == c ? null : c,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              for (final m in kDurations) ...[
+                                AppPill(
+                                  label: '≤' + m.toString() + '分',
+                                  selected: _maxMinutes == m,
+                                  onTap: () => setState(
+                                    () => _maxMinutes = _maxMinutes == m
+                                        ? null
+                                        : m,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -433,119 +416,142 @@ class _RecipeListPageState extends State<RecipeListPage> {
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              if (pick != null)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    // 今日卡和下面的列表之间是"模块间距 32"，也就是卡片间距的
-                    // 2 倍——这一条是整页呼吸感的来源。
-                    padding: const EdgeInsets.fromLTRB(
-                      20,
-                      8,
-                      20,
-                      AppSpace.section,
-                    ),
-                    child: TodayCard(
-                      recipe: pick.recipe,
-                      reason: pick.reason,
-                      onOpen: () => _openDetail(pick.recipe),
-                      onCook: () => _openCook(pick.recipe),
-                    ),
+                      if (_allTags.isNotEmpty)
+                        SizedBox(
+                          height: 42,
+                          child: AppEdgeFade(
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                              children: [
+                                for (final t in _allTags) ...[
+                                  AppPill(
+                                    label: '#' + t,
+                                    selected: _tag == t,
+                                    onTap: () => setState(
+                                      () => _tag = _tag == t ? null : t,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              if (rows.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 64),
-                    // 1.8.93：空页一层极淡暖色底光，卡片没铺满时也不至于死白。
-                    child: EmptyGlow(
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.menu_book_outlined,
-                              size: 48,
-                              color: scheme.outline,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
-                            const SizedBox(height: 12),
-                            if (all.isEmpty)
-                              AppFilledButton.icon(
-                                onPressed: () => _openEditor(),
-                                icon: const Icon(Icons.add),
-                                label: const Text('记第一道菜'),
-                              ),
-                          ],
-                        ),
+                if (pick != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      // 今日卡和下面的列表之间是"模块间距 32"，也就是卡片间距的
+                      // 2 倍——这一条是整页呼吸感的来源。
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        8,
+                        20,
+                        AppSpace.section,
+                      ),
+                      child: TodayCard(
+                        recipe: pick.recipe,
+                        reason: pick.reason,
+                        onOpen: () => _openDetail(pick.recipe),
+                        onCook: () => _openCook(pick.recipe),
                       ),
                     ),
                   ),
-                )
-              else
-                SliverPadding(
-                  // 卡片间距 12；底部留 96 给 FAB 让位。
-                  padding: const EdgeInsets.fromLTRB(
-                    20,
-                    0,
-                    20,
-                    AppSpace.listBottom,
-                  ),
-                  sliver: SliverList.builder(
-                    itemCount: listRows.length,
-                    itemBuilder: (context, idx) {
-                      final r = listRows[idx];
-                      final hasImage =
-                          r.imagePath != null && r.imagePath!.isNotEmpty;
-                      void onTap() => _openDetail(r);
-                      void onLong() => addRecipeToShopping(context, r);
-                      // 没拍过照的菜不硬撑一张 4:3 大图：那种"空图 + 中间一个
-                      // 小图标"的卡最像半成品。有图才给大图卡，没图用紧凑行
-                      // ——顺便也提醒"这道菜还差一张照片"。
-                      final card = (!searching && hasImage)
-                          ? RecipeCard(
-                              recipe: r,
-                              onTap: onTap,
-                              onLongPress: onLong,
-                            )
-                          : RecipeCompactTile(
-                              recipe: r,
-                              onTap: onTap,
-                              onLongPress: onLong,
-                            );
-                      // 只给首屏前四项错峰：再往下滚，列表项本来就一项一项
-                      // 进视野，再叠动画只会显得"加载卡顿"。
-                      return StaggeredEnter(
-                        index: idx,
-                        enabled: !_introDone && idx < 4,
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppSpace.cardGap,
-                          ),
-                          // 1.8.94：左滑露出「开始做」，不用先进详情再点一次。
-                          // 手势只在水平方向生效，竖直滚动仍归列表。
-                          child: SwipeActions(
-                            actionWidth: 96,
-                            action: const SwipeActionButton(
-                              icon: Icons.local_fire_department_outlined,
-                              label: '开始做',
-                            ),
-                            semanticLabel: '开始做 ' + r.name,
-                            onAction: () => _openCook(r),
-                            child: card,
+                if (rows.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 64),
+                      // 1.8.93：空页一层极淡暖色底光，卡片没铺满时也不至于死白。
+                      child: EmptyGlow(
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.menu_book_outlined,
+                                size: 48,
+                                color: scheme.outline,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
+                              const SizedBox(height: 12),
+                              if (all.isEmpty)
+                                AppFilledButton.icon(
+                                  onPressed: () => _openEditor(),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('记第一道菜'),
+                                ),
+                            ],
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    // 卡片间距 12；底部留 96 给 FAB 让位。
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      0,
+                      20,
+                      AppSpace.listBottom,
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: listRows.length,
+                      itemBuilder: (context, idx) {
+                        final r = listRows[idx];
+                        final hasImage =
+                            r.imagePath != null && r.imagePath!.isNotEmpty;
+                        void onTap() => _openDetail(r);
+                        void onLong() => addRecipeToShopping(context, r);
+                        // 没拍过照的菜不硬撑一张 4:3 大图：那种"空图 + 中间一个
+                        // 小图标"的卡最像半成品。有图才给大图卡，没图用紧凑行
+                        // ——顺便也提醒"这道菜还差一张照片"。
+                        final card = (!searching && hasImage)
+                            ? RecipeCard(
+                                recipe: r,
+                                onTap: onTap,
+                                onLongPress: onLong,
+                              )
+                            : RecipeCompactTile(
+                                recipe: r,
+                                onTap: onTap,
+                                onLongPress: onLong,
+                              );
+                        // 只给首屏前四项错峰：再往下滚，列表项本来就一项一项
+                        // 进视野，再叠动画只会显得"加载卡顿"。
+                        return StaggeredEnter(
+                          index: idx,
+                          enabled: !_introDone && idx < 4,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpace.cardGap,
+                            ),
+                            // 1.8.94：左滑露出「开始做」，不用先进详情再点一次。
+                            // 手势只在水平方向生效，竖直滚动仍归列表。
+                            child: SwipeActions(
+                              actionWidth: 96,
+                              action: const SwipeActionButton(
+                                icon: Icons.local_fire_department_outlined,
+                                label: '开始做',
+                              ),
+                              semanticLabel: '开始做 ' + r.name,
+                              onAction: () => _openCook(r),
+                              child: card,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
