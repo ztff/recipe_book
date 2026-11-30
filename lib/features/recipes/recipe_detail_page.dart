@@ -265,7 +265,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     detailSectionTitle(
                       context,
                       '食材',
-                      icon: Icons.egg_alt_outlined,
+                      // 「6 种」是个很有用的数字：备菜时一眼知道清单有多长。
+                      hint: d.ingredients.length.toString() + ' 种',
                       trailing: servingsStepper(
                         context,
                         shownServings: _shownServings,
@@ -275,41 +276,41 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                         onReset: () => setState(() => _servingsOverride = null),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     ...ingredientGroups(context, d, _shownServings),
-                    const SizedBox(height: 20),
-                    detailSectionTitle(
-                      context,
-                      '步骤',
-                      icon: Icons.format_list_numbered,
-                    ),
-                    const SizedBox(height: 8),
+                    // 1.8.90：模块之间统一 32（= 卡片间距 12 的近似两倍）。
+                    // 之前各段都是 20，用料和步骤看起来像同一块内容。
+                    const SizedBox(height: 32),
+                    detailSectionTitle(context, '步骤'),
+                    const SizedBox(height: 14),
                     ...stepTiles(context, d),
                     if (r.tips != null && r.tips!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      detailSectionTitle(
-                        context,
-                        '小贴士',
-                        icon: Icons.lightbulb_outline,
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 20),
+                      detailSectionTitle(context, '小贴士'),
+                      const SizedBox(height: 10),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
+                          // 贴士是一段"旁白"，用比纸再浅一档的底把它压成引文块，
+                          // 不用描边——描边一多整页就像表单。
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
                           r.tips!.trim(),
-                          style: Theme.of(context).textTheme.bodyMedium,
+                          style: TextStyle(
+                            fontSize: AppType.body,
+                            height: AppType.bodyHeight,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
                     if (d.logs.isNotEmpty) ...[
-                      const SizedBox(height: 20),
-                      detailSectionTitle(context, '做过的记录', icon: Icons.history),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 32),
+                      detailSectionTitle(context, '做过的记录'),
+                      const SizedBox(height: 10),
                       for (final log in d.logs.take(5))
                         cookLogTile(context, log),
                     ],

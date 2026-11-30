@@ -3,6 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
+import '../../core/design_tokens.dart';
 import '../../core/paths.dart';
 import '../../data/image_store.dart';
 import '../../widgets/photo_viewer.dart';
@@ -21,14 +22,38 @@ Widget detailSectionTitle(
   String text, {
   IconData? icon,
   Widget? trailing,
+  String? hint,
 }) {
+  final scheme = Theme.of(context).colorScheme;
+  // 1.8.90：去掉小节标题的焦糖图标。详情页一屏同时出现三个小节标题，
+  // 三个橙色小图标就等于三处强调色，直接顶掉"一屏最多两处"的配额；
+  // 标题靠字号（20）和字重（600）自己就立得住。
   return Row(
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
     children: [
-      if (icon != null) ...[
-        Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: 6),
+      Text(
+        text,
+        style: TextStyle(
+          fontSize: AppType.title,
+          height: 1.2,
+          fontWeight: AppType.titleWeight,
+          letterSpacing: -0.2,
+          color: scheme.onSurface,
+        ),
+      ),
+      if (hint != null) ...[
+        const SizedBox(width: 8),
+        Text(
+          hint,
+          style: TextStyle(
+            fontSize: AppType.label,
+            height: 1.2,
+            letterSpacing: 0.6,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
       ],
-      Text(text, style: Theme.of(context).textTheme.titleMedium),
       if (trailing != null) ...[const Spacer(), trailing],
     ],
   );
@@ -93,25 +118,47 @@ List<Widget> ingredientGroups(
     if (items.isEmpty) continue;
     widgets.add(
       Padding(
-        padding: const EdgeInsets.only(top: 10, bottom: 4),
+        padding: const EdgeInsets.only(top: 16, bottom: 6),
         child: Text(
           g,
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: Theme.of(context).colorScheme.primary),
+          // 1.8.90：分组名从焦糖色小标题改成灰字 Label。分组是"结构"不是
+          // "重点"——上色之后一屏出现三个橙色小标题，直接和主按钮抢注意力。
+          style: TextStyle(
+            fontSize: AppType.label,
+            height: 1.2,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 1.2,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
     for (final i in items) {
       widgets.add(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          // 行距 12（上下各 6），不用分割线——分隔线是表格的语法，
+          // 菜谱的用料要读成"一段话"。
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
-              Expanded(child: Text(i.name)),
+              Expanded(
+                child: Text(
+                  i.name,
+                  style: TextStyle(
+                    fontSize: AppType.body,
+                    height: 1.4,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
               Text(
                 scaledQtyText(i.qty, i.unit, d.recipe.servings, shownServings),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: TextStyle(
+                  fontSize: AppType.body,
+                  height: 1.4,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -144,30 +191,36 @@ List<Widget> stepTiles(BuildContext context, RecipeDetail d) {
   return [
     for (var i = 0; i < d.steps.length; i++)
       Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        // 步骤之间 20：比用料行（12）松一档，读的时候能分清"这一步结束了"。
+        padding: const EdgeInsets.only(bottom: 20),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
+            // 1.8.90：编号从"焦糖色实心圆"改成"灰数字 + 固定宽度"。
+            // 实心圆一屏出现七八个，就成了背景里的色块；编号的作用只是
+            // 让人数到第几步，不需要被看见。
+            SizedBox(
+              width: 20,
               child: Text(
                 (i + 1).toString(),
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: scheme.onPrimaryContainer),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: AppType.label,
+                  height: 1.55,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.6,
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(d.steps[i].text, style: const TextStyle(height: 1.45)),
+                  // 正文 Body 15 / 1.55；超过 4 行先收起，点"展开"看全。
+                  _StepText(text: d.steps[i].text),
                   if (d.steps[i].imagePath != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -178,7 +231,7 @@ List<Widget> stepTiles(BuildContext context, RecipeDetail d) {
                           caption: '第 ' + (i + 1).toString() + ' 步',
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                           child: Image.file(
                             imageFile(d.steps[i].imagePath!),
                             width: double.infinity,
@@ -191,19 +244,24 @@ List<Widget> stepTiles(BuildContext context, RecipeDetail d) {
                     ),
                   if (d.steps[i].timerSeconds != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: 6),
                       child: Row(
                         children: [
                           Icon(
                             Icons.timer_outlined,
                             size: 14,
-                            color: scheme.primary,
+                            color: scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             fmtDuration(d.steps[i].timerSeconds!),
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(color: scheme.primary),
+                            style: TextStyle(
+                              fontSize: AppType.label,
+                              height: 1.2,
+                              letterSpacing: 0.6,
+                              color: scheme.onSurfaceVariant,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ],
                       ),
@@ -257,4 +315,73 @@ String fmtDuration(int sec) {
   final m = sec ~/ 60;
   final s = sec % 60;
   return m.toString().padLeft(2, '0') + ':' + s.toString().padLeft(2, '0');
+}
+
+
+
+/// 一步的正文：默认最多 4 行，超出收成省略号 + 「展开全文」。
+///
+/// 为什么要收：本地菜谱里"步骤"经常是整段抄下来的（一行一百多字），
+/// 详情页一屏就被第一步占满，后面的步骤要滑三屏才看到——违背"实用优先"。
+class _StepText extends StatefulWidget {
+  const _StepText({required this.text});
+  final String text;
+
+  @override
+  State<_StepText> createState() => _StepTextState();
+}
+
+class _StepTextState extends State<_StepText> {
+  static const int _maxLines = 4;
+
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      fontSize: AppType.body,
+      height: AppType.bodyHeight,
+      color: scheme.onSurface,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 先量一遍：没超过 4 行就不显示「展开」，省掉一个无用的入口。
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          maxLines: _maxLines,
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: constraints.maxWidth);
+        final clipped = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.text,
+              style: style,
+              maxLines: _open ? null : _maxLines,
+              overflow: _open ? null : TextOverflow.ellipsis,
+            ),
+            if (clipped || _open)
+              GestureDetector(
+                onTap: () => setState(() => _open = !_open),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _open ? '收起' : '展开全文',
+                    style: TextStyle(
+                      fontSize: AppType.label,
+                      height: 1.2,
+                      letterSpacing: 0.6,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
