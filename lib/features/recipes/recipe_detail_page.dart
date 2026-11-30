@@ -462,6 +462,51 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
           )
         else
           ColoredBox(color: surface),
+        // 1.8.95：封面上的两处光。都不新增元素，只改这张图的"材质"——
+        // 1) 进光：左上到右下的暖白，照片不再像贴在图框里，像有窗光斜进来；
+        // 2) 暗角：四角压暗，视线收回菜上。
+        // 收起进度 t 越高，封面正滑到玻璃底下，两处光跟着淡出，不给玻璃添脏。
+        if (imagePath != null && t < 1)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        stops: const [0, 0.55, 1],
+                        colors: [
+                          const Color(0xFFFFF1DC)
+                              .withValues(alpha: 0.08 * (1 - t)),
+                          const Color(0xFFFFF1DC)
+                              .withValues(alpha: 0.03 * (1 - t)),
+                          const Color(0xFFFFF1DC).withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        // radius 是相对"短边"的比例：0.9 让四角到 7% 左右，
+                        // 1.15 时角上只有 1%，等于没压（实测）。
+                        radius: 0.9,
+                        stops: const [0.45, 1],
+                        colors: [
+                          const Color(0xFF1A1208).withValues(alpha: 0),
+                          const Color(0xFF1A1208)
+                              .withValues(alpha: 0.12 * (1 - t)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         // 收起进度越高，这条越接近实底面色。
         // 1.8.2：收到只剩顶栏时改成毛玻璃——此时封面图正从这条下面滑过去，
         // 模糊能看见；展开状态下（t≈0）不加，否则等于把封面自己糊掉。

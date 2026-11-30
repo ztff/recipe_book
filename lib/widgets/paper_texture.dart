@@ -3,15 +3,16 @@ import 'dart:ui' as ui;
 
 import '../platform/material_bridge.dart';
 
-/// 页面底纹：暖纸色 + 3% 纸纹（1.8.92 / 框架 §9「一处纸纹」）。
+/// 页面底纹：暖纸色 + 纸纤维（1.8.95 重做，框架 §9「一处纸纹」）。
 ///
-/// 全站底色原来是纯色 `#FFFCF8`，大屏上看起来像一张塑料膜；铺一层极浅的
-/// 噪点之后才有"纸"的颗粒感。做法是不打包图片：按 2.5px 的网格撒点、
-/// 位置由固定种子决定，所以每次画出来都一样（不会闪），也不会随字号/主题
-/// 刷新而变。点本身透明度 3%，只够让人"觉得有东西"，看不出点点。
+/// 1.8.92 那版是按 2.5px 网格撒 3% 的点，远看是均匀噪点、近看还是"点点"；
+/// 1080 宽的手机上要撒十几万个点，既不像纸也不便宜。这版换成一张
+/// `shaders/paper.frag`：横向拉长的值噪声当纸浆纤维，再叠一层极低频的
+/// 厚薄不均。全静态——shader 里没有任何时间 uniform，所以每次画出来一模一样，
+/// 不会闪，也不违反 §8「不做循环动画」。
 ///
-/// 只铺在页面底色上：卡片、弹层、顶栏都是不透明色，压在它上面仍然是纯色，
-/// 满足"卡片保持纯净"。
+/// 加载失败（测试环境没有 shader bundle、或个别机型不支持）就静默退回
+/// 1.8.92 的点阵画家，界面不会因此变空。
 class PaperTexture extends StatefulWidget {
   const PaperTexture({super.key});
 
@@ -20,22 +21,89 @@ class PaperTexture extends StatefulWidget {
 }
 
 class _PaperTextureState extends State<PaperTexture> {
+  /// 进程内只编译一次；第二次进页面直接用。
+  static ui.FragmentProgram? _program;
+  static bool _broken = false;
+
+  ui.FragmentShader? _shader;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_broken) return;
+    try {
+      _program ??= await ui.FragmentProgram.fromAsset('shaders/paper.frag');
+      if (!mounted) return;
+      setState(() => _shader = _program!.fragmentShader());
+    } catch (_) {
+      // 拿不到就退回点阵，不让底纹变成纯色；标记一下，别每次重建都再试。
+      _broken = true;
+      if (mounted) setState(() => _shader = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final shader = _shader;
     return ColoredBox(
       color: scheme.surface,
       child: CustomPaint(
-        painter: _PaperPainter(
-          // 浅色主题用墨色点、深色主题用暖白点，都是 3% 透明度。
-          color: scheme.onSurface.withValues(alpha: 0.03),
-        ),
+        painter: shader == null
+            ? _PaperPainter(
+                // 浅色主题用墨色点、深色主题用暖白点，都是 3% 透明度。
+                color: scheme.onSurface.withValues(alpha: 0.03),
+              )
+            : _PaperFiberPainter(
+                shader: shader,
+                ink: scheme.onSurface,
+                pixelRatio: MediaQuery.devicePixelRatioOf(context),
+              ),
         size: Size.infinite,
       ),
     );
   }
 }
 
+/// 纸纤维：一个全屏 rect，交给 shader 算（一次 draw call）。
+class _PaperFiberPainter extends CustomPainter {
+  _PaperFiberPainter({
+    required this.shader,
+    required this.ink,
+    required this.pixelRatio,
+  });
+
+  final ui.FragmentShader shader;
+  final Color ink;
+  final double pixelRatio;
+
+  /// 墨色最多落 3.5%——跟 1.8.92 的 3% 点同量级，但它是连续的纤维面，
+  /// 所以不显得"点点"，只让人觉得纸有厚度。
+  static const double _strength = 0.040;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    // FlutterFragCoord 是物理像素，尺寸也按物理像素给，纤维粗细才不随 DPR 变。
+    shader.setFloat(0, size.width * pixelRatio);
+    shader.setFloat(1, size.height * pixelRatio);
+    shader.setFloat(2, ink.r);
+    shader.setFloat(3, ink.g);
+    shader.setFloat(4, ink.b);
+    shader.setFloat(5, _strength);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(_PaperFiberPainter old) =>
+      old.ink != ink || old.pixelRatio != pixelRatio;
+}
+
+/// 1.8.92 的点阵纸纹，现在只当 shader 不可用时的兜底。
 class _PaperPainter extends CustomPainter {
   _PaperPainter({required this.color});
 

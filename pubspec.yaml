@@ -18,7 +18,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.8.94+104
+version: 1.8.95+105
 
 environment:
   sdk: ^3.13.7
@@ -72,6 +72,11 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # 1.8.95：纸纤维的片段着色器。静态、无 uniform 动画，只为把网格点纸纹换成
+  # 真纤维；编译在 build 时完成，不打包图片。
+  shaders:
+    - shaders/paper.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:
