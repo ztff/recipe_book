@@ -26,6 +26,67 @@ final M3ETypeScale appTypeScaleEmphasized = M3ETypeScale.emphasized();
 TextStyle appTypeEmphasized(M3ETypeRole role) =>
     appTypeScaleEmphasized.roleStyle(role);
 
+/// 手工校准的角色色（1.8.7「质感」轮）。
+///
+/// 起因：`fromSeed` + expressive 变体会把一颗橙色种子摊成好几套互不相干的
+/// 色相——FAB 是淡紫（primaryContainer）、选中的胶囊是浅绿
+/// （secondaryContainer）、主色是橙，一屏三种颜色各说各话，看着像素材拼的。
+///
+/// 这里只覆盖真正决定观感的那十几个角色，收敛成「暖白纸面 + 墨色字 +
+/// 一点焦糖橙」：纸面留一点点暖，卡片比纸面更白，强调实底（FAB、选中的
+/// 胶囊、做过几次那个小标）一律走墨色，全屏饱和色只剩下主操作那一处。
+///
+/// 种子色仍然参与（六个主题色仍然能换），只是不再由它决定整张色板——
+/// 换了种子之后是"暖色的深度不同"，而不是"整个 App 换个色系"。
+ColorScheme appColorScheme(Brightness brightness, Color seed) {
+  final base = ColorScheme.fromSeed(
+    seedColor: seed,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.expressive,
+  );
+  final light = brightness == Brightness.light;
+  // 强调色底：浅色下用墨棕，深色下反过来用米白，两种都只占很小面积。
+  final ink = light ? const Color(0xFF241A13) : const Color(0xFFF3EADF);
+  final onInk = light ? const Color(0xFFFDF4EA) : const Color(0xFF201811);
+  return base.copyWith(
+    surface: light ? const Color(0xFFFFFCF8) : const Color(0xFF14100C),
+    surfaceContainerLowest: light
+        ? const Color(0xFFFFFFFF)
+        : const Color(0xFF0E0B08),
+    surfaceContainerLow: light
+        ? const Color(0xFFFBF6F0)
+        : const Color(0xFF1B1612),
+    surfaceContainer: light
+        ? const Color(0xFFF7F1E9)
+        : const Color(0xFF201A15),
+    surfaceContainerHigh: light
+        ? const Color(0xFFF2EAE1)
+        : const Color(0xFF282119),
+    surfaceContainerHighest: light
+        ? const Color(0xFFECE2D7)
+        : const Color(0xFF302820),
+    onSurface: ink,
+    onSurfaceVariant: light
+        ? const Color(0xFF7A6A5C)
+        : const Color(0xFFAC9B8B),
+    outline: light ? const Color(0xFFB3A093) : const Color(0xFF6F5F51),
+    outlineVariant: light
+        ? const Color(0xFFE5D8CA)
+        : const Color(0xFF3B322A),
+    primary: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),
+    onPrimary: light ? const Color(0xFFFFF8F2) : const Color(0xFF3A1B08),
+    primaryContainer: ink,
+    onPrimaryContainer: onInk,
+    secondary: light ? const Color(0xFF6F5B4B) : const Color(0xFFDCC6B3),
+    onSecondary: light ? const Color(0xFFFFF8F2) : const Color(0xFF3A291C),
+    secondaryContainer: ink,
+    onSecondaryContainer: onInk,
+    tertiary: light ? const Color(0xFF6C7A57) : const Color(0xFFB9C7A3),
+    onTertiary: light ? const Color(0xFFFFFFFF) : const Color(0xFF243016),
+    surfaceTint: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),
+  );
+}
+
 /// Material 侧的主题。
 ///
 /// 1.7.39 起里面的数值都取自 [design_tokens]，不再就地写 magic number；
@@ -34,13 +95,9 @@ ThemeData buildTheme(
   Brightness brightness, {
   Color seed = const Color(0xFFD2601A),
 }) {
-  // Material 与 M3E 用同一个 expressive 配色变体，避免两套树的角色色漂移
+  // Material 与 M3E 用同一张色板，避免两套树的角色色漂移
   // （同一页里混着 Material 底栏和 M3E 按钮时最明显）。
-  final scheme = ColorScheme.fromSeed(
-    seedColor: seed,
-    brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.expressive,
-  );
+  final scheme = appColorScheme(brightness, seed);
   return ThemeData(
     colorScheme: scheme,
     // 排版整条链交给 M3E 的 15 档：页面里 `textTheme.titleMedium` 这类写法
@@ -80,19 +137,31 @@ M3EThemeData buildExpressiveTheme(
   final cached = _expressiveCache[key];
   if (cached != null) return cached;
 
-  final base = ColorScheme.fromSeed(
-    seedColor: seed,
-    brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.expressive,
-  );
+  final base = appColorScheme(brightness, seed);
   final data = M3EThemeData(
     colorScheme: M3EColorScheme.fromColorScheme(base),
     typography: M3ETypography.material3(),
+    // 1.8.7：列表项不要自带那层「分段式容器」。M3E 默认给每行套一个 16dp 外圆
+    // 的底色块，行挨着行的时候，左右两边缘的圆角会在视觉上留下两根竖着的短线
+    // （统计页「最常做」那一组最容易看见，像没画完的框）。行本身保持透明、
+    // 让外面那张卡片当底，是更干净的一套。
+    listTheme: const M3EListTheme(
+      item: M3EListItemTheme(style: M3EListStyle.standard),
+    ),
     // 卡片的三级高度（1.9 P1）：静止平铺，悬停抬一档，按下抬到 L2。
     // M3E 默认按下是 level0——按下去只有一层淡淡的状态色，厚度没有变化，
     // 摸起来"像贴纸"。给按下补一点真实高度，是这一版手感的主要来源；
     // 抬起/落回都由卡片自己的 animationDuration 走，不用额外写动画。
-    cardTheme: const M3ECardTheme(
+    cardTheme: M3ECardTheme(
+      // 1.8.7：卡片默认色从「surfaceContainerHighest 一大块米色」改成
+      // 「比纸面更白的一张纸」（深色下反过来比底色亮一档），边界交给调用点
+      // 那一根发丝线。见 AppCard 的默认描边。
+      filledContainerColor: brightness == Brightness.light
+          ? base.surfaceContainerLowest
+          : base.surfaceContainerLow,
+      elevatedContainerColor: brightness == Brightness.light
+          ? base.surfaceContainerLowest
+          : base.surfaceContainerLow,
       filledElevation: M3EElevation.level0,
       filledHoverElevation: M3EElevation.level1,
       filledPressedElevation: M3EElevation.level2,

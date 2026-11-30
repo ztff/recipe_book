@@ -41,9 +41,8 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Widget _body(BuildContext context, StatsSummary s) {
-    final scheme = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       children: [
         IntrinsicHeight(
           child: Row(
@@ -54,7 +53,7 @@ class _StatsPageState extends State<StatsPage> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,10 +68,9 @@ class _StatsPageState extends State<StatsPage> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        Text('最常做', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 28),
+        _sectionTitle(context, '最常做'),
         AppCard(
-          color: scheme.surfaceContainerLow,
           child: s.topRecipes.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(20),
@@ -89,10 +87,9 @@ class _StatsPageState extends State<StatsPage> {
                   ],
                 ),
         ),
-        const SizedBox(height: 20),
-        Text('最近记录', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 24),
+        _sectionTitle(context, '最近记录'),
         AppCard(
-          color: scheme.surfaceContainerLow,
           child: s.recentCooks.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(20),
@@ -121,6 +118,24 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
+  /// 小节标题：比正文小一号、但拉开字距并转成次要色——像杂志的栏目标签，
+  /// 而不是又来一个大标题跟卡片抢注意力。
+  Widget _sectionTitle(BuildContext context, String text) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: 13,
+          letterSpacing: 1.4,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
   Widget _cell(
     BuildContext context,
     String label,
@@ -131,7 +146,6 @@ class _StatsPageState extends State<StatsPage> {
     final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: AppCard(
-        color: scheme.surfaceContainerLow,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 18),
           child: Column(
@@ -140,12 +154,20 @@ class _StatsPageState extends State<StatsPage> {
                 value: value,
                 decimals: decimals,
                 suffix: suffix,
-                style: appTypeEmphasized(
-                  M3ETypeRole.headlineSmall,
-                ).copyWith(color: scheme.primary),
+                // 等宽数字：滚动的时候位数不会左右抖。
+                style: appTypeEmphasized(M3ETypeRole.headlineSmall).copyWith(
+                  color: scheme.primary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
               const SizedBox(height: 4),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  letterSpacing: 0.4,
+                ),
+              ),
             ],
           ),
         ),

@@ -21,14 +21,23 @@ M3EAppBar appTopBar(
   M3EAppBarVariant variant = M3EAppBarVariant.small,
   Widget? leading,
   double? toolbarHeight,
+  TextStyle? titleStyle,
+  /// 双行大标题栏（滚动时自己收回单行）。大标题要占的位置它自带，
+  /// 调用点不用再折腾 toolbarHeight。
+  bool large = false,
 }) {
   final bool canPop = back && Navigator.of(context).canPop();
   return M3EAppBar.top(
-    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    title: Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: titleStyle,
+    ),
     subtitleText: subtitle,
     actions: actions.isEmpty ? null : actions,
     centerTitle: centerTitle,
-    variant: variant,
+    variant: large ? M3EAppBarVariant.mediumFlexible : variant,
     toolbarHeight: toolbarHeight,
     leading: leading ??
         (canPop

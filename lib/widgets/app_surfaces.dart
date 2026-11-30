@@ -44,13 +44,25 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // 兼容层：全站有十几处历史上显式传了 `color: surfaceContainerLow`。
+    // 1.8.7 把卡片默认色抬成「纸白」，这些旧值统一按默认处理——否则屏幕上
+    // 一半是白纸卡、一半是米色卡，比原来的统一米色更难看。
+    final Color? resolved = color == scheme.surfaceContainerLow ? null : color;
     final card = M3ECard(
       variant: M3ECardVariant.filled,
-      color: color,
+      color: resolved,
       elevation: elevation,
       clipBehavior: clipBehavior,
       borderRadius: BorderRadius.circular(borderRadius ?? AppRadius.card),
-      border: border,
+      // 1.8.7：卡片和纸面只差一点点明度，全靠这根发丝线立住边界。
+      // 调用点自己传了描边就听调用点的。
+      border:
+          border ??
+          BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.8),
+            width: 1,
+          ),
       // Material 的 Card 自己不占内边距，内容都是调用点自己套 Padding。
       // M3E 默认会加一圈内边距，这里归零，否则像选菜卡片这种算好高度的
       // 内容会溢出来。

@@ -175,17 +175,35 @@ class _HomeShellState extends State<HomeShell> {
               index: index,
               child: IndexedStack(index: index, children: pages),
             ),
-            bottomNavigationBar: M3ENavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: (i) => setState(() => _current = order[i]),
-              destinations: [
-                for (final p in order)
-                  M3ENavigationBarDestination(
-                    icon: Icon(navPageIcon(p)),
-                    selectedIcon: Icon(navPageSelectedIcon(p)),
-                    label: navPageLabel(p),
+            bottomNavigationBar: DecoratedBox(
+              // 1.8.7：底栏从"比纸深一档的米色带"改成和纸面同色 + 一根发丝顶线。
+              // 米色带把屏幕切成上下两块，同色之后导航栏像是浮在内容上，
+              // 只有那一根线在划边界。
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+                    width: 1,
                   ),
-              ],
+                ),
+              ),
+              child: M3ENavigationBar(
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                selectedIndex: index,
+                onDestinationSelected: (i) =>
+                    setState(() => _current = order[i]),
+                destinations: [
+                  for (final p in order)
+                    M3ENavigationBarDestination(
+                      icon: Icon(navPageIcon(p)),
+                      selectedIcon: Icon(navPageSelectedIcon(p)),
+                      label: navPageLabel(p),
+                    ),
+                ],
+              ),
             ),
           ),
           );

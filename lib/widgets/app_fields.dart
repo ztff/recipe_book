@@ -96,22 +96,23 @@ class AppTextField extends StatelessWidget {
     final theme = M3ETextFieldTheme(
       containerHeight: appFieldHeight(context),
       verticalPadding: 8 * scale,
-      filledShape: BorderRadius.circular(borderless ? 0 : AppRadius.control),
-      outlinedShape: BorderRadius.circular(AppRadius.control),
+      // 1.8.7：圆角从 12 放到 16。
+      filledShape: BorderRadius.circular(AppRadius.field),
+      outlinedShape: BorderRadius.circular(AppRadius.field),
       activeIndicatorWidth: 0,
       focusActiveIndicatorWidth: 0,
       colors: M3ETextFieldColorTheme(
-        containerColor: WidgetStatePropertyAll<Color?>(
-          borderless
-              ? Colors.transparent
-              : (tint ?? scheme.surfaceContainerHighest),
+        // 底色不再由输入框自己画：统一交给外面那层「白纸 + 发丝边」，
+        // 输入框这层保持透明，看起来才和卡片是同一套材质。
+        containerColor: const WidgetStatePropertyAll<Color?>(
+          Colors.transparent,
         ),
         activeIndicatorColor: const WidgetStatePropertyAll<Color?>(
           Colors.transparent,
         ),
       ),
     );
-    return M3ETextField(
+    final field = M3ETextField(
       theme: theme,
       controller: controller,
       focusNode: focusNode,
@@ -133,6 +134,18 @@ class AppTextField extends StatelessWidget {
       obscureText: obscureText,
       textInputAction: textInputAction,
       variant: variant,
+    );
+    if (borderless) return field;
+    return Container(
+      decoration: BoxDecoration(
+        color: tint ?? scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.9),
+          width: 1,
+        ),
+      ),
+      child: field,
     );
   }
 }

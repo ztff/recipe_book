@@ -165,10 +165,23 @@ class _RecipeListPageState extends State<RecipeListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: appTopBar(
         context,
         title: '我的食谱',
+        // 1.8.7：首页标题从 22 提到 30、字距收到 -0.8。这一屏的"大标题"是
+        // 整页唯一的视觉落点，之前它和卡片标题只差 5 号，整页平得像表格。
+        titleStyle: TextStyle(
+          fontSize: 30,
+          height: 1.1,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.8,
+          color: scheme.onSurface,
+        ),
+        // 30 号字塞进 64 的单行栏会顶到状态栏，直接换成 M3E 的双行大标题栏
+        // （112dp，滚动时自己收回单行），大标题有它该占的高度。
+        large: true,
         // tab 根页永远没有上一层可退，别按 canPop 判断（1.7.42 实测出现过
         // 首页顶栏冒出返回键、点了没反应）。
         back: false,
@@ -214,7 +227,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                // 1.8.7：屏边距 12 → 20，和列表左右边界对齐，整页一条竖线。
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
                 child: AppTextField(
                   controller: _searchCtrl,
                   focusNode: _searchFocus,
@@ -233,13 +247,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
                 ),
               ),
               SizedBox(
-                height: 46,
+                height: 48,
                 child: AppEdgeFade(
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      horizontal: 20,
+                      vertical: 8,
                     ),
                     children: [
                       AppFilterChip(
@@ -279,11 +293,11 @@ class _RecipeListPageState extends State<RecipeListPage> {
               ),
               if (_allTags.isNotEmpty)
                 SizedBox(
-                  height: 42,
+                  height: 44,
                   child: AppEdgeFade(
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                       children: [
                         for (final t in _allTags) ...[
                           AppFilterChip(
@@ -322,9 +336,10 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                        // 卡片间距 8 → 12：拉开之后每张卡才独立成"一张纸"。
+                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 96),
                         itemCount: rows.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (context, i) {
                           final r = rows[i];
                           // 只给首屏前四项错峰：再往下滚，列表项本来就一项一项

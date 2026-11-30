@@ -17,7 +17,10 @@ abstract final class AppSpace {
   static const double xxl = 32;
 
   /// 页面左右留白统一用它，别再用 12 或 20。
-  static const double page = 16;
+  ///
+  /// 1.8.7 从 16 收到 20：16 的时候左右两条边距和内容之间的缝隙一样宽，
+  /// 整页看不出「边界」，加宽到 20 之后正文才明显被"放进纸上"。
+  static const double page = 20;
 
   /// 列表最后一项离底栏的距离（原来各处 24/32 混用）。
   static const double pageBottom = 32;
@@ -27,6 +30,9 @@ abstract final class AppSpace {
 abstract final class AppRadius {
   /// 输入框、按钮、chip 这类控件。
   static const double control = 12;
+
+  /// 输入框专用：比控件再圆一点，摸起来像一块软底的输入槽。
+  static const double field = 16;
 
   /// 卡片、列表项容器。
   static const double card = 20;
