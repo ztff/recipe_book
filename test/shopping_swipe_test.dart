@@ -23,7 +23,10 @@ void main() {
   });
   setUp(() => db.wipeAll());
 
-  Future<void> pumpList(WidgetTester tester) async {
+  Future<void> pumpList(
+    WidgetTester tester, {
+    Brightness brightness = Brightness.light,
+  }) async {
     tester.view.physicalSize = const Size(1200, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -33,7 +36,7 @@ void main() {
     ]);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildTheme(Brightness.light),
+        theme: buildTheme(brightness),
         home: const ShoppingPage(),
       ),
     );
@@ -64,18 +67,44 @@ void main() {
     expect(_byTip('改数量'), findsNWidgets(2), reason: '每行只留铅笔');
   });
 
-  testWidgets('行自带不透明底，才不会把底下的动作块透出来', (tester) async {
+  testWidgets('行自带不透明底，深浅两态都跟卡片同一档', (tester) async {
+    // 亮色和深色各摆一遍：底色必须等于 cardSurface（卡片 filled 的那一档）。
+    // 1.8.99 写死了亮色那档，深色下比卡片暗两级，整张清单成了横条纹。
+    for (final b in [Brightness.light, Brightness.dark]) {
+      await pumpList(tester, brightness: b);
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(of: rowOf('猪肋排'), matching: find.byType(DecoratedBox))
+            .first,
+      );
+      final color = (box.decoration as BoxDecoration).color;
+      expect(
+        color,
+        cardSurface(buildTheme(b).colorScheme, b),
+        reason: '${b.name} 下行底要跟卡片同色，否则会露出深色横带',
+      );
+    }
+  });
+
+  testWidgets('删掉勾过的那行再撤销，勾和已买量一起回来', (tester) async {
     await pumpList(tester);
-    final box = tester.widget<DecoratedBox>(
-      find.descendant(of: rowOf('猪肋排'), matching: find.byType(DecoratedBox)).first,
+    final ribs = db.shoppingItems().firstWhere((s) => s.name == '猪肋排');
+    db.toggleShopping(ribs.id, true);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('猪肋排'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: rowOf('猪肋排'), matching: find.text('删掉')),
     );
-    final color = (box.decoration as BoxDecoration).color;
-    // 1.8.7 起 AppCard 的 filled 默认色就是 surfaceContainerLowest，
-    // 行铺同色才看不出拼接（透明的话整行会被 primaryContainer 染成墨块）。
-    expect(
-      color,
-      buildTheme(Brightness.light).colorScheme.surfaceContainerLowest,
-    );
+    await tester.pumpAndSettle();
+    expect(db.shoppingItems().any((s) => s.name == '猪肋排'), isFalse);
+
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    final back = db.shoppingItems().firstWhere((s) => s.name == '猪肋排');
+    expect(back.checked, isTrue, reason: '撤销回来还得是「买过了」');
+    expect(back.boughtQty, 500, reason: '已买量也要回来，不然会重复买');
   });
 
   testWidgets('左滑露出「删掉」，点它删掉这一行', (tester) async {

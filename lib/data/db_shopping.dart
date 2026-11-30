@@ -224,10 +224,15 @@ int addShoppingItem({
   double? qty,
   String? unit,
   int group = 0,
+  /// 1.8.100：撤销删除时要把「勾了没」「买了多少」一起放回去，
+  /// 只补名字和数量会把已经买过的那条变成没买。
+  bool checked = false,
+  double? boughtQty,
 }) {
   raw.execute(
-    'INSERT INTO shopping_items (name, qty, unit, checked, sort_group) VALUES (?,?,?,0,?)',
-    [name, qty, unit, group],
+    'INSERT INTO shopping_items (name, qty, unit, checked, sort_group, bought_qty) '
+    'VALUES (?,?,?,?,?,?)',
+    [name, qty, unit, checked ? 1 : 0, group, boughtQty],
   );
   final id = raw.lastInsertRowId;
   ping();

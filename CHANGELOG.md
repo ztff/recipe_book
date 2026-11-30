@@ -3,6 +3,22 @@
 本文件按版本倒序记录每次发版的内容。发布到 GitHub Releases 时，
 对应版本的条目会作为发布说明正文（编号列表）。
 
+## 1.8.100
+
+查了一遍 bug，修两个。
+
+1. **深色下清单行比卡片暗两级**（1.8.99 引入）：行底色写死了亮色那一档
+   `surfaceContainerLowest`，深色里卡片是 `surfaceContainerLow`，于是每行都成了
+   一条深色横带。抽了个 `cardSurface(scheme, brightness)` 当唯一出处，
+   主题和清单行都调它——以后不用再记"到底哪一档"
+2. **撤销删除会丢"已买"**：删掉一条勾过的料再点撤销，回来的那条变回没勾、
+   已买量也丢了（逛超市会重复买）。`addShoppingItem` 补了 `checked` / `boughtQty`
+   两个可选参数，撤销时原样放回
+3. 新增 `test/ui_stress_test.dart`：320dp 窄屏 + 135% 字号把六个根页各摆一遍，
+   抓 RenderFlex 溢出（这次扫下来是干净的）
+4. `shopping_swipe_test` 补两条：行底深浅两态都要等于 `cardSurface`、
+   删掉勾过的那行再撤销勾和已买量都在
+
 ## 1.8.99
 
 清单行的删除挪到左滑（方案 B3）。

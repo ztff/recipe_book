@@ -124,6 +124,16 @@ ThemeData buildTheme(
   );
 }
 
+/// 卡片底色（1.8.7 起）：亮色比纸面更白一档，深色比纸面亮一档。
+///
+/// 卡片、`AppCard`、以及任何"要贴在卡片里假装没底"的裸行都得用同一档——
+/// 1.8.99 清单行偷懒写死 `surfaceContainerLowest`，深色下比卡片暗两级，
+/// 一眼就能看出七条深色横带（1.8.100 修）。要跟卡片同色就调这个，别手写。
+Color cardSurface(ColorScheme scheme, Brightness brightness) =>
+    brightness == Brightness.light
+    ? scheme.surfaceContainerLowest
+    : scheme.surfaceContainerLow;
+
 /// Material 3 Expressive 侧的主题（1.7.39 起全量换的新观感）。
 ///
 /// 用的是 expressive 的配色变体——同一颗种子色会生成更饱和的一套角色色，
@@ -158,12 +168,8 @@ M3EThemeData buildExpressiveTheme(
       // 1.8.7：卡片默认色从「surfaceContainerHighest 一大块米色」改成
       // 「比纸面更白的一张纸」（深色下反过来比底色亮一档），边界交给调用点
       // 那一根发丝线。见 AppCard 的默认描边。
-      filledContainerColor: brightness == Brightness.light
-          ? base.surfaceContainerLowest
-          : base.surfaceContainerLow,
-      elevatedContainerColor: brightness == Brightness.light
-          ? base.surfaceContainerLowest
-          : base.surfaceContainerLow,
+      filledContainerColor: cardSurface(base, brightness),
+      elevatedContainerColor: cardSurface(base, brightness),
       filledElevation: M3EElevation.level0,
       filledHoverElevation: M3EElevation.level1,
       filledPressedElevation: M3EElevation.level2,

@@ -129,11 +129,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
       '已删掉 ' + s.name,
       context: context,
       actionLabel: '撤销',
+      // 1.8.100：撤销要把「勾了没 / 买了多少」一起放回去。以前只补名字和数量，
+      // 已经勾掉的配料撤销回来变成没勾，逛超市会重复买。
       onAction: () => appDb.addShoppingItem(
         name: s.name,
         qty: s.qty,
         unit: s.unit,
         group: s.sortGroup,
+        checked: s.checked,
+        boughtQty: s.boughtQty,
       ),
     );
   }
@@ -531,8 +535,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
     // 行必须自带不透明底：SwipeActions 把 primaryContainer 铺在整行底下，
     // 卡片有底色挡着，清单行原来只有文字（transparent），底色一铺整行就成
     // 深墨块（1.8.99 模拟器第一次跑就是这样）。
-    // 颜色取 surfaceContainerLowest —— 1.8.7 起 AppCard 的 filled 默认色就是它，
-    // 行铺同色才看不出拼接。
+    // 颜色取 cardSurface —— 跟 AppCard / M3ECard filled 的默认底色同一档。
+    // 1.8.99 这里写死了 surfaceContainerLowest，深色下比卡片暗两级，
+    // 七条深色横带一眼看见（1.8.100 修）。
     return SwipeActions(
       actionWidth: 76,
       radius: 8,
@@ -545,7 +550,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       onAction: () => _deleteItem(s),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
+          color: cardSurface(scheme, Theme.of(context).brightness),
           borderRadius: BorderRadius.circular(8),
         ),
         child: AppTappable(
