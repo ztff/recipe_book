@@ -6,6 +6,9 @@
 比例、间距、字阶这些老规矩不动：`docs/ui-framework.md` 里的 AppType / AppSpace /
 AppRadius 与"页面层不直引 Material"仍然有效，下面每条都落在这套里。
 
+> **1.9.4 已发布本清单第 1 节四条**，实测数字见文末「实施记录」。第 2、3 节
+> 仍未做，第 5 节的"别做"依然有效。
+
 ---
 
 ## 1 硬伤：有截图证据，建议 1.9.4 一起清掉
@@ -122,8 +125,57 @@ tab bar，原因正是浮层与底栏视觉不统一、且挤占内容。我们 
 
 | 版本 | 内容 | 工时 |
 | --- | --- | --- |
-| **1.9.4** | 1.1 FAB 进顶栏 · 1.2 选菜 16:9 · 1.3 空态引导卡 · 1.4 头图 220.9 | ≈2 小时 |
+| **1.9.4** ✅ | 1.1 FAB 进顶栏 · 1.2 选菜 16:9 · 1.3 空态引导卡 · 1.4 头图 220.9 | 已完成 |
 | **1.9.5** | 3.1 chip 收口 + 3.2 卡片补数据（+1.3 的分布条） | ≈2 小时 |
 
 每版照旧：`pubspec` +1、`flutter analyze` 0 issue、`flutter test` 全绿（现基线 286）、
 出一个 arm64 测试包、配一张实机对比图。
+
+---
+
+## 7 实施记录（1.9.4，2026-11-30）
+
+四条都在 1080×2400 / density 2.75 的实机上验过，测试基线 286 → **290**。
+
+### 1.1 FAB → 顶栏（`recipe_list_page.dart`）
+
+顶栏 `actions` 前面加了 `AppIconButton(Icons.add, tooltip: '记一道菜')`，
+删掉 `floatingActionButton`。原来那颗扩展 FAB 实测 396×147px，常驻压在
+第三张卡「家常 · 35 分钟 · 适中」右半截上；撤掉后列表右下角干净了，
+顶栏两个图标（`+` / 排序）在 135% 字号下也不挤。
+
+### 1.2 选菜封面 16:11 → 16:9（`pick_tab_page.dart`）
+
+两处一起改，缺一处就会溢出：
+- 网格行高 `tileW * 11 / 16 + textRoom` → `tileW / kCoverAspect + textRoom`；
+- 卡内 `AspectRatio(aspectRatio: 16 / 11)` → `kCoverAspect`。
+
+实机实测：卡宽 490px，封面 337px → **276px**（差 61px/卡），两列同高，
+与列表卡同一个取景。`kCoverAspect` 仍是全站唯一出处。
+
+### 1.3 统计空态引导卡（`stats_page.dart` + 新 `widgets/dashed_panel.dart`）
+
+`totalCooks == 0` 时不再"矩阵卡 + 一句话"：矩阵卡下面接一块虚线卡
+（`DashedPanel`，自绘 2dp 短线 + 6/5 虚实比，不铺底色）——图标 + 标题 +
+一句「做完会有什么」+ 主按钮。
+- 有菜谱但没做过：「去做第一道菜」→ 切选菜页；
+- 连菜谱都没有：只留「记第一道菜」→ 切菜谱页。
+跳转走 `core/nav_intents.dart` 新增的 `pickTabRequests` / `recipesTabRequests`，
+由 `HomeShell` 统一切 tab（不新开一层路由）。
+
+### 1.4 详情头图 200 → 220.9dp（`recipe_detail_page.dart`）
+
+`_CoverHeaderDelegate` 的 `static const _cover = 200` 改成构造参数 `cover`，
+由外层按 `MediaQuery.width / kCoverAspect` 传入，上限 280dp（平板上按比例
+会到 337dp，一屏就被头图吃光）。
+
+实测同一道菜同一张封面：1.9.4 的 header 下沿在 818px（含状态栏与 56dp 顶栏），
+其中图区 **607px = 220.9dp**，正好等于屏宽 1080px ÷ 16/9。200dp 时代图区是
+550px，比 16:9 矮 57px（9%），`BoxFit.cover` 会把两侧多裁 9.4%。
+
+### 测试
+
+新增 `test/ui_194_test.dart` 4 条：顶栏有记菜按钮且 Scaffold 无 FAB、
+选菜网格所有 `AspectRatio` 等于 `kCoverAspect`、空态虚线卡存在且按钮让
+`pickTabRequests` +1、详情页头图高 = 屏宽 ÷ 16/9（392.7 → 220.9，容差 0.5dp）。
+

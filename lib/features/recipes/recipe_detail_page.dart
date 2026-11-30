@@ -165,6 +165,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                   ),
                   onEdit: _edit,
                   onDelete: _delete,
+                  // 16:9 反推：392.7dp 宽 → 220.9dp（原来写死 200，比比例矮 9%）。
+                  cover: (MediaQuery.sizeOf(context).width / kCoverAspect).clamp(
+                    0.0,
+                    280.0,
+                  ),
                   onCoverTap: hasImage
                       ? () => showPhotoViewer(
                           context,
@@ -395,6 +400,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.onShare,
     required this.onEdit,
     required this.onDelete,
+    required this.cover,
     this.onCoverTap,
     this.onLightBarChanged,
   });
@@ -412,19 +418,30 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onShare;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+
+  /// 1.9.4：封面高度按 `kCoverAspect`（16:9）从屏宽反推，不再写死 200。
+  ///
+  /// 200 是在 4:3 时代定的：那时 392.7dp 宽 ÷ 4:3 = 294.5，写 200 相当于
+  /// 已经裁过一道（图只露出 68%）。1.9.1 全站改成 16:9 之后，同样的 200
+  /// 变成"比比例更矮"，`BoxFit.cover` 又悄悄裁掉两侧 9.4%——同一张图在列表里
+  /// 和详情页里取景不一样。按屏宽算就永远等于列表的比例：392.7 ÷ 16/9 = 220.9。
+  ///
+  /// 上限 280：平板（≥600dp 宽）上按比例算会是 337+，头图一屏就占完了，
+  /// 详情页的第一屏应该给"名字 + 用时 + 份量"留位置。
+  final double cover;
+
   final VoidCallback? onCoverTap;
 
   /// 顶栏底色在「图」和「实底」之间切换时通知外层换状态栏图标色。
   final ValueChanged<bool>? onLightBarChanged;
 
   static const double _toolbar = 56;
-  static const double _cover = 200;
 
   @override
   double get minExtent => topInset + _toolbar;
 
   @override
-  double get maxExtent => minExtent + (imagePath == null ? 0 : _cover);
+  double get maxExtent => minExtent + (imagePath == null ? 0 : cover);
 
   @override
   Widget build(
@@ -620,6 +637,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
       old.onSurface != onSurface ||
       old.onSurfaceVariant != onSurfaceVariant ||
       old.outlineVariant != outlineVariant ||
+      old.cover != cover ||
       old.placeholder != placeholder;
 }
 

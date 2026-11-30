@@ -3,13 +3,16 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../platform/material_bridge.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/nav_intents.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
+import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/animated_number.dart';
+import '../../widgets/dashed_panel.dart';
 import '../../widgets/scroll_shade.dart';
 
 /// 做菜统计：一张 2×3 的矩阵卡，卡下一句总结。1.8.92（P4）。
@@ -54,6 +57,47 @@ class _StatsPageState extends State<StatsPage> {
     final scheme = Theme.of(context).colorScheme;
     final top = s.topRecipes.isEmpty ? null : s.topRecipes.first;
     final last = s.recentCooks.isEmpty ? null : s.recentCooks.first;
+    // 1.9.4：零记录时不再铺一张全是 0 的矩阵卡 + 一句话就完事（一屏 900+px
+    // 纸面，读起来像页面没加载完）。改成一块虚线引导卡：告诉用户这里将来会
+    // 有什么，并给一个能立刻做的动作。
+    //
+    // 一道菜都没有的时候连矩阵也不留——六格全是 0 + "—" 是纯噪音，
+    // 只留一块"记第一道菜"。
+    if (s.totalCooks == 0) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.page,
+          AppSpace.md,
+          AppSpace.page,
+          AppSpace.pageBottom,
+        ),
+        children: [
+          if (s.totalRecipes == 0)
+            _emptyGuide(
+              context,
+              title: '还没有菜谱',
+              body: '记下第一道菜，做完一次之后这里就开始有数：'
+                  '做过几次、平均几分、最常做的是哪道。',
+              action: '记第一道菜',
+              onPressed: requestRecipesTab,
+            )
+          else ...[
+            _statsMatrix(context, s, top, last),
+            const SizedBox(height: AppSpace.lg),
+            _emptyGuide(
+              context,
+              title: '还没有做过菜',
+              body: '这本已经记了 ' +
+                  s.totalRecipes.toString() +
+                  ' 道。挑一道做完，这里就开始有数：做过几次、'
+                      '平均几分、最常做的是哪道。',
+              action: '去做第一道菜',
+              onPressed: requestPickTab,
+            ),
+          ],
+        ],
+      );
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.page,
@@ -62,67 +106,7 @@ class _StatsPageState extends State<StatsPage> {
         AppSpace.pageBottom,
       ),
       children: [
-        AppCard(
-          color: scheme.surfaceContainerLow,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xl,
-              vertical: AppSpace.xl,
-            ),
-            child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _num(
-                      context,
-                      '菜谱',
-                      s.totalRecipes.toDouble(),
-                      suffix: ' 道',
-                    ),
-                    _num(context, '做过', s.totalCooks.toDouble(), suffix: ' 次'),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.xl),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _num(
-                      context,
-                      '做过的天',
-                      s.cookedDays.toDouble(),
-                      suffix: ' 天',
-                    ),
-                    _num(context, '平均分', s.averageRating, decimals: 1),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.xl),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _text(
-                      context,
-                      '最常做',
-                      top?.name,
-                      tail: top == null ? null : top.count.toString() + ' 次',
-                    ),
-                    _text(
-                      context,
-                      '最近做',
-                      last?.name,
-                      tail: last == null
-                          ? null
-                          : DateTime.fromMillisecondsSinceEpoch(last.at)
-                                .toLocal()
-                                .toString()
-                                .substring(5, 10),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+        _statsMatrix(context, s, top, last),
         Padding(
           padding: const EdgeInsets.only(
             top: AppSpace.lg,
@@ -145,6 +129,128 @@ class _StatsPageState extends State<StatsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 零记录时的引导卡：虚线框 + 一句话 + 一个可点的动作。
+  ///
+  /// 图标用 outline 色的线性图标（不是彩色的）：空态不该比内容更亮，
+  /// 它只是"占个位、指个方向"。
+  Widget _emptyGuide(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String action,
+    required VoidCallback onPressed,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return DashedPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.local_dining_outlined,
+            size: 24,
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: AppType.title,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            body,
+            style: TextStyle(
+              fontSize: AppType.caption,
+              height: 1.5,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          AppFilledButton.icon(
+            onPressed: onPressed,
+            icon: const Icon(Icons.restaurant_menu, size: 20),
+            label: Text(action),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 2×3 的矩阵卡。
+  Widget _statsMatrix(
+    BuildContext context,
+    StatsSummary s,
+    ({int id, String name, int count})? top,
+    ({int at, int? rating, String name})? last,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppCard(
+      color: scheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.xl,
+          vertical: AppSpace.xl,
+        ),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _num(
+                  context,
+                  '菜谱',
+                  s.totalRecipes.toDouble(),
+                  suffix: ' 道',
+                ),
+                _num(context, '做过', s.totalCooks.toDouble(), suffix: ' 次'),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xl),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _num(
+                  context,
+                  '做过的天',
+                  s.cookedDays.toDouble(),
+                  suffix: ' 天',
+                ),
+                _num(context, '平均分', s.averageRating, decimals: 1),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xl),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _text(
+                  context,
+                  '最常做',
+                  top?.name,
+                  tail: top == null ? null : top.count.toString() + ' 次',
+                ),
+                _text(
+                  context,
+                  '最近做',
+                  last?.name,
+                  tail: last == null
+                      ? null
+                      : DateTime.fromMillisecondsSinceEpoch(last.at)
+                            .toLocal()
+                            .toString()
+                            .substring(5, 10),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 

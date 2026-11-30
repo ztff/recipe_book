@@ -2,6 +2,7 @@
 import '../../platform/material_bridge.dart';
 
 import '../../core/nav_intents.dart';
+import '../../core/design_tokens.dart';
 import '../../data/image_store.dart';
 import '../../core/servings_scale.dart';
 import '../../core/theme.dart';
@@ -203,7 +204,8 @@ class _PickTabPageState extends State<PickTabPage> {
                                     crossAxisCount: cols,
                                     crossAxisSpacing: 10,
                                     mainAxisSpacing: 10,
-                                    mainAxisExtent: tileW * 11 / 16 + textRoom,
+                                    mainAxisExtent:
+                                        tileW / kCoverAspect + textRoom,
                                   ),
                               itemCount: rows.length,
                               itemBuilder: (context, i) => _PickCard(
@@ -502,8 +504,11 @@ class _PickCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 1.9.4：封面比例跟列表卡、今日卡统一到 kCoverAspect（16:9）。
+            // 原来这里是 16:11，同一张照片在选菜网格里比在列表里高一截，
+            // 而且 `docs/ui-framework.md` §5 只允许 16:9 和 1:1 两种。
             AspectRatio(
-              aspectRatio: 16 / 11,
+              aspectRatio: kCoverAspect,
               child: Stack(
                 fit: StackFit.expand,
                 children: [

@@ -251,6 +251,15 @@ class _RecipeListPageState extends State<RecipeListPage> {
         context,
         title: '我的食谱',
         actions: [
+          // 1.9.4：记一道菜从扩展 FAB 挪到顶栏。那颗 FAB 实测 396×147px，
+          // 常驻右下角、压住最后一张卡的元信息（右半截读不到）；而扩展 FAB
+          // 是最宽的形态，比圆形多挡一倍的字。列表是这本菜谱的主界面，
+          // 让内容被永久遮一块是净亏——记菜本来就是低频动作，顶栏够用。
+          AppIconButton(
+            icon: const Icon(Icons.add),
+            tooltip: '记一道菜',
+            onPressed: () => _openEditor(),
+          ),
           AppMenuButton<String>(
             icon: const Icon(Icons.sort),
             tooltip: '排序',
@@ -265,11 +274,6 @@ class _RecipeListPageState extends State<RecipeListPage> {
             onSelected: (v) => setState(() => _sort = v),
           ),
         ],
-      ),
-      floatingActionButton: AppExtendedFab(
-        onPressed: () => _openEditor(),
-        icon: const Icon(Icons.add),
-        label: '记一道菜',
       ),
       body: ScrollShade(
         child: StreamBuilder<List<RecipeRow>>(

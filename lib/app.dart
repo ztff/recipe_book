@@ -100,17 +100,33 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     recipeSearchRequests.addListener(_onRecipeSearchRequested);
+    pickTabRequests.addListener(_onPickTabRequested);
+    recipesTabRequests.addListener(_onRecipesTabRequested);
   }
 
   @override
   void dispose() {
     recipeSearchRequests.removeListener(_onRecipeSearchRequested);
+    pickTabRequests.removeListener(_onPickTabRequested);
+    recipesTabRequests.removeListener(_onRecipesTabRequested);
     super.dispose();
   }
 
   /// 选菜页点「搜菜谱」：切到菜谱页，菜谱页自己会把搜索框聚焦。
   /// 菜谱页常驻在 IndexedStack 里，切换后仍在树上，所以监听放在它那边。
   void _onRecipeSearchRequested() {
+    if (!mounted || _current == NavPage.recipes) return;
+    setState(() => _current = NavPage.recipes);
+  }
+
+  /// 统计页空态卡：切到选菜页（"去做第一道菜"）。
+  void _onPickTabRequested() {
+    if (!mounted || _current == NavPage.pick) return;
+    setState(() => _current = NavPage.pick);
+  }
+
+  /// 统计页空态卡：一道菜都没有时切到菜谱页（"记第一道菜"）。
+  void _onRecipesTabRequested() {
     if (!mounted || _current == NavPage.recipes) return;
     setState(() => _current = NavPage.recipes);
   }
