@@ -7,6 +7,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/constants.dart';
+import '../../core/design_tokens.dart';
+import '../../core/motion.dart';
 import '../../core/cook_notify.dart';
 import '../../core/cook_timer.dart';
 import '../../core/paths.dart';
@@ -19,6 +21,7 @@ import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/press_scale.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -400,7 +403,9 @@ class _CookModePageState extends State<CookModePage>
                       ? Icons.timer_outlined
                       : Icons.pause_circle_outline,
                   size: 16,
-                  color: scheme.primary,
+                  // 1.8.91：这排是"别的步骤还在计时"的提示条，属于背景信息，
+                  // 不上焦糖——整页的强调色只留给进度条和正在跑的那颗计时胶囊。
+                  color: scheme.onSurfaceVariant,
                 ),
                 label: Text(
                   '第 ' +
@@ -411,80 +416,6 @@ class _CookModePageState extends State<CookModePage>
                 onPressed: () => _goto(s),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  /// 当前步骤的计时条。
-  ///
-  /// 三种状态：没开始（显示这一步预设的时长）、在走（显示剩余，可暂停）、
-  /// 暂停中（显示剩余，可继续）；任何状态都能重置回预设值。
-  Widget _timerPanel(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final preset = _steps[_index].timerSeconds;
-    final t = _timers.of(_index);
-    if (t == null && (preset == null || preset <= 0)) {
-      return const SizedBox.shrink();
-    }
-    final running = t?.running ?? false;
-    final shown = t == null ? preset! : t.remainingAt(_nowMs);
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        // 原来是淡紫的 primaryContainer：跟上面的靛蓝进度、绿色的 tonal
-        // 按钮三种色系挤在一屏里（1.7.42 实测）。改成中性卡片，强调色只留
-        // primary 一处（进度条 + 「计时」整块按钮）。
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.timer_outlined, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Text(
-            _fmt(shown),
-            style: appTypeEmphasized(M3ETypeRole.headlineMedium).copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: scheme.onSurface,
-            ),
-          ),
-          if (t != null && !running)
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Text(
-                '已暂停',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          const Spacer(),
-          if (t == null)
-            AppFilledButton.icon(
-              onPressed: () => _startTimer(),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('计时'),
-            )
-          else if (running)
-            AppFilledButton.icon(
-              onPressed: () => _pauseTimer(),
-              icon: const Icon(Icons.pause),
-              label: const Text('暂停'),
-            )
-          else
-            AppFilledButton.icon(
-              onPressed: () => _resumeTimer(),
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('继续'),
-            ),
-          const SizedBox(width: 6),
-          AppIconButton(
-            onPressed: t == null ? null : () => _resetTimer(),
-            icon: const Icon(Icons.restart_alt),
-            tooltip: '重置',
-          ),
         ],
       ),
     );
@@ -524,153 +455,283 @@ class _CookModePageState extends State<CookModePage>
         ),
       );
     }
+    // 1.8.91（框架 P3）：烹饪模式改成"全屏一张纸"。
+    // 原来这里是带标题栏的普通页面——做菜时手里有油，视线离屏幕半米，
+    // 标题栏、进度条、计时卡、底部按钮四层东西挤在一起，最该大的步骤正文
+    // 反倒只有一行 headlineSmall。现在只留：一行「3 / 12」+ 2px 进度条 +
+    // 一句 28 号大字 + 两个胶囊。
     return Scaffold(
-      appBar: appTopBar(
-        context,
-        title: widget.detail.recipe.name,
-        actions: [
+      backgroundColor: scheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: KeyboardListener(
+          focusNode: _focus,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: Column(
+            children: [
+              _topBar(context),
+              // 2px 焦糖进度：整页唯一的强调色，也是唯一"知道走到哪"的信号。
+              AppProgress.linear(
+                value: (_index + 1) / _steps.length,
+                height: 2,
+                trackColor: scheme.surfaceContainerHighest,
+              ),
+              _otherTimersBar(context),
+              Expanded(
+                child: PageView.builder(
+                  controller: _pc,
+                  onPageChanged: (i) {
+                    // 只切当前步骤，不动任何计时器：
+                    // 汤在炖着、过来看下一步，计时不能因此断掉。
+                    setState(() => _index = i);
+                  },
+                  itemCount: _steps.length,
+                  itemBuilder: (c, i) => _stepPage(c, i),
+                ),
+              ),
+              _bottomBar(context),
+              if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '↑↓ 或 ←→ 翻步 · 空格 计时 · Esc 结束',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 顶部：退出 / 「3 / 12」/ 看食材。
+  ///
+  /// 不放标题：做菜时你已经知道在做哪道菜，标题占地不如让给正文。
+  Widget _topBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Row(
+        children: [
+          AppIconButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.close),
+            tooltip: '退出烹饪',
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                (_index + 1).toString() + ' / ' + _steps.length.toString(),
+                style: TextStyle(
+                  fontSize: AppType.label,
+                  height: 1.2,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 1.4,
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
           AppIconButton(
             onPressed: _openIngredients,
             icon: const Icon(Icons.egg_alt_outlined),
             tooltip: '看食材',
           ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Text(
-                (_index + 1).toString() + ' / ' + _steps.length.toString(),
-              ),
-            ),
-          ),
         ],
       ),
-      body: KeyboardListener(
-        focusNode: _focus,
-        autofocus: true,
-        onKeyEvent: _onKey,
-        child: Column(
-          children: [
-            AppProgress.linear(
-              value: (_index + 1) / _steps.length,
-              height: 4,
-              // 轨道别用 M3E 默认的浅绿：上面是靛蓝进度、下面是浅绿轨道、
-              // 再下面一块淡紫计时卡，三色打架（1.7.42 实测）。轨道压回
-              // 中性色，整页只留 primary 一个重点色。
-              trackColor: scheme.surfaceContainerHighest,
-            ),
-            _otherTimersBar(context),
-            Expanded(
-              child: PageView.builder(
-                controller: _pc,
-                onPageChanged: (i) {
-                  // 只切当前步骤，不动任何计时器：
-                  // 汤在炖着、过来看下一步，计时不能因此断掉。
-                  setState(() => _index = i);
-                },
-                itemCount: _steps.length,
-                itemBuilder: (c, i) {
-                  // 中段大片空白（1.7.42 实测）：文字顶在上面、计时卡沉在
-                  // 底部，中间空掉半屏。文字短的时候把整块内容在可视区里
-                  // 垂直居中，长的时候照旧从顶上开始滚。
-                  return LayoutBuilder(
-                    builder: (c, box) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: (box.maxHeight - 52).clamp(
-                            0,
-                            double.infinity,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '第 ' + (i + 1).toString() + ' 步',
-                              style: appTypeEmphasized(
-                                M3ETypeRole.labelLarge,
-                              ).copyWith(color: scheme.primary),
-                            ),
-                            const SizedBox(height: 14),
-                            if (_steps[i].imagePath != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: GestureDetector(
-                                  onTap: () => showPhotoViewer(
-                                    context,
-                                    imageFullPath(_steps[i].imagePath!),
-                                    caption: '第 ' + (i + 1).toString() + ' 步',
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Image.file(
-                                      imageFile(_steps[i].imagePath!),
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          const SizedBox.shrink(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            Text(
-                              _steps[i].text,
-                              style: Theme.of(c)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(height: 1.55),
-                            ),
-                          ],
-                        ),
+    );
+  }
+
+  /// 一步一屏：说明文字 28 号，计时胶囊就嵌在这一步里。
+  Widget _stepPage(BuildContext context, int i) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (c, box) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        child: ConstrainedBox(
+          // 文字短的时候整块垂直居中（中段不留大片空白），长的时候从顶上往下排。
+          constraints: BoxConstraints(
+            minHeight: (box.maxHeight - 48).clamp(0, double.infinity),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_steps[i].imagePath != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: GestureDetector(
+                    onTap: () => showPhotoViewer(
+                      context,
+                      imageFullPath(_steps[i].imagePath!),
+                      caption: '第 ' + (i + 1).toString() + ' 步',
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.file(
+                        imageFile(_steps[i].imagePath!),
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-            _timerPanel(context),
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppOutlinedButton.icon(
-                      onPressed: _index == 0 ? null : () => _goto(_index - 1),
-                      icon: const Icon(Icons.chevron_left),
-                      label: const Text('上一步'),
-                    ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _index == _steps.length - 1
-                        ? AppFilledButton.icon(
-                            onPressed: _finish,
-                            icon: const Icon(Icons.check),
-                            label: const Text('做完了'),
-                          )
-                        : AppFilledButton.icon(
-                            onPressed: () => _goto(_index + 1),
-                            icon: const Icon(Icons.chevron_right),
-                            label: const Text('下一步'),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '↑↓ 或 ←→ 翻步 · 空格 计时 · Esc 结束',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+                ),
+              Text(
+                _steps[i].text,
+                style: TextStyle(
+                  fontSize: 28,
+                  height: 1.4,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: -0.2,
+                  color: scheme.onSurface,
                 ),
               ),
-          ],
+              // 计时胶囊嵌在步骤里：设了时长的步骤才出现，翻到哪步就在哪步操作。
+              _timerPill(context, i),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /// 计时胶囊：一颗药丸，整块可点（开始 / 暂停 / 继续），右侧小图标重置。
+  ///
+  /// 原来是一张横贯整屏的卡片，带「计时」「暂停」「重置」三个按钮——
+  /// 做菜时手上有油，按钮越多越难按。现在整颗胶囊就是一个开关，
+  /// 只有"重置"留成小图标。
+  Widget _timerPill(BuildContext context, int i) {
+    final scheme = Theme.of(context).colorScheme;
+    final preset = _steps[i].timerSeconds;
+    final t = _timers.of(i);
+    if (t == null && (preset == null || preset <= 0)) {
+      return const SizedBox.shrink();
+    }
+    final running = t?.running ?? false;
+    final shown = t == null ? preset! : t.remainingAt(_nowMs);
+    final expired = t != null && shown <= 0;
+    void toggle() {
+      final cur = _timers.of(i);
+      if (cur == null) {
+        _startTimer(i);
+      } else if (cur.running) {
+        _pauseTimer(i);
+      } else {
+        _resumeTimer(i);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: PressScale(
+        scale: AppMotion.pressScale,
+        child: AppTappable(
+          onTap: toggle,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          semanticLabel: '计时 ' + _fmt(shown),
+          semanticButton: true,
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(
+                color: running ? scheme.primary : scheme.outlineVariant,
+                width: running ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.timer_outlined,
+                  size: 20,
+                  color: running ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  _fmt(shown),
+                  style: TextStyle(
+                    fontSize: 17,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                    color: scheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  expired
+                      ? '时间到'
+                      : (t == null
+                            ? '开始计时'
+                            : (running ? '暂停' : '继续')),
+                  style: TextStyle(
+                    fontSize: AppType.caption,
+                    height: 1.2,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (t != null) ...[
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () => _resetTimer(i),
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.restart_alt,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 底部只有两个胶囊：上一步 / 下一步（最后一步是「做完了」）。
+  Widget _bottomBar(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: AppOutlinedButton.icon(
+              onPressed: _index == 0 ? null : () => _goto(_index - 1),
+              icon: const Icon(Icons.chevron_left),
+              label: const Text('上一步'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: _index == _steps.length - 1
+                ? AppFilledButton.icon(
+                    onPressed: _finish,
+                    icon: const Icon(Icons.check),
+                    label: const Text('做完了'),
+                  )
+                : AppFilledButton.icon(
+                    onPressed: () => _goto(_index + 1),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('下一步'),
+                  ),
+          ),
+        ],
       ),
     );
   }
