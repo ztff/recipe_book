@@ -6,6 +6,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
+import '../../core/design_tokens.dart';
 import '../../core/dish_kind.dart';
 import '../../core/motion.dart';
 import '../../core/paths.dart';
@@ -205,41 +206,45 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                       ),
                     ],
                     const SizedBox(height: 12),
+                    // 1.9 P2：原来这里是七个带图标的胶囊（菜系、口味、用时、难度、
+                    // 份量、类型、做过几次），135% 字号下要折三行，整块像工具栏。
+                    // 现在把"分类信息"（菜系 · 口味 · 类型）压成一行灰字，
+                    // 只给真正需要一眼看到的三个数（用时 / 难度 / 份量）留胶囊。
                     StaggeredEnter(
                       index: 2,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _Meta(icon: Icons.restaurant, text: r.cuisine),
-                          _Meta(
-                            icon: Icons.local_fire_department_outlined,
-                            text: r.taste,
+                          Text(
+                            _kindLine(r),
+                            style: TextStyle(
+                              fontSize: AppType.caption,
+                              height: 1.3,
+                              letterSpacing: 0.2,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                          _Meta(
-                            icon: Icons.schedule,
-                            text: r.minutes.toString() + ' 分钟',
-                          ),
-                          _Meta(
-                            icon: Icons.trending_up,
-                            text: difficultyLabel(r.difficulty),
-                          ),
-                          _Meta(
-                            icon: Icons.people_outline,
-                            text: _shownServings.toString() + ' 人份',
-                          ),
-                          if (r.kind.isNotEmpty)
-                            _Meta(
-                              icon: Icons.local_dining_outlined,
-                              text: dishKindLabel(
-                                dishKindFromCode(r.kind) ?? DishKind.unknown,
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _Meta(
+                                icon: Icons.schedule,
+                                text: r.minutes.toString() + ' 分钟',
                               ),
-                            ),
-                          if (r.cookCount > 0)
-                            _Meta(
-                              icon: Icons.repeat,
-                              text: '做过 ' + r.cookCount.toString() + ' 次',
-                            ),
+                              _Meta(
+                                icon: Icons.trending_up,
+                                text: difficultyLabel(r.difficulty),
+                              ),
+                              _Meta(
+                                icon: Icons.people_outline,
+                                text: _shownServings.toString() + ' 人份',
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -571,3 +576,20 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
       old.outlineVariant != outlineVariant ||
       old.placeholder != placeholder;
 }
+
+/// 详情页标题下面那行分类灰字：「江浙 · 咸鲜 · 主食」。
+///
+/// 这三样是"分类"，不是"数据"，做成灰字一行读完最省地方；用胶囊会把
+/// 它们和"20 分钟 / 简单 / 2 人份"这种要一眼看到的数字混成一片。
+String _kindLine(RecipeRow r) {
+  final parts = <String>[
+    if (r.cuisine.isNotEmpty) r.cuisine,
+    if (r.taste.isNotEmpty) r.taste,
+    if (r.kind.isNotEmpty)
+      dishKindLabel(dishKindFromCode(r.kind) ?? DishKind.unknown),
+    // 「做过几次」是状态不是数据，跟分类放一行，省掉一个胶囊。
+    if (r.cookCount > 0) '做过 ' + r.cookCount.toString() + ' 次',
+  ];
+  return parts.join(' · ');
+}
+

@@ -1,13 +1,22 @@
-
 import '../platform/material_bridge.dart';
 
 import '../core/constants.dart';
+import '../core/design_tokens.dart';
 import '../core/motion.dart';
 import '../data/image_store.dart';
 import '../data/db.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
 
+/// 首页的图文卡（1.9 P1 起是默认卡片）。
+///
+/// 1.8.7 及以前是「88px 缩略图 + 右侧三行」的紧凑行：一屏能看六道菜，
+/// 但一张图都没有食欲——菜谱 App 的第一眼应该是"菜"，不是"条目"。
+/// 现在改成 4:3 大图在上、文字在下的「一张纸上的照片」：
+/// 图占满卡宽、圆角由卡片裁切，卡内只留三行（菜名 / 元信息 / 一个标签）。
+///
+/// 三行是硬上限（见 docs/ui-framework.md §6）：再多一行就要么挤、要么整屏
+/// 变成文字墙。找不到菜的时候用搜索态，那里换回紧凑行。
 class RecipeCard extends StatelessWidget {
   const RecipeCard({
     super.key,
@@ -25,11 +34,107 @@ class RecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
-    // 1.8.7：卡片从「比纸面深一点的米块」改成「比纸面更白（深色下更亮）
-    // 的一张纸 + 一根发丝线」。底色和描边都由 AppCard / 卡片主题兜底——
-    // 底色比背景深的时候，一整屏看下来像几个脏印子，越看越廉价。
+    return AppCard(
+      clipBehavior: Clip.antiAlias,
+      child: AppTappable(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        semanticLabel: recipe.name,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: 4 / 3,
+              child: hasImage
+                  // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
+                  ? Hero(
+                      tag: AppMotion.coverTag(recipe.id),
+                      child: Image.file(
+                        imageFile(recipe.imagePath!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (c, e, s) => _placeholder(scheme),
+                      ),
+                    )
+                  : _placeholder(scheme),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.md,
+                AppSpace.lg,
+                AppSpace.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recipe.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppType.title,
+                      height: 1.2,
+                      fontWeight: AppType.titleWeight,
+                      letterSpacing: -0.2,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs + 2),
+                  Text(
+                    _metaLine(recipe),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      height: 1.3,
+                      letterSpacing: 0.1,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (_chipOf(recipe) != null) ...[
+                    const SizedBox(height: AppSpace.md - 2),
+                    _MiniChip(text: _chipOf(recipe)!, highlight: recipe.cookCount > 0),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder(ColorScheme scheme) => Container(
+    color: scheme.surfaceContainerLow,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.ramen_dining_outlined,
+      color: scheme.onSurfaceVariant,
+      size: 32,
+    ),
+  );
+}
+
+/// 搜索态用的紧凑行（原 RecipeCard 的版式）。
+///
+/// 只有在「我知道要哪道菜」的时候才切过来：一屏八条，扫字比扫图快。
+class RecipeCompactTile extends StatelessWidget {
+  const RecipeCompactTile({
+    super.key,
+    required this.recipe,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  final RecipeRow recipe;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
     return AppCard(
       clipBehavior: Clip.antiAlias,
       child: AppTappable(
@@ -37,22 +142,16 @@ class RecipeCard extends StatelessWidget {
         onLongPress: onLongPress,
         semanticLabel: recipe.name,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Row(
-            // 内容比缩略图矮的时候（没有标签的那种）垂直居中，别让字全挤在
-            // 上面、底下留一坨空白——那一眼就能看出"没排过版"。
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 child: SizedBox(
-                  width: 88,
-                  height: 88,
+                  width: 72,
+                  height: 72,
                   child: hasImage
-                      // 1.8.3：缩略图和详情页大封面用同一个 Hero tag，
-                      // 点进去时这张图自己长大，不再整页硬切。
-                      // 圆角由这里的 ClipRRect 负责，飞行途中沿用起点的圆角，
-                      // 落到详情页后被通栏封面接管。
                       ? Hero(
                           tag: AppMotion.coverTag(recipe.id),
                           child: Image.file(
@@ -64,85 +163,34 @@ class RecipeCard extends StatelessWidget {
                       : _placeholder(scheme),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            recipe.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            // 菜名比元信息大整整一档、字重压到 w600、
-                            // 字距收 -0.2：中文字号不拉开的时候，靠收紧字距
-                            // 也能读出"标题感"。
-                            style: text.titleMedium?.copyWith(
-                              fontSize: 17,
-                              height: 1.25,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                        ),
-                        if ((recipe.lastRating ?? 0) > 0)
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: 15,
-                                color: scheme.primary.withValues(alpha: 0.9),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                recipe.lastRating.toString(),
-                                style: text.labelMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
                     Text(
-                      recipe.cuisine +
-                          ' · ' +
-                          recipe.taste +
-                          ' · ' +
-                          recipe.minutes.toString() +
-                          ' 分钟 · ' +
-                          difficultyLabel(recipe.difficulty),
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 13,
-                        height: 1.35,
-                        letterSpacing: 0.1,
+                      recipe.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.25,
+                        fontWeight: AppType.titleWeight,
+                        letterSpacing: -0.2,
+                        color: scheme.onSurface,
                       ),
                     ),
-                    if (recipe.tags.isNotEmpty || recipe.cookCount > 0) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final t in recipe.tags.take(3))
-                            _MiniChip(text: t),
-                          if (recipe.cookCount > 0)
-                            _MiniChip(
-                              text:
-                                  '做过 ' +
-                                  recipe.cookCount.toString() +
-                                  ' 次' +
-                                  _lastText(recipe.lastCookedAt),
-                              highlight: true,
-                            ),
-                        ],
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      _metaLine(recipe),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppType.caption,
+                        height: 1.3,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -153,24 +201,39 @@ class RecipeCard extends StatelessWidget {
     );
   }
 
-  String _lastText(DateTime? d) {
-    if (d == null) return '';
-    final days = DateTime.now().difference(d).inDays;
-    if (days <= 0) return '（今天）';
-    if (days == 1) return '（昨天）';
-    if (days < 30) return '（' + days.toString() + ' 天前）';
-    return '（' + (days ~/ 30).toString() + ' 个月前）';
-  }
-
   Widget _placeholder(ColorScheme scheme) => Container(
-    color: scheme.surfaceContainerHighest,
+    color: scheme.surfaceContainerLow,
     alignment: Alignment.center,
     child: Icon(
       Icons.ramen_dining_outlined,
       color: scheme.onSurfaceVariant,
-      size: 28,
+      size: 24,
     ),
   );
+}
+
+/// 卡片唯一那行元信息：菜系 · 用时 · 难度（· 评分）。
+///
+/// 口味（家常味/酸甜味）不进卡片：一屏十张卡，四个字段一定截断，反而看不出
+/// 重点。口味留给详情页。
+String _metaLine(RecipeRow r) {
+  final parts = <String>[
+    r.cuisine,
+    r.minutes.toString() + ' 分钟',
+    difficultyLabel(r.difficulty),
+  ];
+  final rating = r.lastRating ?? 0;
+  if (rating > 0) parts.add(rating.toString());
+  return parts.join(' · ');
+}
+
+/// 每张卡最多一个标签：做过优先（墨底），否则第一个标签（描边）。
+String? _chipOf(RecipeRow r) {
+  if (r.cookCount > 0) {
+    return '做过 ' + r.cookCount.toString() + ' 次';
+  }
+  if (r.tags.isNotEmpty) return r.tags.first;
+  return null;
 }
 
 class _MiniChip extends StatelessWidget {
@@ -181,8 +244,8 @@ class _MiniChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // 1.8.7：普通标签从「实心米块」退成「无底 + 发丝边」，只在卡片里留一层
-    // 极淡的轮廓；真正要突出的那个（做过几次）走墨色实底，一屏就它一个亮点。
+    // 普通标签：无底 + 发丝边；要突出的那个（做过几次）走墨色实底，
+    // 一屏就它一个亮点。
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -190,15 +253,13 @@ class _MiniChip extends StatelessWidget {
         border: highlight
             ? null
             : Border.all(color: scheme.outlineVariant, width: 1),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: highlight
-              ? scheme.onSecondaryContainer
-              : scheme.onSurfaceVariant,
-          fontSize: 11.5,
+        style: TextStyle(
+          color: highlight ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
+          fontSize: AppType.label,
           height: 1.2,
           letterSpacing: 0.2,
         ),

@@ -22,8 +22,36 @@ abstract final class AppSpace {
   /// 整页看不出「边界」，加宽到 20 之后正文才明显被"放进纸上"。
   static const double page = 20;
 
+  /// 模块与模块之间（1.9 P0 定名）。等于 [xxl]。
+  ///
+  /// 规矩：**模块间距 = 组内间距 × 2**。卡片之间 12，两块内容之间就必须 32，
+  /// 否则整页是"平的"——1.8.7 之前卡片内距 14、卡间距 12，两个数几乎相等，
+  /// 眼睛分不出哪是一张卡、哪是一段。
+  static const double section = 32;
+
+  /// 卡片与卡片之间。
+  static const double cardGap = 12;
+
   /// 列表最后一项离底栏的距离（原来各处 24/32 混用）。
   static const double pageBottom = 32;
+
+  /// 可滚动列表底部给 FAB 让出的高度。
+  static const double listBottom = 96;
+}
+
+/// 阴影：全站只留这一条（1.9 P0）。
+///
+/// 只有"浮起来"的东西才配用它：今日卡、FAB 下沿。普通卡片靠 1px 描边立边界，
+/// 不叠阴影——大范围模糊的投影会让整屏发脏，这是廉价感最常见的来源。
+abstract final class AppShadows {
+  /// 光从上来：垂直偏移 2、模糊 8、墨色 5%。
+  static const List<Shadow> card = [
+    Shadow(
+      color: Color(0x0D241A13),
+      offset: Offset(0, 2),
+      blurRadius: 8,
+    ),
+  ];
 }
 
 /// 圆角：3 档 + 胶囊。Material 3 Expressive 整体比原来的 16 更圆。
@@ -44,17 +72,29 @@ abstract final class AppRadius {
   static const double pill = 999;
 }
 
-/// 字阶：固定五级。中文不靠字号拉开层级，靠字重。
+/// 字阶：固定五级，**禁止第六级**（1.9 P0）。
+///
+///   Display 30 / 1.1  / 600 / -0.8   页面大标题，一屏最多一处
+///   Title   20 / 1.3  / 600 / -0.2   区块标题、菜名
+///   Body    15 / 1.55 / 400          正文、步骤
+///   Caption 13 / 1.4  / 400          元信息
+///   Label   11.5 / 1.25 / 500        标签、单位、栏目标签
+///
+/// 需要弱化的时候改颜色（onSurfaceVariant），不要新开一档字号——中文页面上
+/// 字号只要超过五档，怎么看都像素材拼的。
 abstract final class AppType {
-  static const double display = 28;
+  static const double display = 30;
   static const double title = 20;
   static const double body = 15;
   static const double caption = 13;
-  static const double label = 12;
+  static const double label = 11.5;
 
   /// 中文在各家系统字体上的字重映射不一致，标题至少隔两级用。
   static const FontWeight titleWeight = FontWeight.w600;
   static const FontWeight bodyWeight = FontWeight.w400;
+
+  static const double titleHeight = 1.3;
+  static const double bodyHeight = 1.55;
 }
 
 /// 主题开关：1.7.39 期间保留一键退回旧观感的能力。

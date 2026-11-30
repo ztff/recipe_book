@@ -1,9 +1,70 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../platform/material_bridge.dart';
 
+import '../core/design_tokens.dart';
 import '../core/motion.dart';
+import 'app_controls.dart';
 import 'press_scale.dart';
 import 'widget_text.dart';
+
+/// 「实底选中 / 纯文字未选中」的筛选胶囊（1.9 P1）。
+///
+/// 为什么不用 M3EChip：M3E 的 chip 未选中时也带一圈 tonal 面和描边，一行里
+/// 排十个胶囊就像一排按钮，视觉噪音很重。调研里 Kitchen Stories / Crouton
+/// 的分段器都是「选中的那一个才是物体，其余都是字」——一行读完只剩一个焦点。
+///
+/// 选中态用焦糖实底（[ColorScheme.primary]），一屏最多出现两处强调色，
+/// 所以它和「今日卡」的开始按钮不能同时再叠第三个主色控件。
+class AppPill extends StatelessWidget {
+  const AppPill({
+    super.key,
+    required this.label,
+    this.selected = false,
+    this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onTap != null;
+    final pill = AnimatedContainer(
+      duration: AppMotion.state,
+      curve: AppMotion.standard,
+      height: 34,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: selected ? scheme.primary : const Color(0x00000000),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.2,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    if (!enabled) return pill;
+    return PressScale(
+      scale: AppMotion.chipPressScale,
+      child: AppTappable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        semanticLabel: label,
+        semanticButton: true,
+        child: pill,
+      ),
+    );
+  }
+}
 
 /// M3E 没有「只展示、不能点」的胶囊：`onPressed` 为 null 就被当成 disabled，
 /// 标签色直接压到 38% 白，米色底上基本看不清。所以展示用的胶囊走

@@ -22,12 +22,16 @@ M3EAppBar appTopBar(
   Widget? leading,
   double? toolbarHeight,
   TextStyle? titleStyle,
+  /// 顶栏底色。M3E 默认是透明的（给"图上浮栏"那种用法留的），
+  /// 列表页整页滚动时透明栏会让卡片从标题底下穿过去，必须给实色。
+  Color? backgroundColor,
   /// 双行大标题栏（滚动时自己收回单行）。大标题要占的位置它自带，
   /// 调用点不用再折腾 toolbarHeight。
   bool large = false,
 }) {
   final bool canPop = back && Navigator.of(context).canPop();
   return M3EAppBar.top(
+    backgroundColor: backgroundColor,
     title: Text(
       title,
       maxLines: 1,
