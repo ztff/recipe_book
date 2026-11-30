@@ -167,10 +167,19 @@ class _SwipeActionsState extends State<SwipeActions>
 /// 配色只用 `onPrimaryContainer`：底色由 [SwipeActions] 统一铺
 /// `primaryContainer`，这一层不再带自己的底，换底色只改一处。
 class SwipeActionButton extends StatelessWidget {
-  const SwipeActionButton({super.key, required this.icon, required this.label});
+  const SwipeActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.compact = false,
+  });
 
   final IconData icon;
   final String label;
+
+  /// 行高只有 56 的时候用：图标收到 18、间距收到 3，
+  /// 整块仍按行高铺满，不会顶出去（1.8.99 清单行）。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -178,8 +187,8 @@ class SwipeActionButton extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 24, color: scheme.onPrimaryContainer),
-        const SizedBox(height: 6),
+        Icon(icon, size: compact ? 18 : 24, color: scheme.onPrimaryContainer),
+        SizedBox(height: compact ? 3 : 6),
         Text(
           label,
           style: TextStyle(

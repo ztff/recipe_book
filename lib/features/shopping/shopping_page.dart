@@ -20,6 +20,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
+import '../../widgets/swipe_actions.dart';
 
 /// 分组标题。清单按「主料/辅料/调料」分开摆，逛超市能少走几趟。
 const List<String> _groupNames = [...kIngredientGroups, '其他'];
@@ -523,65 +524,85 @@ class _ShoppingPageState extends State<ShoppingPage> {
     // M3E 的勾选框是按「标签整体」居中的，字一多勾选框就沉到第二行，
     // 看起来跟名字没对齐。
     void toggle() => appDb.toggleShopping(s.id, !s.checked);
-    return AppTappable(
-      onTap: toggle,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            M3ECheckbox(value: s.checked, onChanged: (_) => toggle()),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    s.name,
-                    style: s.checked
-                        ? TextStyle(
-                            decoration: TextDecoration.lineThrough,
-                            color: scheme.outline,
-                          )
-                        : null,
+    // 1.8.99：行尾那个「叉」换成左滑——一行本来只有 53 高，勾选框 +
+    // 名字 + 份量 + 铅笔 + 叉，右半边挤了四个东西，去掉一个最顺手的
+    // 位置就回来了。动作块宽 76、图标收到 18（compact），不至于压住行。
+    //
+    // 行必须自带不透明底：SwipeActions 把 primaryContainer 铺在整行底下，
+    // 卡片有底色挡着，清单行原来只有文字（transparent），底色一铺整行就成
+    // 深墨块（1.8.99 模拟器第一次跑就是这样）。
+    // 颜色取 surfaceContainerLowest —— 1.8.7 起 AppCard 的 filled 默认色就是它，
+    // 行铺同色才看不出拼接。
+    return SwipeActions(
+      actionWidth: 76,
+      radius: 8,
+      semanticLabel: '删掉 ' + s.name,
+      action: const SwipeActionButton(
+        icon: Icons.delete_outline,
+        label: '删掉',
+        compact: true,
+      ),
+      onAction: () => _deleteItem(s),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: AppTappable(
+          onTap: toggle,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                M3ECheckbox(value: s.checked, onChanged: (_) => toggle()),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.name,
+                        style: s.checked
+                            ? TextStyle(
+                                decoration: TextDecoration.lineThrough,
+                                color: scheme.outline,
+                              )
+                            : null,
+                      ),
+                      if (leftText != null)
+                        Text(
+                          leftText,
+                          style: appTypeEmphasized(
+                            M3ETypeRole.labelMedium,
+                          ).copyWith(color: scheme.tertiary),
+                        ),
+                    ],
                   ),
-                  if (leftText != null)
-                    Text(
-                      leftText,
-                      style: appTypeEmphasized(
-                        M3ETypeRole.labelMedium,
-                      ).copyWith(color: scheme.tertiary),
+                ),
+                if (qty.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8, right: 2),
+                    child: Text(
+                      qty,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                ],
-              ),
-            ),
-            if (qty.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 8, right: 2),
-                child: Text(
-                  qty,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  ),
+                AppIconButton(
+                  dense: true,
+                  tooltip: '改数量',
+                  onPressed: () => _editItem(s),
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 18,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-            AppIconButton(
-              dense: true,
-              tooltip: '改数量',
-              onPressed: () => _editItem(s),
-              icon: Icon(
-                Icons.edit_outlined,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
+              ],
             ),
-            AppIconButton(
-              dense: true,
-              tooltip: '删掉这一项',
-              onPressed: () => _deleteItem(s),
-              icon: Icon(Icons.close, size: 18, color: scheme.error),
-            ),
-          ],
+          ),
         ),
       ),
     );
