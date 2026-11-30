@@ -19,6 +19,7 @@ import '../../widgets/app_fields.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
 import '../../widgets/staggered_enter.dart';
+import '../../widgets/empty_glow.dart';
 
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
@@ -456,25 +457,28 @@ class _RecipeListPageState extends State<RecipeListPage> {
                   hasScrollBody: false,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 64),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.menu_book_outlined,
-                            size: 48,
-                            color: scheme.outline,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
-                          const SizedBox(height: 12),
-                          if (all.isEmpty)
-                            AppFilledButton.icon(
-                              onPressed: () => _openEditor(),
-                              icon: const Icon(Icons.add),
-                              label: const Text('记第一道菜'),
+                    // 1.8.93：空页一层极淡暖色底光，卡片没铺满时也不至于死白。
+                    child: EmptyGlow(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.menu_book_outlined,
+                              size: 48,
+                              color: scheme.outline,
                             ),
-                        ],
+                            const SizedBox(height: 12),
+                            Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
+                            const SizedBox(height: 12),
+                            if (all.isEmpty)
+                              AppFilledButton.icon(
+                                onPressed: () => _openEditor(),
+                                icon: const Icon(Icons.add),
+                                label: const Text('记第一道菜'),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

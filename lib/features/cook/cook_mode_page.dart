@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../../platform/material_bridge.dart';
+
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -22,6 +23,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/press_scale.dart';
+import '../../widgets/sweep_highlight.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -56,6 +58,10 @@ class _CookModePageState extends State<CookModePage>
   /// 应用是不是在前台。切到后台后到点提醒交给系统通知，
   /// 这里就不再响铃震动，免得到点响两遍。
   bool _foreground = true;
+
+  /// 每一步「到点扫光」播了几轮（1.8.93）。值当 key 用：同一个步骤第二次
+  /// 到点要重新播一遍，key 变了组件才会重建、动画才会从头走。
+  final Map<int, int> _dings = {};
 
   List<StepRow> get _steps => widget.detail.steps;
 
@@ -110,14 +116,17 @@ class _CookModePageState extends State<CookModePage>
                         ),
                         Text(
                           cur.toString() + ' 人份',
-                          style: (cur != base
-                                  ? appTypeEmphasized(M3ETypeRole.labelLarge)
-                                  : Theme.of(c).textTheme.labelLarge!)
-                              .copyWith(
-                                color: cur != base
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
-                              ),
+                          style:
+                              (cur != base
+                                      ? appTypeEmphasized(
+                                          M3ETypeRole.labelLarge,
+                                        )
+                                      : Theme.of(c).textTheme.labelLarge!)
+                                  .copyWith(
+                                    color: cur != base
+                                        ? scheme.primary
+                                        : scheme.onSurfaceVariant,
+                                  ),
                         ),
                         AppIconButton(
                           dense: true,
@@ -280,6 +289,9 @@ class _CookModePageState extends State<CookModePage>
     if (s.timerVibrate) HapticFeedback.heavyImpact();
     if (s.timerSound) SystemSound.play(SystemSoundType.alert);
     if (!mounted) return;
+    // 1.8.93：除了响铃震动，给这一步的计时胶囊一次扫光——手上占着、手机在
+    // 旁边的时候，屏幕上一道光是唯一能"看见"的提醒。
+    setState(() => _dings[t.stepIndex] = (_dings[t.stepIndex] ?? 0) + 1);
     appSnack(
       '第 ' + (t.stepIndex + 1).toString() + ' 步的时间到了',
       context: context,
@@ -312,6 +324,9 @@ class _CookModePageState extends State<CookModePage>
     final sec = _steps[i].timerSeconds;
     if (sec == null || sec <= 0) return;
     _timers.start(i, sec, _nowMs);
+    // 重新开始计时：上一轮的"到点扫光"标记要撤掉，否则那颗胶囊一出现
+    // 就带着上一轮的残影扫光。
+    _dings.remove(i);
     _ensureTicker();
     // 第一次用到才申请通知权限，别一打开应用就弹框
     CookTimerNotify.ensurePermission();
@@ -336,6 +351,7 @@ class _CookModePageState extends State<CookModePage>
   void _resetTimer([int? stepIndex]) {
     final i = stepIndex ?? _index;
     _timers.reset(i);
+    _dings.remove(i);
     CookTimerNotify.cancel(i);
     _stopTickerIfIdle();
     setState(() {});
@@ -496,9 +512,8 @@ class _CookModePageState extends State<CookModePage>
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     '↑↓ 或 ←→ 翻步 · 空格 计时 · Esc 结束',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: scheme.outline),
                   ),
                 ),
             ],
@@ -601,6 +616,21 @@ class _CookModePageState extends State<CookModePage>
     );
   }
 
+  /// 到点之后给这颗胶囊包一层一次性扫光（1.8.93）。
+  ///
+  /// 必须包在「胶囊本体」这一层，不能包在 [_timerPill] 外面：那一层还带 28px
+  /// 上边距，光带会顺着边距多出一截方肩（实机验过，见 1.8.93）。key 带轮次，
+  /// 重新计时再响一次才会重播。
+  Widget _withDing(int i, Widget child) {
+    final n = _dings[i] ?? 0;
+    if (n == 0) return child;
+    return SweepHighlight(
+      key: ValueKey('ding-' + i.toString() + '-' + n.toString()),
+      radius: AppRadius.pill,
+      child: child,
+    );
+  }
+
   /// 计时胶囊：一颗药丸，整块可点（开始 / 暂停 / 继续），右侧小图标重置。
   ///
   /// 原来是一张横贯整屏的卡片，带「计时」「暂停」「重置」三个按钮——
@@ -629,72 +659,73 @@ class _CookModePageState extends State<CookModePage>
 
     return Padding(
       padding: const EdgeInsets.only(top: 28),
-      child: PressScale(
-        scale: AppMotion.pressScale,
-        child: AppTappable(
-          onTap: toggle,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          semanticLabel: '计时 ' + _fmt(shown),
-          semanticButton: true,
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(
-                color: running ? scheme.primary : scheme.outlineVariant,
-                width: running ? 1.5 : 1,
+      child: _withDing(
+        i,
+        PressScale(
+          scale: AppMotion.pressScale,
+          child: AppTappable(
+            onTap: toggle,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            semanticLabel: '计时 ' + _fmt(shown),
+            semanticButton: true,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(
+                  color: running ? scheme.primary : scheme.outlineVariant,
+                  width: running ? 1.5 : 1,
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.timer_outlined,
-                  size: 20,
-                  color: running ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  _fmt(shown),
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                    color: scheme.onSurface,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 20,
+                    color: running ? scheme.primary : scheme.onSurfaceVariant,
                   ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  expired
-                      ? '时间到'
-                      : (t == null
-                            ? '开始计时'
-                            : (running ? '暂停' : '继续')),
-                  style: TextStyle(
-                    fontSize: AppType.caption,
-                    height: 1.2,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                if (t != null) ...[
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: () => _resetTimer(i),
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.restart_alt,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                  const SizedBox(width: 10),
+                  Text(
+                    _fmt(shown),
+                    style: TextStyle(
+                      fontSize: 17,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                      color: scheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
+                  const SizedBox(width: 10),
+                  Text(
+                    expired
+                        ? '时间到'
+                        : (t == null ? '开始计时' : (running ? '暂停' : '继续')),
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      height: 1.2,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (t != null) ...[
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () => _resetTimer(i),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.restart_alt,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

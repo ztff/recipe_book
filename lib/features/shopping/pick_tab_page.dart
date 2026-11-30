@@ -20,6 +20,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/empty_glow.dart';
 
 /// 「选菜」一级页：帮你决定吃什么，选完直接生成清单。
 ///
@@ -367,19 +368,22 @@ class _PickTabPageState extends State<PickTabPage> {
   }
 
   Widget _empty(ColorScheme scheme) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.menu_book_outlined, size: 44, color: scheme.outline),
-          const SizedBox(height: 10),
-          Text('还没有菜谱', style: TextStyle(color: scheme.outline)),
-          const SizedBox(height: 10),
-          AppTextButton(
-            onPressed: requestRecipeSearch,
-            child: const Text('去记一道菜'),
-          ),
-        ],
+    // 1.8.93：空页铺一层极淡的暖色底光，别让"什么都没有"变成一块死白。
+    return EmptyGlow(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.menu_book_outlined, size: 44, color: scheme.outline),
+            const SizedBox(height: 10),
+            Text('还没有菜谱', style: TextStyle(color: scheme.outline)),
+            const SizedBox(height: 10),
+            AppTextButton(
+              onPressed: requestRecipeSearch,
+              child: const Text('去记一道菜'),
+            ),
+          ],
+        ),
       ),
     );
   }
