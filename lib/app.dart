@@ -13,6 +13,7 @@ import 'features/settings/settings_page.dart';
 import 'features/shopping/pick_tab_page.dart';
 import 'features/stats/stats_page.dart';
 import 'widgets/app_feedback.dart';
+import 'widgets/paper_texture.dart';
 import 'widgets/tab_fade.dart';
 
 /// 全局提示通道：后台线程（比如收到别人发来的菜谱）也能弹一条提示。
@@ -60,7 +61,14 @@ class RecipeApp extends StatelessWidget {
           // （比如详情页封面展开时换成白图标）。
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-            child: content,
+            // 1.8.92：纸纹铺在最底下，页面自己透明（见 buildTheme 的
+            // scaffoldBackgroundColor），纹路才能从每页的空白处透出来。
+            child: Stack(
+              children: [
+                const Positioned.fill(child: PaperTexture()),
+                content,
+              ],
+            ),
           );
         },
         home: HomeShell(key: appHomeKey),

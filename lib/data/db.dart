@@ -319,6 +319,7 @@ class StatsSummary {
     required this.totalCooks,
     required this.averageRating,
     required this.cookedLast30Days,
+    required this.cookedDays,
     required this.topRecipes,
     required this.recentCooks,
   });
@@ -327,6 +328,9 @@ class StatsSummary {
   final int totalCooks;
   final double? averageRating;
   final int cookedLast30Days;
+
+  /// 有做菜记录的天数（同一天做三道菜算一天）。1.8.92 统计页矩阵用。
+  final int cookedDays;
   final List<({int id, String name, int count})> topRecipes;
   final List<({int at, int? rating, String name})> recentCooks;
 }
@@ -870,6 +874,12 @@ class AppDb {
       'SELECT COUNT(*) AS c FROM cook_logs WHERE cooked_at >= ?',
       [DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch],
     ).first['c'] as int;
+    // 按本地时区的自然日去重：同一天做三道菜只算一天。
+    // 时间戳存的是 UTC 毫秒，'localtime' 修饰符把它转回手机所在时区再取日期。
+    final days = _db.select(
+      "SELECT COUNT(DISTINCT date(cooked_at / 1000, 'unixepoch', 'localtime')) "
+      'AS c FROM cook_logs',
+    ).first['c'] as int;
     final top = _db
         .select(
           'SELECT id, name, cook_count FROM recipes WHERE cook_count > 0 '
@@ -897,6 +907,7 @@ class AppDb {
       totalCooks: cooked,
       averageRating: (avg as num?)?.toDouble(),
       cookedLast30Days: doneLast30,
+      cookedDays: days,
       topRecipes: top,
       recentCooks: recent,
     );

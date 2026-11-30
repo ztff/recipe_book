@@ -2,6 +2,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/backup.dart';
+import '../../core/design_tokens.dart';
 import '../../core/nav_pages.dart';
 import '../../data/db_holder.dart';
 import 'about_settings_page.dart';
@@ -11,14 +12,16 @@ import 'data_settings_page.dart';
 import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
-import '../../widgets/app_surfaces.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../widgets/app_bars.dart';
 
-/// 设置首页：只放统计和分组入口，具体项目各自进二级页。
+/// 设置首页：分组标签 + 行 + 一根发丝线，没有卡片容器（1.8.92 / P4）。
 ///
-/// 之前把外观、烹饪、识别、备份、关于全堆在一页，手机上要滑好几屏；
-/// 现在一页能看到全部入口。
+/// 之前每页入口都装在一张大卡里，卡里再套 1px 分隔线——卡片的圆角和分隔
+/// 线在说同一件事（"这是边界"），说两遍就是噪音。现在把卡片整个去掉：
+/// 分组靠 28 的间距和一行灰标签区分，行与行之间只留一根发丝线。
+///
+/// 行高按框架给到 56（副标题会让行自然变高），左边文字上下两行、右边一个
+/// 箭头，控件不再摆一排图标——设置页里图标和文字讲的是同一件事。
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -41,7 +44,7 @@ class _SettingsPageState extends State<SettingsPage> {
   /// 从二级页返回时刷新统计：那边可能导入了备份、清空了数据。
   void _reload() {
     // 按数据库引用数算，不是目录文件数：备份里只打被引用的，
-    // 两个数字要能对得上，不然看到「图片 30」而备份只有 28 会把人搞糊涂。
+    // 两个数字要能对上，不然看到「图片 30」而备份只有 28 会把人搞糊涂。
     // 三次查询放在同一个 try 里：导入时连接会被短暂关掉，这期间一旦重建
     // 页面，没包住的那次查询会直接把 build 抛崩（红屏）。
     var recipes = 0;
@@ -86,86 +89,77 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       appBar: appTopBar(context, title: '设置', back: false),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.page,
+          AppSpace.sm,
+          AppSpace.page,
+          AppSpace.pageBottom,
+        ),
         children: [
-          AppCard(
-            color: scheme.surfaceContainerLow,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(child: _stat('菜谱', _recipeCount.toString())),
-                  Expanded(child: _stat('图片', _images.toString())),
-                  Expanded(child: _stat('做菜记录', _cookCount.toString())),
-                ],
-              ),
+          // 顶部三格：只是数字，不是卡片。
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.lg),
+            child: Row(
+              children: [
+                _stat(context, '菜谱', _recipeCount),
+                _stat(context, '图片', _images),
+                _stat(context, '做菜记录', _cookCount),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          AppCard(
-            color: scheme.surfaceContainerLow,
-            child: Column(
-              children: [
-                AppListTile(
-                  leading: const Icon(Icons.palette_outlined),
-                  title: const Text('外观与列表'),
-                  subtitle: Text(themeLabel +
-                      ' · 字号 ' +
-                      (s.textScale * 100).round().toString() +
-                      '% · 默认排序 ' +
-                      kSortOptions
-                          .firstWhere((o) => o.$1 == s.defaultSort,
-                              orElse: () => kSortOptions.first)
-                          .$2),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(const AppearanceSettingsPage()),
-                ),
-                const M3EDivider(),
-                AppListTile(
-                  leading: const Icon(Icons.soup_kitchen_outlined),
-                  title: const Text('烹饪模式'),
-                  subtitle: Text(cookTags.isEmpty ? '都没有开' : cookTags.join(' · ')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(const CookSettingsPage()),
-                ),
-                const M3EDivider(),
-                AppListTile(
-                  leading: const Icon(Icons.tab_outlined),
-                  title: const Text('底部导航栏'),
-                  subtitle: Text(
-                      '顺序：' + [for (final p in s.navOrder) navPageLabel(p)].join(' · ')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(const NavOrderSettingsPage()),
-                ),
-                const M3EDivider(),
-                AppListTile(
-                  leading: const Icon(Icons.storage_outlined),
-                  title: const Text('数据与备份'),
-                  subtitle: Text(_lastBackup == null
-                      ? '还没备份过 · 导入 / 导出 / 清空'
-                      : '上次备份 ' +
-                          fmtTime(_lastBackup!) +
-                          ' · 导入 / 导出 / 清空'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(const DataSettingsPage()),
-                ),
-                const M3EDivider(),
-                AppListTile(
-                  leading: const Icon(Icons.document_scanner_outlined),
-                  title: const Text('识别'),
-                  subtitle: const Text('识别规则、重新套用、导出识别记录'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(const RecognitionSettingsPage()),
-                ),
-                const M3EDivider(),
-                AppListTile(
-                  leading: const Icon(Icons.info_outline),
-                  title: const Text('关于'),
-                  subtitle: const Text('版本、获取更新、离线说明'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(const AboutSettingsPage()),
-                ),
-              ],
+          _group(context, '界面', [
+            _Entry(
+              '外观与列表',
+              themeLabel +
+                  ' · 字号 ' +
+                  (s.textScale * 100).round().toString() +
+                  '% · 默认排序 ' +
+                  kSortOptions
+                      .firstWhere((o) => o.$1 == s.defaultSort,
+                          orElse: () => kSortOptions.first)
+                      .$2,
+              () => _open(const AppearanceSettingsPage()),
+            ),
+            _Entry(
+              '烹饪模式',
+              cookTags.isEmpty ? '都没有开' : cookTags.join(' · '),
+              () => _open(const CookSettingsPage()),
+            ),
+            _Entry(
+              '底部导航栏',
+              '顺序：' + [for (final p in s.navOrder) navPageLabel(p)].join(' · '),
+              () => _open(const NavOrderSettingsPage()),
+            ),
+          ]),
+          _group(context, '数据', [
+            _Entry(
+              '数据与备份',
+              // 1.8.92：副标题只留"什么时候备份过"，导入/导出的说明在二级页里，
+              // 挤在这行末尾会被截成「… 导入 / 导出 …」。
+              _lastBackup == null ? '还没备份过' : '上次备份 ' + fmtTime(_lastBackup!),
+              () => _open(const DataSettingsPage()),
+            ),
+            _Entry(
+              '识别',
+              '识别规则、重新套用、导出识别记录',
+              () => _open(const RecognitionSettingsPage()),
+            ),
+          ]),
+          _group(context, '其他', [
+            _Entry(
+              '关于',
+              '版本、获取更新、离线说明',
+              () => _open(const AboutSettingsPage()),
+            ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xl),
+            child: Text(
+              '所有数据只存在这台手机上，不上传。',
+              style: TextStyle(
+                fontSize: AppType.label,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+              ),
             ),
           ),
         ],
@@ -173,13 +167,128 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _stat(String label, String value) {
+  /// 分组：灰标签 + 若干行，行间一根 1px 发丝线，外面不套卡片。
+  Widget _group(BuildContext context, String title, List<_Entry> entries) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 2),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpace.xl,
+            bottom: AppSpace.sm,
+          ),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: AppType.label,
+              height: 1.25,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 1.2,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        for (var i = 0; i < entries.length; i++) ...[
+          if (i > 0)
+            // 发丝线：1px，颜色是描边的 60%，刚好能分开两行又不画成表格。
+            Container(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.6),
+            ),
+          _row(context, entries[i]),
+        ],
       ],
     );
   }
+
+  Widget _row(BuildContext context, _Entry e) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: e.onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      e.title,
+                      style: const TextStyle(
+                        fontSize: AppType.body,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      e.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppType.caption,
+                        height: 1.4,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(BuildContext context, String label, int value) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value.toString(),
+            style: TextStyle(
+              fontSize: AppType.title,
+              height: AppType.titleHeight,
+              fontWeight: AppType.titleWeight,
+              letterSpacing: -0.2,
+              color: scheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: AppType.label,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 1.2,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 设置页的一行：标题 + 副标题 + 要打开的页面。
+class _Entry {
+  _Entry(this.title, this.subtitle, this.onTap);
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 }

@@ -103,7 +103,9 @@ ThemeData buildTheme(
     // 排版整条链交给 M3E 的 15 档：页面里 `textTheme.titleMedium` 这类写法
     // 拿到的大小/行高/字距/字重，和 M3E 组件自己画出来的完全同一套。
     textTheme: appTypeScale.apply(color: scheme.onSurface).toTextTheme(),
-    scaffoldBackgroundColor: scheme.surface,
+    // 1.8.92：页面底色交给 PaperTexture 画（暖纸 + 3% 纸纹），
+    // 所以 Scaffold 自己不能再铺一层不透明色，否则纹理会整片被盖掉。
+    scaffoldBackgroundColor: const Color(0x00000000),
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
       surfaceTintColor: scheme.surfaceTint,

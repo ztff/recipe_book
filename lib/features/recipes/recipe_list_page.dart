@@ -240,6 +240,10 @@ class _RecipeListPageState extends State<RecipeListPage> {
         titleStyle: TextStyle(
           fontSize: 30,
           height: 1.1,
+          // 1.8.92：全站唯一一处宋体，只给这个应用名。中文黑体的大标题再粗
+          // 也像系统默认，把这一行换成宋体之后，开局第一眼才有"纸上的书名"。
+          // 'serif' 走系统字体族，Android 上落到 Noto Serif CJK，不额外打包字库。
+          fontFamily: 'serif',
           fontWeight: FontWeight.w600,
           letterSpacing: -0.8,
           color: scheme.onSurface,

@@ -26,9 +26,12 @@ void main() {
 
     await tester.pumpWidget(home());
     await tester.pump();
-    expect(find.text('0 次'), findsWidgets);
-    expect(find.text('还没有做过的菜'), findsOneWidget);
-    expect(find.text('还没有记录'), findsOneWidget);
+    // 1.8.92 起矩阵卡里数字和单位是两段文字（单位用 Label 字号），
+    // 所以这里断言数字本身，不再拼 "0 次"。
+    expect(find.text('0'), findsWidgets);
+    expect(find.text(' 次'), findsWidgets);
+    // 统计页只留一张矩阵卡，空态用一句白话说明，不再有列表卡。
+    expect(find.textContaining('还没有做过菜'), findsOneWidget);
 
     app.appDb.markCooked(id, 5, null);
     await tester.pump();
@@ -36,10 +39,9 @@ void main() {
     // 「当场刷新」的意思仍是不用重启、流一推就到，不是"零毫秒跳字"。
     await tester.pumpAndSettle();
 
-    expect(find.text('1 次'), findsWidgets, reason: '做过次数要立刻变成 1');
+    expect(find.text('1'), findsWidgets, reason: '做过次数要立刻变成 1');
     expect(find.text('5.0'), findsOneWidget, reason: '平均分要立刻出现');
     expect(find.text('红烧排骨'), findsWidgets);
-    expect(find.text('还没有做过的菜'), findsNothing);
-    expect(find.text('还没有记录'), findsNothing);
+    expect(find.textContaining('还没有做过菜'), findsNothing);
   });
 }
