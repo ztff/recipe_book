@@ -1,4 +1,5 @@
 import '../../platform/material_bridge.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/constants.dart';
@@ -64,6 +65,88 @@ class _RecipeListPageState extends State<RecipeListPage> {
       _ingredientIndex = const {};
       _allTags = const [];
     }
+  }
+
+  /// 标签筛选弹层（1.9.41）。
+  ///
+  /// 标签从「第二排胶囊」搬进来：一屏首屏本来就被两排胶囊吃掉 88dp，而
+  /// 「家常」既是菜系又是标签，两排并排反而像两组不同的条件。
+  ///
+  /// 弹层里点一下就生效、不关闭：标签是"多看一眼再决定"的条件，
+  /// 每点一次都关掉会逼人反复打开。父级 setState 让下面列表立刻跟着变，
+  /// 弹层自己的选中态由 StatefulBuilder 重画。
+  Future<void> _openTagSheet() async {
+    final tags = _allTags;
+    if (tags.isEmpty) return;
+    await M3EBottomSheet.show<void>(
+      context,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheet) {
+          final scheme = Theme.of(sheetCtx).colorScheme;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '按标签筛选',
+                        style: TextStyle(
+                          fontSize: AppType.title,
+                          height: 1.2,
+                          fontWeight: AppType.titleWeight,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (_tag != null)
+                        AppTextButton(
+                          onPressed: () {
+                            setState(() => _tag = null);
+                            setSheet(() {});
+                          },
+                          child: const Text('清除'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  // AppPill 内部是带 alignment 的 Container：在横向 ListView 里
+                  // 宽度无界所以按内容收缩，放进 Wrap（宽度有界）就会撑满整行。
+                  // 外面套 IntrinsicWidth 把它拉回"按文字收"，标签才排得成一团。
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.45,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final t in tags)
+                            IntrinsicWidth(
+                              child: AppPill(
+                                label: '#' + t,
+                                selected: _tag == t,
+                                onTap: () {
+                                  setState(() => _tag = _tag == t ? null : t);
+                                  setSheet(() {});
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /// 上一次看到的「默认排序」。用户改了设置里的默认排序时，本页要跟着换——
@@ -350,19 +433,39 @@ class _RecipeListPageState extends State<RecipeListPage> {
                           onChanged: (v) => setState(() => _q = v),
                           hint: '搜菜名、拼音、标签、用料',
                           leading: const Icon(Icons.search),
-                          trailing: _q.isEmpty
-                              ? null
-                              : AppIconButton(
+                          // 1.9.41：标签从第二排胶囊收进这个漏斗。
+                          // trailing 只有 48dp 一个槽位（实测放两个按钮会溢出 48px），
+                          // 所以和「清空」互斥：正在打字时给清空，没在打字时给漏斗。
+                          // 标签选中后会在下面那排补一颗胶囊，缩进漏斗里也看得到。
+                          trailing: _q.isNotEmpty
+                              ? AppIconButton(
                                   icon: const Icon(Icons.clear),
+                                  tooltip: '清空搜索',
                                   onPressed: () {
                                     _searchCtrl.clear();
                                     setState(() => _q = '');
                                   },
-                                ),
+                                )
+                              : (_allTags.isEmpty
+                                    ? null
+                                    : AppIconButton(
+                                        icon: const Icon(Icons.filter_list),
+                                        tooltip: '按标签筛选',
+                                        variant: _tag == null
+                                            ? AppIconButtonVariant.standard
+                                            : AppIconButtonVariant.tonal,
+                                        onPressed: _openTagSheet,
+                                      )),
                         ),
                       ),
                       // 1.9：筛选从 M3E chip 换成「实底选中 / 纯文字未选中」的胶囊。
                       // 一排十个带底胶囊看起来像十个按钮，换掉之后一行只留一个焦点。
+                      //
+                      // 1.9.41：原来标签单独占第二排（高 42dp），一屏首屏就被
+                      // 两排胶囊吃掉 88dp，而且「家常」在菜系和标签里各出现一次，
+                      // 读起来像两个不同的东西。现在标签收进搜索框右侧的漏斗，
+                      // 这一排只留菜系 + 用时；标签被选中时补一颗胶囊在「全部」
+                      // 旁边，等于"当前条件"的回执，点一下就撤。
                       SizedBox(
                         height: 46,
                         child: AppEdgeFade(
@@ -383,6 +486,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
                                 }),
                               ),
                               const SizedBox(width: 4),
+                              if (_tag != null) ...[
+                                AppPill(
+                                  label: '#' + _tag!,
+                                  selected: true,
+                                  onTap: () => setState(() => _tag = null),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
                               for (final c in kCuisines) ...[
                                 AppPill(
                                   label: c,
@@ -409,28 +520,6 @@ class _RecipeListPageState extends State<RecipeListPage> {
                           ),
                         ),
                       ),
-                      if (_allTags.isNotEmpty)
-                        SizedBox(
-                          height: 42,
-                          child: AppEdgeFade(
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                              children: [
-                                for (final t in _allTags) ...[
-                                  AppPill(
-                                    label: '#' + t,
-                                    selected: _tag == t,
-                                    onTap: () => setState(
-                                      () => _tag = _tag == t ? null : t,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),

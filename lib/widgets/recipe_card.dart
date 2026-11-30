@@ -235,12 +235,34 @@ String _metaLine(RecipeRow r) {
 }
 
 /// 每张卡最多一个标签：做过优先（墨底），否则第一个标签（描边）。
+///
+/// 1.9.41：做过的菜把「多久没做」也带出来——「做过 3 次」只说了次数，
+/// 用户真正在比的是"这道菜是不是最近做的"。两件事挤在同一颗胶囊里，
+/// 仍然只占一行，卡片的"三行硬上限"没破。
 String? _chipOf(RecipeRow r) {
   if (r.cookCount > 0) {
-    return '做过 ' + r.cookCount.toString() + ' 次';
+    final last = r.lastCookedAt;
+    final base = '做过 ' + r.cookCount.toString() + ' 次';
+    return last == null ? base : base + ' · ' + agoLabel(last);
   }
   if (r.tags.isNotEmpty) return r.tags.first;
   return null;
+}
+
+/// 相对日期：今天 / 昨天 / N 天前 / N 个月前 / N 年前。
+///
+/// 不用"3 天前做过"这种整句：胶囊里已经在"做过 N 次"后面，再加"做过"会
+/// 念两遍。按自然日算差值，不比小时——昨晚做的菜今天看应该是"昨天"。
+String agoLabel(DateTime t) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final that = DateTime(t.year, t.month, t.day);
+  final days = today.difference(that).inDays;
+  if (days <= 0) return '今天';
+  if (days == 1) return '昨天';
+  if (days < 30) return days.toString() + ' 天前';
+  if (days < 365) return (days ~/ 30).toString() + ' 个月前';
+  return (days ~/ 365).toString() + ' 年前';
 }
 
 class _MiniChip extends StatelessWidget {

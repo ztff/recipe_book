@@ -31,6 +31,17 @@ int _seed(AppDb db) => db.saveRecipe(
       'hongshaopaigu',
     );
 
+/// 1.9.41：标签不再占首页第二排胶囊，改从搜索框右侧的漏斗打开弹层。
+Future<void> _pickTag(WidgetTester tester, String tag) async {
+  await tester.tap(find.byIcon(Icons.filter_list));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('#' + tag));
+  await tester.pump();
+  // 点遮罩关掉弹层（弹层下面的列表已经跟着变了）
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   // appDb 是 late final，一个进程里只能赋一次，所以整个文件共用一份内存库。
   late AppDb db;
@@ -274,8 +285,7 @@ void main() {
       // 清掉搜索，用标签筛
       await tester.enterText(find.byType(EditableText), '');
       await tester.pump();
-      await tester.tap(find.text('#快手'));
-      await tester.pump();
+      await _pickTag(tester, '快手');
       expect(find.text('清炒生菜'), findsOneWidget);
       expect(find.text('红烧排骨'), findsNothing);
     });
@@ -289,10 +299,9 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
       await tester.pump();
 
-      // 上次搜了个搜不到的词、还挑了个标签，页面会一直记着
+      // 上次挑了个标签、又搜了个搜不到的词，页面会一直记着
+      await _pickTag(tester, '硬菜');
       await tester.enterText(find.byType(EditableText), 'kele');
-      await tester.pump();
-      await tester.tap(find.text('#硬菜'));
       await tester.pump();
       expect(find.text('没有匹配的菜'), findsOneWidget);
 
