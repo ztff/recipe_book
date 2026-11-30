@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants.dart';
+import '../../core/design_tokens.dart';
 import '../../core/dish_kind.dart';
 import '../../core/image_tool.dart';
 import '../../core/ocr.dart';
@@ -236,6 +237,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           initial: null,
           stepIndex: 0,
           stepText: '',
+          // 框默认就按列表卡的样子（16:9）摆好：列表、今日卡、详情头图
+          // 三处都是这一条比例，用户框什么，列表里就是什么。
+          initialAspect: kCoverAspect,
           title: '封面图',
         ),
       ),

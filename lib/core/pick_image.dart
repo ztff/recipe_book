@@ -8,8 +8,15 @@ import 'package:path/path.dart' as p;
 import 'image_tool.dart';
 import 'paths.dart';
 
-/// 封面缩略图边长。菜谱列表是方块，详情页顶部也就铺满屏宽，
-/// 800 足够；原图那种 1080x13454 的长截图整张存下来一张就两三兆。
+/// 封面「裁剪源」的长边。
+///
+/// 1.9.1 起封面不再一进来就裁成方块：同一张图既要给列表卡（16:9）看，
+/// 也要给用户在一整张图上框范围。1400 在 1080 屏上铺到 970px 宽还有
+/// 1.4 倍余量，裁完再降一档也够清晰。
+const int kCoverCropSourceSide = 1400;
+
+/// 老的方块封面边长。只给 1.8 期的一次性迁移用（`image_migrate.dart`），
+/// 新图不再走这条路。
 const int kCoverStoreSide = 800;
 
 /// 选图并复制进应用私有目录，返回文件名（不含路径）。
@@ -90,15 +97,21 @@ Future<String?> _store(
     return rawName;
   }
   if (asCover && imageToolAvailable) {
-    // 居中裁一个方块存 JPEG。整张长截图存下来又占地方，列表里也只显示一块。
+    // 等比缩到长边 1400 存 JPEG：这是「裁剪源」，不是最终展示的图。
+    // 以前这里裁成 800 方图，用户进裁剪页只能在一张方图里框，横构图
+    // （整桌菜、长条烧腊）的左右两端根本框不到，列表里永远只剩中间一块。
     final name = uniqueImageName(stamp, '.jpg');
     final dest = p.join(appImageDir.path, name);
-    final n = await makeThumbnail(source.path, dest, side: kCoverStoreSide);
+    final n = await shrinkToJpeg(
+      source.path,
+      dest,
+      maxSide: kCoverCropSourceSide,
+    );
     if (n != null) {
-      debugPrint('cover stored: ' + dest);
+      debugPrint('cover source stored: ' + dest);
       return name;
     }
-    // 裁切失败就退回原样复制
+    // 缩图失败就退回原样复制
   }
   final bytes = await source.readAsBytes();
   final ext = p.extension(source.path).isEmpty ? '.jpg' : p.extension(source.path).toLowerCase();

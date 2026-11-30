@@ -42,7 +42,7 @@ class TodayCard extends StatelessWidget {
         onTap: onOpen,
         semanticLabel: '今天做 ' + recipe.name,
         child: AspectRatio(
-          aspectRatio: 16 / 9,
+          aspectRatio: kCoverAspect,
           child: Stack(
             fit: StackFit.expand,
             children: [

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../../platform/material_bridge.dart';
+import '../../core/design_tokens.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_bars.dart';
 
@@ -21,6 +22,41 @@ import '../../widgets/app_bars.dart';
 /// - Rect：用这个范围裁（原图像素坐标）
 /// - Rect.zero：明确的「不要这张」
 /// - null：返回键退出，什么都没决定
+/// 首帧框：高度按 [aspect] 反推（宽度铺满），位置居中在**图片**上。
+///
+/// 注意是"居中在图上"不是"居中在视口上"：横照片（16:9 源）在竖屏里
+/// 显示高度比视口矮，图片贴着顶部，这时候按视口中点摆框，框会掉到图片
+/// 下沿之外的空白纸面上——1.9.1 给封面加 16:9 默认框时就是这么露出来的。
+double initialFrameHeight({
+  required double viewportWidth,
+  required double viewportHeight,
+  required double aspect,
+}) {
+  return (viewportWidth / aspect).clamp(64, viewportHeight * 0.85).toDouble();
+}
+
+/// 首帧框的顶边（相对视口）。没给比例时是占视口四成的一条，仍旧居中在图。
+({double top, double height}) initialFrame({
+  required double viewportWidth,
+  required double viewportHeight,
+  required double imageDisplayHeight,
+  required double? aspect,
+}) {
+  final h = aspect == null || aspect <= 0
+      ? math.max(64, viewportHeight * 0.40)
+      : initialFrameHeight(
+          viewportWidth: viewportWidth,
+          viewportHeight: viewportHeight,
+          aspect: aspect,
+        );
+  // 图在视口里实际占多高（比视口矮时就是图本身的高度）
+  final onImage = math.min(imageDisplayHeight, viewportHeight);
+  final top = ((onImage - h) / 2)
+      .clamp(0.0, math.max(0.0, viewportHeight - h))
+      .toDouble();
+  return (top: top, height: h.toDouble());
+}
+
 class StepCropPage extends StatefulWidget {
   const StepCropPage({
     super.key,
@@ -31,6 +67,7 @@ class StepCropPage extends StatefulWidget {
     required this.stepIndex,
     required this.stepText,
     this.title,
+    this.initialAspect,
   });
 
   final File source;
@@ -42,6 +79,12 @@ class StepCropPage extends StatefulWidget {
 
   /// 标题栏文字。封面图传「封面图」，步骤配图留空走「第 N 步配图」。
   final String? title;
+
+  /// 没有自动框时，初始框的宽高比（宽 / 高）。
+  ///
+  /// 封面传 [kCoverAspect]：框默认就按卡片上的样子摆好，不用用户自己
+  /// 猜"列表里会裁成什么样"。步骤图不传，仍旧是占视口四成的一条。
+  final double? initialAspect;
 
   @override
   State<StepCropPage> createState() => _StepCropPageState();
@@ -126,11 +169,11 @@ class _StepCropPageState extends State<StepCropPage> {
   ///   (frameTop + offset) / scale == a.top
   /// 先试着不滚动（框顶就等于自动框头部的屏幕位置），放不下就让框贴
   /// 底、把差额滚出来；图不够长滚不到时，反过来按最大滚动量定框位置。
-  void _initFrame(double vh, double scale, double displayH) {
+  void _initFrame(double vw, double vh, double scale, double displayH) {
     if (_inited) return;
     _inited = true;
     _vh = vh;
-    final plan = _planFrame(vh, scale, displayH);
+    final plan = _planFrame(vw, vh, scale, displayH);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() {
@@ -147,6 +190,7 @@ class _StepCropPageState extends State<StepCropPage> {
   }
 
   ({double top, double height, double scrollTo}) _planFrame(
+    double vw,
     double vh,
     double scale,
     double displayH,
@@ -154,8 +198,13 @@ class _StepCropPageState extends State<StepCropPage> {
     final maxScroll = math.max(0.0, displayH - vh);
     final a = _auto;
     if (a == null) {
-      final h = math.max(_minFrameH, vh * 0.40);
-      return (top: (vh - h) / 2, height: h, scrollTo: 0);
+      final f = initialFrame(
+        viewportWidth: vw,
+        viewportHeight: vh,
+        imageDisplayHeight: displayH,
+        aspect: widget.initialAspect,
+      );
+      return (top: f.top, height: f.height, scrollTo: 0);
     }
     final h =
         ((a.bottom - a.top) * scale).clamp(_minFrameH, vh * 0.85).toDouble();
@@ -232,7 +281,7 @@ class _StepCropPageState extends State<StepCropPage> {
                     final scale = displayH / _h;
                     _scale = scale;
                     _vh = vh;
-                    _initFrame(vh, scale, displayH);
+                    _initFrame(vw, vh, scale, displayH);
 
                     final offset =
                         _scroll.hasClients ? _scroll.offset : 0.0;
@@ -373,7 +422,7 @@ class _StepCropPageState extends State<StepCropPage> {
     final a = _auto;
     final offset = _scroll.hasClients ? _scroll.offset : 0.0;
     final displayH = _w == 0 ? 0.0 : _lastVw * (_h / _w);
-    final plan = _planFrame(_vh, _scale, displayH);
+    final plan = _planFrame(_lastVw, _vh, _scale, displayH);
     setState(() {
       if (a != null) {
         _left = a.left.clamp(0.0, _w);

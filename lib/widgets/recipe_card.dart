@@ -13,8 +13,11 @@ import 'smooth.dart';
 ///
 /// 1.8.7 及以前是「88px 缩略图 + 右侧三行」的紧凑行：一屏能看六道菜，
 /// 但一张图都没有食欲——菜谱 App 的第一眼应该是"菜"，不是"条目"。
-/// 现在改成 4:3 大图在上、文字在下的「一张纸上的照片」：
+/// 现在改成 16:9 大图在上、文字在下的「一张纸上的照片」：
 /// 图占满卡宽、圆角由卡片裁切，卡内只留三行（菜名 / 元信息 / 一个标签）。
+///
+/// 比例 1.9.1 从 4:3 收到 16:9（见 [kCoverAspect]）：4:3 时图高 264dp，
+/// 比首页今日卡那张 198dp 的头牌还高，一屏只看得到 1.8 张卡。
 ///
 /// 三行是硬上限（见 docs/ui-framework.md §6）：再多一行就要么挤、要么整屏
 /// 变成文字墙。找不到菜的时候用搜索态，那里换回紧凑行。
@@ -46,7 +49,7 @@ class RecipeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AspectRatio(
-              aspectRatio: 4 / 3,
+              aspectRatio: kCoverAspect,
               child: hasImage
                   // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
                   ? Hero(
