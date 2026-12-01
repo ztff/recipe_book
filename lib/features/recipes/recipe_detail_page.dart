@@ -19,6 +19,7 @@ import '../../data/db_holder.dart';
 import '../../data/image_store.dart';
 import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
+import 'cover_pick.dart';
 import 'recipe_edit_page.dart';
 import 'lan_share_sheet.dart';
 import '../../widgets/app_buttons.dart';
@@ -28,6 +29,7 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/cover_actions.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/staggered_enter.dart';
 
@@ -91,6 +93,39 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
       ),
     );
     if (savedId != null && mounted) _reload();
+  }
+
+  /// 没有头图时，标题旁边那枚「补一张封面」（1.9.49）。
+  ///
+  /// 以前补封面只有一条路：进编辑页 → 点封面。详情页本身是最容易发现
+  /// "这道菜没图"的地方，却什么都不能做——1.9.48 在「封面缺失」页给到动作，
+  /// 这一版把它补到用户真正停下来的这一页。有图时这枚按钮不出现。
+  Future<void> _fixCover() async {
+    final action = await showCoverActions(
+      context,
+      allowCamera: Platform.isAndroid || Platform.isIOS,
+      // 没有图可移除
+      hasImage: false,
+    );
+    if (action == null || !mounted) return;
+    if (action == CoverAction.remove) return;
+
+    final name = await pickAndCropCover(
+      context,
+      camera: action == CoverAction.camera,
+    );
+    if (!mounted || name == null) return;
+    // 空串 = 裁剪页点了「不要这张」：本来就没图，当作取消
+    if (name.isEmpty) return;
+
+    try {
+      appDb.setRecipeCover(widget.recipeId, name);
+    } catch (_) {
+      if (mounted) appSnack('封面没存上，再试一次', context: context);
+      return;
+    }
+    _reload();
+    if (mounted) appSnack('封面补上了', context: context);
   }
 
   Future<void> _delete() async {
@@ -189,14 +224,35 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     // 整组 220ms 走完。只播一次，份量加减、编辑回来都不重播。
                     StaggeredEnter(
                       index: 0,
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              r.name,
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  r.name,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineSmall,
+                                ),
+                              ),
+                            ],
                           ),
+                          // 没图的时候给一条能点的路，别让用户只能进编辑页
+                          // （1.9.49）。有图就不出现，免得每次开菜谱都多一行。
+                          if (!hasImage) ...[
+                            const SizedBox(height: AppSpace.xs),
+                            AppTextButton.icon(
+                              onPressed: _fixCover,
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('补一张封面'),
+                              height: 32,
+                            ),
+                          ],
                         ],
                       ),
                     ),
