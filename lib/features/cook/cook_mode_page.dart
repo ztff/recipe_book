@@ -20,6 +20,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
+import 'step_fit.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/press_scale.dart';
@@ -562,16 +563,40 @@ class _CookModePageState extends State<CookModePage>
     );
   }
 
-  /// 一步一屏：说明文字 28 号，计时胶囊就嵌在这一步里。
+  /// 一步一屏：说明文字按阶梯取字号，计时胶囊就嵌在这一步里。
   Widget _stepPage(BuildContext context, int i) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    // 1.9.56：正文和计时胶囊必须挤进第一屏。
+    // 以前正文固定 28 号，长步骤（尤其用户把字号调到 135%）会把计时胶囊顶到
+    // 折叠线以下——做菜时最该按的那颗药丸得先滚一下才看得见。现在按字数退档，
+    // 退到最小一档还排不下才回到滚动（那时确实字太多了）。
+    final textScale = MediaQuery.textScalerOf(context).scale(28) / 28;
+    final hasImage = _steps[i].imagePath != null;
+    final hasTimer =
+        (_steps[i].timerSeconds ?? 0) > 0 || _timers.of(i) != null;
     // 1.8.96：当前这一页背后一盏暖光池。烹饪时一屏只该有一个焦点，这层光
     // 替掉了"再加描边/徽标"那种更吵的强调方式。切页时 190ms 淡入淡出，
     // 翻走的页面自动灭掉；系统开了"减少动态效果"就立刻切换。
     final glowing = i == _index;
     return LayoutBuilder(
-      builder: (c, box) => Stack(
+      builder: (c, box) {
+        final textWidth = (box.maxWidth - 48).clamp(1.0, double.infinity);
+        final fontSize = stepFontSizeFor(
+          text: _steps[i].text,
+          width: textWidth,
+          height: box.maxHeight,
+          textScale: textScale,
+          reservedHeight: kStepPaddingReserve +
+              (hasTimer ? kStepTimerReserve : 0) +
+              (hasImage
+                  ? stepImageReserve(
+                      width: textWidth,
+                      height: box.maxHeight,
+                    )
+                  : 0),
+        );
+        return Stack(
         fit: StackFit.expand,
         children: [
           IgnorePointer(
@@ -630,8 +655,8 @@ class _CookModePageState extends State<CookModePage>
                   Text(
                     _steps[i].text,
                     style: TextStyle(
-                      fontSize: 28,
-                      height: 1.4,
+                      fontSize: fontSize,
+                      height: kStepLineHeight,
                       fontWeight: FontWeight.w400,
                       letterSpacing: -0.2,
                       color: scheme.onSurface,
@@ -644,7 +669,8 @@ class _CookModePageState extends State<CookModePage>
             ),
           ),
         ],
-      ),
+      );
+      },
     );
   }
 
