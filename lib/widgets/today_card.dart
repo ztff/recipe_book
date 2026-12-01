@@ -7,6 +7,23 @@ import 'app_controls.dart';
 import 'app_surfaces.dart';
 import 'cover_badge.dart';
 
+/// 今日卡的高度上限。
+///
+/// 手机照旧按 16:9 走：一张图铺满屏宽，是 1.9.1 定的调子，不改。
+/// 但桌面/平板宽屏下 16:9 会把这张卡算到 700 多（1440 的窗口 ≈ 790），
+/// 整张卡比一屏还高，首屏连一道菜都露不出来——「今天做」是引子，不该占满门面。
+///
+/// 640 宽以内 16:9 算出来都不到 320（手机上 430 宽 ≈ 242），所以这条上限
+/// 只对宽屏生效，手机观感一点没动。
+const double kTodayCardMaxHeight = 320;
+
+/// 今日卡占多高：16:9 与封顶取小。
+double todayCardHeight(double width) {
+  if (!width.isFinite || width <= 0) return kTodayCardMaxHeight;
+  final byRatio = width / kCoverAspect;
+  return byRatio < kTodayCardMaxHeight ? byRatio : kTodayCardMaxHeight;
+}
+
 /// 首页顶部的「今天」卡（1.9 P1）。
 ///
 /// 为什么需要它：一本离线菜谱最容易变成"存了两百道、每天还是不知道吃啥"。
@@ -71,8 +88,7 @@ class TodayCard extends StatelessWidget {
           onTap: onOpen,
           onLongPress: onLongPress,
           semanticLabel: '今天做 ' + recipe.name,
-          child: AspectRatio(
-            aspectRatio: kCoverAspect,
+          child: _SizeClamp(
             child: Container(
               color: scheme.surfaceContainerLow,
               padding: const EdgeInsets.all(AppSpace.lg),
@@ -151,8 +167,7 @@ class TodayCard extends StatelessWidget {
         onTap: onOpen,
         onLongPress: onLongPress,
         semanticLabel: '今天做 ' + recipe.name,
-        child: AspectRatio(
-          aspectRatio: kCoverAspect,
+        child: _SizeClamp(
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -268,6 +283,30 @@ class TodayCard extends StatelessWidget {
       Icons.ramen_dining_outlined,
       color: scheme.onSurfaceVariant,
       size: 40,
+    ),
+  );
+}
+
+/// 按 [todayCardHeight] 给卡定高。
+///
+/// 原来是 `AspectRatio(kCoverAspect)`：宽度有多大，高度就跟着 16:9 有多大。
+/// 手机上没问题，桌面上就一路算到 790 高（1.9.57 实测：1440 的窗口里
+/// 这张卡把列表整个顶出首屏）。换成"宽 → 高"的函数，只改高度，
+/// 两套皮肤（有图 / 纸面）的横向结构一行没动。
+class _SizeClamp extends StatelessWidget {
+  const _SizeClamp({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SizedBox(
+      // 给测试留个抓手：以前量的是内部 AspectRatio，现在高度是算出来的，
+      // 得有个固定 key 才量得到"卡面"本身（纸面版没有 Image 可量）。
+      key: const ValueKey('today-card-box'),
+      width: double.infinity,
+      height: todayCardHeight(constraints.maxWidth),
+      child: child,
     ),
   );
 }

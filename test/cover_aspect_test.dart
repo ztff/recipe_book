@@ -85,9 +85,11 @@ void main() {
 
     final today = find.byType(TodayCard);
     expect(today, findsOneWidget);
+    // 1.9.57：今日卡不再用 AspectRatio 定高（宽屏要封顶），卡面改成一个
+    // 按宽度算高度的 SizedBox，量它本身。
     final todayImage = find.descendant(
       of: today,
-      matching: find.byType(AspectRatio),
+      matching: find.byKey(const ValueKey('today-card-box')),
     );
     final todaySize = tester.getSize(todayImage);
     expect(
