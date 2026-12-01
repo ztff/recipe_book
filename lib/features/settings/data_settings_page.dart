@@ -11,6 +11,7 @@ import '../../data/db.dart';
 import '../../data/seed.dart';
 import '../../data/db_holder.dart';
 import '../../data/image_store.dart';
+import 'cover_check_page.dart';
 import 'missing_covers_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
@@ -92,6 +93,15 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   Future<void> _openMissingCovers() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const MissingCoversPage()),
+    );
+    _refreshMissingCover();
+  }
+
+  /// 封面体检（1.9.54）：进去才扫，回来顺手把缺图名单也刷新一遍
+  /// ——体检里换封面会删掉旧文件，理论上不该制造缺图，但别赌。
+  Future<void> _openCoverCheck() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CoverCheckPage()),
     );
     _refreshMissingCover();
   }
@@ -317,6 +327,17 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               ),
             ),
           if (_missingCover.isNotEmpty) const SizedBox(height: 12),
+          AppCard(
+            color: scheme.surfaceContainerLow,
+            child: AppListTile(
+              leading: const Icon(Icons.screenshot_monitor_outlined),
+              title: const Text('封面体检'),
+              subtitle: const Text(kCoverCheckSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _busy ? null : _openCoverCheck,
+            ),
+          ),
+          const SizedBox(height: 12),
           AppCard(
             color: scheme.surfaceContainerLow,
             child: ValueListenableBuilder<AppSettings>(

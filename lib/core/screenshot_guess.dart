@@ -131,6 +131,85 @@ ScreenshotGuess? guessScreenshot(
 
 /// 读文件、缩到 [kScreenshotSampleWidth] 宽、出结论。解不出来就当不是截图。
 Future<ScreenshotGuess?> guessScreenshotOfFile(File file) async {
+  return _decodeSmall(file, (px, w, h) => guessScreenshot(px, width: w, height: h));
+}
+
+// ---------------------------------------------------------------------------
+// 第二套判据：已经裁成 16:9 的**存量封面**（1.9.54）
+// ---------------------------------------------------------------------------
+
+/// 一张 16:9 的封面里，"像 UI 底色"的像素占比要过这条线。
+///
+/// 实测（64 宽采样）：从整屏截图裁出来的坏封面 0.43，老老实实拍的照片
+/// 0.07，半张截图半张菜的 0.90。取 0.25，两边都有三倍以上的余量。
+const double kCoverPaperLight = 0.25;
+
+/// 同时还要"有一大片横向平色"：纸底是同一个色值，白瓷盘、白桌布会有深浅。
+const double kCoverPaperFlat = 0.20;
+
+/// 存下来的封面已经裁成 16:9 了，比例这条线索彻底没了——
+/// 只能改看内容：一整片接近白色的中性色（App 自己的纸底）+ 大量横向平色。
+/// 照片里很难同时满足这两条：白盘子有反光和阴影，浅色桌布也有纹理。
+class CoverPatchGuess {
+  const CoverPatchGuess({required this.lightRatio, required this.flatRatio});
+
+  /// 近白中性色像素占比（三通道都 ≥ 228 且彼此相差 ≤ 18）。
+  final double lightRatio;
+
+  /// 横向平色像素占比（相邻像素三通道差都 ≤ 2）。
+  final double flatRatio;
+
+  bool get likely => lightRatio >= kCoverPaperLight && flatRatio >= kCoverPaperFlat;
+}
+
+/// 纯像素判定，给已裁好的封面用。[rgba] 长度必须是 `width * height * 4`。
+CoverPatchGuess? guessCoverPatch(
+  Uint8List rgba, {
+  required int width,
+  required int height,
+}) {
+  if (width < 8 || height < 8) return null;
+  if (rgba.length < width * height * 4) return null;
+
+  var light = 0;
+  var flat = 0;
+  var pairs = 0;
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final i = (y * width + x) * 4;
+      final r = rgba[i];
+      final g = rgba[i + 1];
+      final b = rgba[i + 2];
+      final lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      final hi = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      if (lo >= 228 && hi - lo <= 18) light++;
+      if (x > 0) {
+        final j = i - 4;
+        if ((r - rgba[j]).abs() <= 2 &&
+            (g - rgba[j + 1]).abs() <= 2 &&
+            (b - rgba[j + 2]).abs() <= 2) {
+          flat++;
+        }
+        pairs++;
+      }
+    }
+  }
+  return CoverPatchGuess(
+    lightRatio: light / (width * height),
+    flatRatio: pairs == 0 ? 0 : flat / pairs,
+  );
+}
+
+/// 读文件版本。[file] 是已经存好的封面（16:9）。
+Future<CoverPatchGuess?> guessCoverPatchOfFile(File file) async {
+  return _decodeSmall(file, (px, w, h) => guessCoverPatch(px, width: w, height: h));
+}
+
+/// 两个判据共用的一段：读字节 → 缩到 64 宽 → 取 RGBA。解不出来返回 null。
+Future<T?> _decodeSmall<T>(
+  File file,
+  T? Function(Uint8List rgba, int width, int height) judge,
+) async {
   try {
     final bytes = await file.readAsBytes();
     final codec = await ui.instantiateImageCodec(
@@ -142,11 +221,7 @@ Future<ScreenshotGuess?> guessScreenshotOfFile(File file) async {
     try {
       final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (data == null) return null;
-      return guessScreenshot(
-        data.buffer.asUint8List(),
-        width: img.width,
-        height: img.height,
-      );
+      return judge(data.buffer.asUint8List(), img.width, img.height);
     } finally {
       img.dispose();
       try {
@@ -156,7 +231,7 @@ Future<ScreenshotGuess?> guessScreenshotOfFile(File file) async {
   } catch (e) {
     assert(() {
       // ignore: avoid_print
-      print('[截图猜测] 解不出来：' + e.toString());
+      print('[封面猜测] 解不出来：' + e.toString());
       return true;
     }());
     return null;
