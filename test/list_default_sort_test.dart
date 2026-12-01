@@ -65,11 +65,15 @@ void main() {
 
 /// 列表里的卡片名（不含顶部「今天」卡）。
 ///
-/// 有图的菜走大图卡 `RecipeCard`，没图的走紧凑行 `RecipeCompactTile`，
-/// 所以按屏幕纵坐标把两种卡合并成一条顺序。
+/// 有图的菜走大图卡 `RecipeCard`，没图的走纸面清单行 `RecipeListRow`（1.9.44 起；
+/// 之前是紧凑行 `RecipeCompactTile`），所以按屏幕纵坐标把几种版式合并成一条顺序。
 List<String> _cardNames(WidgetTester tester) {
   final spots = <(double, String)>[];
   for (final w in tester.widgetList<RecipeCard>(find.byType(RecipeCard))) {
+    spots.add((tester.getTopLeft(find.byWidget(w)).dy, w.recipe.name));
+  }
+  for (final w
+      in tester.widgetList<RecipeListRow>(find.byType(RecipeListRow))) {
     spots.add((tester.getTopLeft(find.byWidget(w)).dy, w.recipe.name));
   }
   for (final w

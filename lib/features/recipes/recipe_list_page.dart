@@ -586,23 +586,33 @@ class _RecipeListPageState extends State<RecipeListPage> {
                       itemCount: listRows.length,
                       itemBuilder: (context, idx) {
                         final r = listRows[idx];
-                        final hasImage =
-                            r.imagePath != null && r.imagePath!.isNotEmpty;
                         void onTap() => _openDetail(r);
                         // 1.9.3：长按不再是"直接加清单"，而是先弹一个小菜单
                         // （开始做 / 加到采购清单）——首页撤掉按钮之后，
                         // 这里是唯一不用进详情就能开火的路。
                         void onLong() => _openCardActions(r);
-                        // 没拍过照的菜不硬撑一张 4:3 大图：那种"空图 + 中间一个
-                        // 小图标"的卡最像半成品。有图才给大图卡，没图用紧凑行
-                        // ——顺便也提醒"这道菜还差一张照片"。
-                        final card = (!searching && hasImage)
-                            ? RecipeCard(
+                        // 1.9.44：没封面的菜不再撑一张 96dp 白卡（72dp 米色占位 +
+                        // 一个碗，一屏六行长得一模一样，看着像加载失败），改成纸面上
+                        // 的清单行——不套卡、不画占位，只留菜名/元信息/那颗胶囊和行尾
+                        // 一枚淡相机。这样大图卡是"图册"、细行是"目录"，交替不再打架。
+                        // 搜索态仍然整屏走细行（那时候人是在扫字，不是看图）。
+                        bool usesRow(int i) {
+                          if (i < 0 || i >= listRows.length) return false;
+                          if (searching) return true;
+                          final x = listRows[i];
+                          return x.imagePath == null || x.imagePath!.isEmpty;
+                        }
+
+                        final isRow = usesRow(idx);
+                        final card = isRow
+                            ? RecipeListRow(
                                 recipe: r,
                                 onTap: onTap,
                                 onLongPress: onLong,
+                                // 组内最后一行不画发丝线
+                                showDivider: usesRow(idx + 1),
                               )
-                            : RecipeCompactTile(
+                            : RecipeCard(
                                 recipe: r,
                                 onTap: onTap,
                                 onLongPress: onLong,
@@ -613,8 +623,15 @@ class _RecipeListPageState extends State<RecipeListPage> {
                           index: idx,
                           enabled: !_introDone && idx < 4,
                           child: Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpace.cardGap,
+                            // 细行组内部不留空（靠发丝线分成"一组"），
+                            // 组首/组尾照旧 12~16dp；大图卡之间仍是 12dp。
+                            padding: EdgeInsets.only(
+                              top: isRow && !usesRow(idx - 1) && idx > 0
+                                  ? AppSpace.lg
+                                  : 0,
+                              bottom: isRow && usesRow(idx + 1)
+                                  ? 0
+                                  : AppSpace.cardGap,
                             ),
                             // 1.9.2：撤掉 1.8.94 加的「左滑开始做」。卡片上已经没有
                             // 任何值得藏进手势的动作——开始做挪回详情页，加购在长按，

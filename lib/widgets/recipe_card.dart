@@ -123,6 +123,115 @@ class RecipeCard extends StatelessWidget {
   );
 }
 
+/// 无封面菜谱：纸面上的清单行（1.9.44）。
+///
+/// 以前没封面的菜跟有图的一起走 [RecipeCompactTile]：96dp 白卡 + 72dp 米色占位块
+/// + 一个碗。它和 300dp 的大图卡排在同一条列表里，一屏要在大图与细条之间来回切，
+/// 体量差 3 倍而卡片间距只有 12dp，节奏压不住（docs/ui-list-rhythm-1.9.md）。
+///
+/// 现在不套卡、不画占位块：菜名 + 元信息 + 行尾一枚淡相机，组内用发丝线分隔。
+/// 有图的菜是"图册"，没图的是"目录"——把轻重分开，而不是让两种卡片互相打架。
+///
+/// 有三件事特意跟大图卡保持一致：点击进详情、长按弹同一个菜单、做过几次的胶囊
+/// 照样显示（以前细行把「做过 1 次 · 今天」丢了，同一道菜换个版式就少一条信息）。
+class RecipeListRow extends StatelessWidget {
+  const RecipeListRow({
+    super.key,
+    required this.recipe,
+    required this.onTap,
+    this.onLongPress,
+    this.showDivider = true,
+  });
+
+  final RecipeRow recipe;
+  final VoidCallback onTap;
+
+  /// 长按：和大图卡一样，弹「开始做 / 加到采购清单」。
+  final VoidCallback? onLongPress;
+
+  /// 组内最后一行不画分隔线，否则线会孤零零浮在组尾。
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final chip = _chipOf(recipe);
+    return Column(
+      children: [
+        AppTappable(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          semanticLabel: recipe.name,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.md - 2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        recipe.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppType.title,
+                          height: 1.2,
+                          fontWeight: AppType.titleWeight,
+                          letterSpacing: -0.2,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _metaLine(recipe),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppType.caption,
+                                height: 1.3,
+                                letterSpacing: 0.1,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          if (chip != null) ...[
+                            const SizedBox(width: AppSpace.sm),
+                            _MiniChip(
+                              text: chip,
+                              highlight: recipe.cookCount > 0,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                // 行尾这枚相机只说一件事：这道菜还差一张照片。别给它单独的点击区
+                // ——补图在详情页里做，列表里多一个热区只会让长按更难命中。
+                Icon(
+                  Icons.photo_camera_outlined,
+                  size: 16,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (showDivider)
+          Container(
+            height: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+      ],
+    );
+  }
+}
+
 /// 搜索态用的紧凑行（原 RecipeCard 的版式）。
 ///
 /// 只有在「我知道要哪道菜」的时候才切过来：一屏八条，扫字比扫图快。
