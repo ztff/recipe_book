@@ -349,7 +349,8 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   s.lanReceive
                       ? '开着：同一 Wi-Fi 下别的设备能把菜谱发到这台'
                           + (_deviceName.isEmpty ? '' : '（本机名：' + _deviceName + '）')
-                      : '关着：搜不到这台设备，也收不到别人发来的菜谱',
+                      : '关着：收不到别人发来的菜谱。打开后才占端口，'
+                          '系统也只在那一刻问防火墙',
                 ),
                 value: s.lanReceive,
                 onChanged: (v) {

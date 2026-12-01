@@ -28,7 +28,7 @@ class AppSettings {
     this.timerVibrate = true,
     this.timerNotify = true,
     this.defaultSort = 'recent',
-    this.lanReceive = true,
+    this.lanReceive = false,
     this.navOrder = kDefaultNavOrder,
     this.reduceEffects = false,
   });
@@ -46,6 +46,11 @@ class AppSettings {
   final String defaultSort;
 
   /// 是否允许同一 Wi-Fi 下的其他设备把菜谱发到本机。
+  ///
+  /// 1.9.59 起默认关。开着就意味着**启动即绑端口**：既监听任意地址的 HTTP，
+  /// 又占着 45455 听广播，Windows 会为这个端口弹一次防火墙授权框——
+  /// 而绝大多数时候没人要发菜谱过来。要用的时候在设置里打开，弹窗也就
+  /// 落在「你刚点了要接收」之后，不再出现在第一次启动。
   final bool lanReceive;
 
   /// 底部导航四个页面的摆放顺序，在设置里调。
@@ -118,7 +123,10 @@ class AppSettings {
       timerVibrate: (g('timer_vibrate') ?? '1') == '1',
       timerNotify: (g('timer_notify') ?? '1') == '1',
       defaultSort: g('default_sort') ?? 'recent',
-      lanReceive: (g('lan_receive') ?? '1') == '1',
+      // 1.9.59：默认不监听。以前默认开，等于一装好就往局域网广播、占端口，
+      // Windows 首次启动会弹「防火墙已阻止此应用」——一个菜谱 App 开口要网络
+      // 权限，看着就不对。现在默认关，用户在设置里主动打开才绑端口。
+      lanReceive: (g('lan_receive') ?? '0') == '1',
       navOrder: parseNavOrder(g('nav_order')),
       // 默认关闭：新机器不需要为了省电牺牲效果，老机器用户自己关
       reduceEffects: (g('reduce_effects') ?? '0') == '1',
