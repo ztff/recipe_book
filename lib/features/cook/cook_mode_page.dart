@@ -766,35 +766,42 @@ class _CookModePageState extends State<CookModePage>
   }
 
   /// 底部只有两个胶囊：上一步 / 下一步（最后一步是「做完了」）。
+  ///
+  /// 1.9.42：两个按钮都在 Expanded 里，但 Row 默认只按各自内容排版，描边按钮
+  /// 和实底按钮的内边距不同，135% 字号下会差 2dp。套 IntrinsicHeight + stretch
+  /// 让矮的那个被拉齐，而不是去调某个按钮的 padding（调完换个字号又对不上）。
   Widget _bottomBar(BuildContext context) {
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: AppOutlinedButton.icon(
-              onPressed: _index == 0 ? null : () => _goto(_index - 1),
-              icon: const Icon(Icons.chevron_left),
-              label: const Text('上一步'),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: AppOutlinedButton.icon(
+                onPressed: _index == 0 ? null : () => _goto(_index - 1),
+                icon: const Icon(Icons.chevron_left),
+                label: const Text('上一步'),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 2,
-            child: _index == _steps.length - 1
-                ? AppFilledButton.icon(
-                    onPressed: _finish,
-                    icon: const Icon(Icons.check),
-                    label: const Text('做完了'),
-                  )
-                : AppFilledButton.icon(
-                    onPressed: () => _goto(_index + 1),
-                    icon: const Icon(Icons.chevron_right),
-                    label: const Text('下一步'),
-                  ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: _index == _steps.length - 1
+                  ? AppFilledButton.icon(
+                      onPressed: _finish,
+                      icon: const Icon(Icons.check),
+                      label: const Text('做完了'),
+                    )
+                  : AppFilledButton.icon(
+                      onPressed: () => _goto(_index + 1),
+                      icon: const Icon(Icons.chevron_right),
+                      label: const Text('下一步'),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

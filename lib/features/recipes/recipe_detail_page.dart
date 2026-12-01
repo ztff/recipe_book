@@ -437,6 +437,36 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   static const double _toolbar = 56;
 
+  /// 顶栏四个图标背后那层圆底。直径按 M3EIconButton 的 sm 尺寸取 40——
+  /// 体检方案写的是 24dp，那是图标的尺寸，照 24 画出来比图标还小，压不住。
+  static const double _scrimSize = 40;
+
+  /// 1.9.42：白图标直接压在封面上，遇到白瓷盘、蒸蛋这种浅色菜会糊成一团。
+  /// 给每个图标垫一层半透明墨底，随收起进度 t 淡出——收起后底下已经是
+  /// 实底面色，圆底再留着就是四个灰饼。
+  ///
+  /// 只在按钮外面垫，不加进 AppIconButton：这个圆底只属于"压在图上"这一种
+  /// 场景，列表卡、顶栏那些地方不需要。
+  Widget _scrimmed(Widget child, double t) {
+    if (t >= 0.99) return child;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IgnorePointer(
+          child: Container(
+            width: _scrimSize,
+            height: _scrimSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF1A1208).withValues(alpha: 0.34 * (1 - t)),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+
   @override
   double get minExtent => topInset + _toolbar;
 
@@ -588,10 +618,13 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
             child: Row(
               children: [
                 const SizedBox(width: 4),
-                AppIconButton(
-                  icon: Icon(Icons.arrow_back, color: iconColor),
-                  tooltip: '返回',
-                  onPressed: onBack,
+                _scrimmed(
+                  AppIconButton(
+                    icon: Icon(Icons.arrow_back, color: iconColor),
+                    tooltip: '返回',
+                    onPressed: onBack,
+                  ),
+                  t,
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -603,20 +636,29 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                         .copyWith(color: titleColor),
                   ),
                 ),
-                AppIconButton(
-                  icon: Icon(Icons.share_outlined, color: iconColor),
-                  tooltip: '发给附近设备',
-                  onPressed: onShare,
+                _scrimmed(
+                  AppIconButton(
+                    icon: Icon(Icons.share_outlined, color: iconColor),
+                    tooltip: '发给附近设备',
+                    onPressed: onShare,
+                  ),
+                  t,
                 ),
-                AppIconButton(
-                  icon: Icon(Icons.edit_outlined, color: iconColor),
-                  tooltip: '编辑',
-                  onPressed: onEdit,
+                _scrimmed(
+                  AppIconButton(
+                    icon: Icon(Icons.edit_outlined, color: iconColor),
+                    tooltip: '编辑',
+                    onPressed: onEdit,
+                  ),
+                  t,
                 ),
-                AppIconButton(
-                  icon: Icon(Icons.delete_outline, color: iconColor),
-                  tooltip: '删除',
-                  onPressed: onDelete,
+                _scrimmed(
+                  AppIconButton(
+                    icon: Icon(Icons.delete_outline, color: iconColor),
+                    tooltip: '删除',
+                    onPressed: onDelete,
+                  ),
+                  t,
                 ),
                 const SizedBox(width: 4),
               ],
