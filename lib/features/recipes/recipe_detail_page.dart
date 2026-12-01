@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -56,18 +57,44 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   /// AppBar 就没人管状态栏样式，会留成白色图标压在米色底上 ── 看不见。
   bool _lightStatusIcons = false;
 
+  /// 滚动位置，只喂给顶栏标题用（1.9.60）。
+  ///
+  /// 没有封面的时候，顶栏展开态就是一条实底栏，紧贴着下面的大标题——
+  /// 同一个菜名在一屏里写两遍。这里的做法是：没封面时顶栏标题先不出现，
+  /// 等正文那个大标题滚出去了再淡进来；有封面时不动（白字压在图上，
+  /// 那是这张页面的标识，不是重复）。
+  final ValueNotifier<double> _scroll = ValueNotifier<double>(0);
+
+  /// 页面滚动控制器。用 controller 而不是 NotificationListener：通知是在
+  /// layout 阶段发的，在里面改 notifier 会在同一帧里反复标脏，release 下
+  /// 实测能把整个页面拖死。listener 只在真正滚动时同步。
+  final ScrollController _sc = ScrollController();
+
+  void _onScroll() {
+    final next = _sc.hasClients ? _sc.offset : 0.0;
+    if (next != _scroll.value) _scroll.value = next;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sc.addListener(_onScroll);
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
   void _syncStatusIcons(bool light) {
     if (_lightStatusIcons == light) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _lightStatusIcons == light) return;
       setState(() => _lightStatusIcons = light);
     });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _reload();
   }
 
   void _reload() {
@@ -176,6 +203,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         height: 72,
         child: Scaffold(
           body: CustomScrollView(
+            controller: _sc,
             slivers: [
               // 1.7.43 起不再用 Material 的 SliverAppBar。封面要的效果是
               // 「图铺在顶栏下面、上滑收成一条」，这里用一个自己写的
@@ -214,6 +242,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                         )
                       : null,
                   onLightBarChanged: _syncStatusIcons,
+                  scroll: _scroll,
                 ),
               ),
               SliverPadding(
@@ -458,6 +487,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.onEdit,
     required this.onDelete,
     required this.cover,
+    required this.scroll,
     this.onCoverTap,
     this.onLightBarChanged,
   });
@@ -488,6 +518,9 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   final double cover;
 
   final VoidCallback? onCoverTap;
+
+  /// 1.9.60：页面滚动位置。没有封面时用它决定顶栏标题什么时候淡进来。
+  final ValueListenable<double> scroll;
 
   /// 顶栏底色在「图」和「实底」之间切换时通知外层换状态栏图标色。
   final ValueChanged<bool>? onLightBarChanged;
@@ -685,13 +718,34 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: appTypeEmphasized(M3ETypeRole.titleLarge)
-                        .copyWith(color: titleColor),
-                  ),
+                  child: imagePath == null
+                      ? ValueListenableBuilder<double>(
+                          valueListenable: scroll,
+                          builder: (_, offset, _) {
+                            // 正文大标题从 minExtent + 8 开始，一屏字号下大约
+                            // 47dp 高：滚到 96 左右它已经出去，这时顶栏补上名字。
+                            final a = ((offset - 96) / 24).clamp(0.0, 1.0);
+                            if (a <= 0) return const SizedBox.shrink();
+                            return Opacity(
+                              opacity: a,
+                              child: Text(
+                                title,
+                                key: const ValueKey('detail-bar-title'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: appTypeEmphasized(M3ETypeRole.titleLarge)
+                                    .copyWith(color: onSurface),
+                              ),
+                            );
+                          },
+                        )
+                      : Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appTypeEmphasized(M3ETypeRole.titleLarge)
+                              .copyWith(color: titleColor),
+                        ),
                 ),
                 _scrimmed(
                   AppIconButton(
@@ -737,6 +791,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
       old.onSurfaceVariant != onSurfaceVariant ||
       old.outlineVariant != outlineVariant ||
       old.cover != cover ||
+      old.scroll != scroll ||
       old.placeholder != placeholder;
 }
 
