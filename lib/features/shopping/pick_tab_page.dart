@@ -625,8 +625,12 @@ class _PickCard extends StatelessWidget {
   //
   // 文案用"还没拍照片"而不是"补一张照片"：点这个格子是**选中这道菜**，
   // 不是拍照。按钮式的祈使句会让人以为能在这儿补图，点下去却变了个选择状态。
+  //
+  // 1.9.50：虚线框的边距从 6 收到 9，跟下面文字块的左内距对齐
+  // （文字块是 fromLTRB(9, 7, 9, 6)）。以前框比菜名往外多探 3dp，
+  // 一列格子看下来"框"和"字"是两条竖线，空位像是临时贴上去的。
   Widget _placeholder(ColorScheme scheme) => Padding(
-    padding: const EdgeInsets.all(6),
+    padding: const EdgeInsets.all(9),
     child: DashedPanel(
       radius: 10,
       strokeWidth: 1.5,
@@ -637,7 +641,9 @@ class _PickCard extends StatelessWidget {
           children: [
             Icon(
               Icons.photo_camera_outlined,
-              size: 20,
+              // 18 而不是 20：这个图标只是"这格空着"的记号，不是按钮，
+              // 135% 字号下 20 会跟下面的文案抢重量。
+              size: 18,
               color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
             ),
             const SizedBox(height: AppSpace.xs),
