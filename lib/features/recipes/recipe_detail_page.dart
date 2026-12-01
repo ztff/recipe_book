@@ -330,10 +330,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                                 icon: Icons.trending_up,
                                 text: difficultyLabel(r.difficulty),
                               ),
-                              _Meta(
-                                icon: Icons.people_outline,
-                                text: _shownServings.toString() + ' 人份',
-                              ),
+                              // 1.9.69：份量不在这里写了。食材标题行右侧已经
+                              // 是同一个数字（还带 ± 能改），一屏两个「4 人份」
+                              // 一起跳，看着像两个各自独立的设置。
+                              // 同 1.9.60 的菜名：一屏只写一遍。
                             ],
                           ),
                         ],

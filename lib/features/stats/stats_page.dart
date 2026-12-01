@@ -404,30 +404,41 @@ class _StatsPageState extends State<StatsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              AnimatedNumber(
-                value: value,
-                decimals: decimals,
-                // 等宽数字：滚动的时候位数不会左右抖。
-                style: appTypeEmphasized(M3ETypeRole.titleLarge).copyWith(
-                  fontSize: AppType.title,
-                  color: scheme.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (suffix.isNotEmpty)
-                Text(
-                  suffix,
-                  style: TextStyle(
-                    fontSize: AppType.label,
-                    fontWeight: FontWeight.w500,
-                    color: scheme.onSurfaceVariant,
+          SizedBox(
+            height: AppType.title * AppType.titleHeight,
+            child: value == null
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _empty(context),
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      AnimatedNumber(
+                        value: value,
+                        decimals: decimals,
+                        // 等宽数字：滚动的时候位数不会左右抖。
+                        style: appTypeEmphasized(M3ETypeRole.titleLarge)
+                            .copyWith(
+                              fontSize: AppType.title,
+                              color: scheme.onSurface,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                      if (suffix.isNotEmpty)
+                        Text(
+                          suffix,
+                          style: TextStyle(
+                            fontSize: AppType.label,
+                            fontWeight: FontWeight.w500,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
           ),
           const SizedBox(height: AppSpace.xs),
           _label(context, label),
@@ -455,18 +466,20 @@ class _StatsPageState extends State<StatsPage> {
             height: AppType.title * AppType.titleHeight,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                value ?? '—',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: AppType.title,
-                  height: AppType.titleHeight,
-                  fontWeight: AppType.titleWeight,
-                  letterSpacing: -0.2,
-                  color: scheme.onSurface,
-                ),
-              ),
+              child: value == null
+                  ? _empty(context)
+                  : Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppType.title,
+                        height: AppType.titleHeight,
+                        fontWeight: AppType.titleWeight,
+                        letterSpacing: -0.2,
+                        color: scheme.onSurface,
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: AppSpace.xs),
@@ -490,6 +503,24 @@ class _StatsPageState extends State<StatsPage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// 空值：不再拿 20 号的「—」占数字位（1.9.69）。
+  ///
+  /// 深色 135% 下，那一横在四个格里出现三次，读起来像分隔线，还和 20 号的
+  /// 真数字同一个重量——一眼扫过去分不清"没有数据"和"数据是 0"。
+  /// 现在空位只用 13 号的灰字「暂无」，重量落到和标签同一层：数字格只突出
+  /// 真有数的那几格。
+  Widget _empty(BuildContext context) {
+    return Text(
+      '暂无',
+      style: TextStyle(
+        fontSize: AppType.caption,
+        height: 1.4,
+        fontWeight: FontWeight.w500,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
   }
