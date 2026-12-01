@@ -1,12 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/design_tokens.dart';
+import 'package:recipe_book/core/paths.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/recipes/recipe_list_page.dart';
 import 'package:recipe_book/main.dart' as app;
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/widgets/recipe_card.dart';
 import 'package:recipe_book/widgets/today_card.dart';
+
+import 'support/test_cover.dart';
 
 /// 1.9.57：今日卡在宽屏下不再按 16:9 无限拉高。
 ///
@@ -16,12 +21,13 @@ import 'package:recipe_book/widgets/today_card.dart';
 ///
 /// 这版只动"高度怎么算"：手机不变，宽屏封顶 320。
 void main() {
-  RecipeRow addRecipe(AppDb db, String name) {
+  RecipeRow addRecipe(AppDb db, String name, {String? cover}) {
     final id = db.saveRecipe(
       RecipeDraft(
         name: name,
         ingredients: [DraftIngredient(name: '盐')],
         steps: [DraftStep(text: '随便做')],
+        imagePath: cover,
       ),
       '',
     );
@@ -64,7 +70,9 @@ void main() {
       app.appDb = db;
       addTearDown(db.close);
       addTearDown(() => appSettings.value = const AppSettings());
-      final r = addRecipe(db, '蒸蛋');
+      // 量的是"有封面"那套皮肤：1.9.58 起纸面版不再走 16:9，这里换成真图。
+      appImageDir = Directory.systemTemp.createTempSync('ui_1957_');
+      final r = addRecipe(db, '蒸蛋', cover: writeTestCover('t.png'));
 
       Future<double> heightAt(double width) async {
         tester.view.physicalSize = Size(width, 900);

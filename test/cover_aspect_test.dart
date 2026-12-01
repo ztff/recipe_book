@@ -58,6 +58,17 @@ void main() {
       ),
       '',
     );
+    // 1.9.58：纸面版的今日卡不再按 16:9 定高，这条比高只对"有封面"那套成立。
+    // 所以再存一道带图的当「今天」，让今日卡走图片版。
+    db.saveRecipe(
+      RecipeDraft(
+        name: '蒜蓉西兰花',
+        ingredients: [DraftIngredient(name: '西兰花')],
+        steps: [DraftStep(text: '焯')],
+        imagePath: writeTestCover('c.png'),
+      ),
+      '',
+    );
 
     await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
     await tester.pumpAndSettle();

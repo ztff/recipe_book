@@ -24,6 +24,28 @@ double todayCardHeight(double width) {
   return byRatio < kTodayCardMaxHeight ? byRatio : kTodayCardMaxHeight;
 }
 
+/// 纸面版（没有封面）的基准高度。
+///
+/// 1.9.57 给"有图"那张卡加了 320 的上限，纸面版只是跟着一起被截住——
+/// 但它本来就不该按图片比例算：卡上只有左上「今天做」、底部菜名 + 一句理由，
+/// 320 里空着两百多（1440 桌面实测就是这样一块留白）。
+///
+/// 1.9.58 让纸面版按文字走，不再借 16:9：100% 字号 176，135% → 238，
+/// 150% → 264，再大就压在 320 上。手机从 220 收到 176，桌面从 320 收到 176。
+const double kTodayCardPaperHeight = 176;
+
+/// 纸面版占多高：基准 × 字号缩放，下限保底、上限仍是 [kTodayCardMaxHeight]。
+///
+/// [textScale] 传 1.0 表示 100% 字号。拿不到（0 / 负数 / NaN）按 1.0 处理，
+/// 不给 0 高度的空卡，也不给无穷高。
+double todayCardPaperHeight(double textScale) {
+  final s = (!textScale.isFinite || textScale <= 0) ? 1.0 : textScale;
+  final scaled = kTodayCardPaperHeight * s;
+  if (scaled < kTodayCardPaperHeight) return kTodayCardPaperHeight;
+  if (scaled > kTodayCardMaxHeight) return kTodayCardMaxHeight;
+  return scaled;
+}
+
 /// 首页顶部的「今天」卡（1.9 P1）。
 ///
 /// 为什么需要它：一本离线菜谱最容易变成"存了两百道、每天还是不知道吃啥"。
@@ -88,7 +110,7 @@ class TodayCard extends StatelessWidget {
           onTap: onOpen,
           onLongPress: onLongPress,
           semanticLabel: '今天做 ' + recipe.name,
-          child: _SizeClamp(
+          child: _PaperBox(
             child: Container(
               color: scheme.surfaceContainerLow,
               padding: const EdgeInsets.all(AppSpace.lg),
@@ -309,6 +331,30 @@ class _SizeClamp extends StatelessWidget {
       child: child,
     ),
   );
+}
+
+/// 纸面版定高：不跟着宽度走，跟着字号走。
+///
+/// 1.9.58 之前纸面版也用 [_SizeClamp]，也就是"宽度 / 16:9，再封 320"——
+/// 桌面上 320 高里只放了两行字，中间一大片空；手机上 220 也偏松。
+/// 纸面版没有照片，没有理由占一个照片的位置，高度就按文字量给。
+class _PaperBox extends StatelessWidget {
+  const _PaperBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // 字号缩放取 14px 正文的倍率：135% 字号 → 1.35 → 卡高 238。
+    final scaled = MediaQuery.textScalerOf(context).scale(14);
+    final scale = scaled <= 0 ? 1.0 : scaled / 14;
+    return SizedBox(
+      key: const ValueKey('today-card-paper-box'),
+      width: double.infinity,
+      height: todayCardPaperHeight(scale),
+      child: child,
+    );
+  }
 }
 
 
