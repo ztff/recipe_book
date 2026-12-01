@@ -322,6 +322,7 @@ class StatsSummary {
     required this.cookedDays,
     required this.topRecipes,
     required this.recentCooks,
+    required this.cuisineCounts,
   });
 
   final int totalRecipes;
@@ -333,6 +334,12 @@ class StatsSummary {
   final int cookedDays;
   final List<({int id, String name, int count})> topRecipes;
   final List<({int at, int? rating, String name})> recentCooks;
+
+  /// 按菜系分档的菜谱数，多的在前（1.9.43 统计页「菜谱构成」条用）。
+  ///
+  /// 直接用 `recipes.cuisine` 分组，不建表、不加字段。空字符串（老数据或
+  /// 用户没选）归到「家常」，和建表时的默认值保持一致。
+  final List<({String cuisine, int count})> cuisineCounts;
 }
 
 /// 数据库 schema 版本，记在 `PRAGMA user_version` 里。
@@ -910,7 +917,33 @@ class AppDb {
       cookedDays: days,
       topRecipes: top,
       recentCooks: recent,
+      cuisineCounts: _cuisineCounts(),
     );
+  }
+
+  /// 菜系分布：按 `cuisine` 分组计数，多的在前、同数量按名字排。
+  ///
+  /// 在 Dart 侧归一（不写进 SQL）：`COALESCE(NULLIF(cuisine,''),'家常')`
+  /// 在 sqlite 里能用，但分组键一改就得跟着改 SQL，这里只在读出来时统一，
+  /// 以后菜系档位怎么变都不影响这条查询。
+  List<({String cuisine, int count})> _cuisineCounts() {
+    final bucket = <String, int>{};
+    final rows = _db.select(
+      'SELECT cuisine, COUNT(*) AS c FROM recipes GROUP BY cuisine',
+    );
+    for (final r in rows) {
+      final raw = (r['cuisine'] as String?)?.trim() ?? '';
+      final key = raw.isEmpty ? '家常' : raw;
+      bucket[key] = (bucket[key] ?? 0) + (r['c'] as int);
+    }
+    final list = bucket.entries
+        .map((e) => (cuisine: e.key, count: e.value))
+        .toList();
+    list.sort((a, b) {
+      final byCount = b.count.compareTo(a.count);
+      return byCount != 0 ? byCount : a.cuisine.compareTo(b.cuisine);
+    });
+    return list;
   }
 
   RecipeRow? recipeById(int id) {

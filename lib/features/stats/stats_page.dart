@@ -107,6 +107,7 @@ class _StatsPageState extends State<StatsPage> {
       ),
       children: [
         _statsMatrix(context, s, top, last),
+        _cuisineBar(context, s),
         Padding(
           padding: const EdgeInsets.only(
             top: AppSpace.lg,
@@ -254,8 +255,124 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
+  /// 「菜谱构成」细横条（1.9.43）。
+  ///
+  /// 矩阵卡回答的是"我做了几次"，回答不了"我这一本里都是些什么菜"。
+  /// 这是体检方案 §1.3 的可选加强项：按 `cuisine` 分档的 8dp 堆叠条 +
+  /// 一行图例，只用现有字段，不建表、不加页面。
+  ///
+  /// 不套卡：`docs/ui-framework.md` §7.5 规定这页只允许一张卡（零记录时
+  /// 第二块只能是虚线卡），所以条和图例直接贴在纸面上。
+  ///
+  /// 只有一种菜系时整块不画——一根满宽的实心条读不出"构成"，还容易被
+  /// 当成一条分隔线。
+  Widget _cuisineBar(BuildContext context, StatsSummary s) {
+    final all = s.cuisineCounts;
+    if (all.length < 2) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+
+    // 最多画四档，剩下的并成「其他」：8dp 高的条到第五段已经分不清，
+    // 图例也会换行。
+    const maxBands = 4;
+    final restCount = all.skip(maxBands).fold<int>(0, (a, b) => a + b.count);
+    final bands = <({String cuisine, int count})>[
+      ...all.take(maxBands),
+      if (restCount > 0) (cuisine: '其他', count: restCount),
+    ];
+    // 一路淡下去的墨色：这页不该出现第二种色相（§3 的饱和色只留给主操作）。
+    // 最深 0.85（不是 1.0，别和标题抢）、最浅 0.24——再浅这一段就快看不见了。
+    const alphas = [0.85, 0.66, 0.48, 0.34, 0.24];
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _label(context, '菜谱构成')),
+              Text(
+                s.totalRecipes.toString() +
+                    ' 道 · ' +
+                    all.length.toString() +
+                    ' 个菜系',
+                style: TextStyle(
+                  fontSize: AppType.label,
+                  height: 1.25,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          Row(
+            children: [
+              for (var i = 0; i < bands.length; i++) ...[
+                if (i > 0) const SizedBox(width: 3),
+                Expanded(
+                  flex: bands[i].count,
+                  child: Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface.withValues(alpha: alphas[i]),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          Wrap(
+            spacing: AppSpace.md,
+            runSpacing: AppSpace.sm,
+            children: [
+              for (var i = 0; i < bands.length; i++)
+                _bandLegend(context, bands[i], alphas[i]),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 图例一格：色点 + 「家常 4」。色点必须和条上那一段同色同透明度，
+  /// 否则用户要靠猜哪段是哪档。
+  Widget _bandLegend(
+    BuildContext context,
+    ({String cuisine, int count}) band,
+    double alpha,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: scheme.onSurface.withValues(alpha: alpha),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm - 2),
+        Text(
+          band.cuisine + ' ' + band.count.toString(),
+          style: TextStyle(
+            fontSize: AppType.label,
+            height: 1.25,
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
   /// 一句白话总结：只说"最近"，不重复上面的数字。
-  String _summary(StatsSummary s, String? topName, DateTime? lastAt) {
+  String _summary(
+      StatsSummary s, String? topName, DateTime? lastAt) {
     if (s.totalCooks == 0) {
       return '还没有做过菜。做完第一道菜，这里就开始有数了。';
     }
