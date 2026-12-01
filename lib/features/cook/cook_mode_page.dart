@@ -514,7 +514,7 @@ class _CookModePageState extends State<CookModePage>
                   child: Text(
                     '↑↓ 或 ←→ 翻步 · 空格 计时 · Esc 结束',
                     style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: scheme.outline),
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ),
             ],

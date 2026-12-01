@@ -1,0 +1,124 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:recipe_book/core/app_settings.dart';
+import 'package:recipe_book/core/paths.dart';
+import 'package:recipe_book/data/db.dart';
+import 'package:recipe_book/data/seed.dart';
+import 'package:recipe_book/features/recipes/recipe_edit_page.dart';
+import 'package:recipe_book/features/settings/about_settings_page.dart';
+import 'package:recipe_book/features/settings/appearance_settings_page.dart';
+import 'package:recipe_book/features/settings/data_settings_page.dart';
+import 'package:recipe_book/features/settings/settings_page.dart';
+import 'package:recipe_book/features/shopping/pick_tab_page.dart';
+import 'package:recipe_book/features/shopping/shopping_page.dart';
+import 'package:recipe_book/features/stats/stats_page.dart';
+import 'package:recipe_book/main.dart' as app;
+import 'package:recipe_book/platform/material_bridge.dart';
+
+/// 1.9.68：outline 不再写字（第二批）。
+///
+/// 1.9.66 只清了设置页的三处说明，主流程还留着十来处把正文写在 `outline` 上：
+/// 选菜页那排胶囊的行首标签「按 / 排序」、采购清单的组计数「2 / 4」、
+/// 编辑页的类型判定说明、关于页的两条路径……深色 135% 下这几处几乎读不到。
+///
+/// 规矩：**`outline` 只画线、只画图标**，文字最淡到 `onSurfaceVariant`；
+/// 唯一例外是真·禁用态（`enabled ? onSurface : outline`，见 app_selects）。
+void main() {
+  setUpAll(() async {
+    app.appDb = AppDb.memory();
+    await ensureSeed(app.appDb);
+    appImageDir = Directory.systemTemp.createTempSync('ui1968_');
+  });
+  setUp(() {
+    appSettings.value = const AppSettings().copyWith(textScale: 1.35);
+  });
+  tearDownAll(() {
+    appSettings.value = const AppSettings();
+  });
+
+  Future<void> pumpPage(WidgetTester tester, Widget page, {bool dark = true}) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    tester.platformDispatcher.platformBrightnessTestValue =
+        dark ? Brightness.dark : Brightness.light;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpWidget(MaterialApp(home: page));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  /// 页面里所有 `Text` 的显式颜色，都不该等于 scheme.outline。
+  void expectNoOutlineText(WidgetTester tester, String where) {
+    final scheme = Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
+    final outline = scheme.outline;
+    final texts = tester.widgetList<Text>(find.byType(Text));
+    final bad = <String>[];
+    for (final t in texts) {
+      final c = t.style?.color;
+      if (c == null) continue;
+      if (c.r == outline.r && c.g == outline.g && c.b == outline.b) {
+        bad.add(t.data ?? (t.textSpan?.toPlainText() ?? '?'));
+      }
+    }
+    expect(bad, isEmpty, reason: where + ' 里有文字用了 outline：' + bad.join(' | '));
+  }
+
+  testWidgets('浅色 + 深色：五个主流程页没有 outline 文字', (tester) async {
+    final pages = <String, Widget>{
+      '设置首页': const SettingsPage(),
+      '外观与列表': const AppearanceSettingsPage(),
+      '数据与备份': const DataSettingsPage(),
+      '选菜': const PickTabPage(),
+      '统计': const StatsPage(),
+      '采购清单': const ShoppingPage(),
+      '编辑菜谱': const RecipeEditPage(recipeId: 1),
+      '关于': const AboutSettingsPage(),
+    };
+    for (final dark in <bool>[false, true]) {
+      for (final e in pages.entries) {
+        await pumpPage(tester, e.value, dark: dark);
+        expectNoOutlineText(tester, '${e.key}${dark ? '（深色）' : '（浅色）'}');
+      }
+    }
+  });
+
+  testWidgets('编辑页的类型说明是 AppNote 那一档（13 / onSurfaceVariant）', (tester) async {
+    await pumpPage(tester, const RecipeEditPage(recipeId: 1));
+    final text = find.textContaining('自动判定');
+    expect(text, findsOneWidget);
+    final style = tester.widget<Text>(text).style!;
+    expect(style.fontSize, 13);
+    final scheme = Theme.of(tester.element(text)).colorScheme;
+    expect(style.color, scheme.onSurfaceVariant);
+  });
+
+  testWidgets('选菜页行首标签「按 / 排序」用 onSurfaceVariant', (tester) async {
+    await pumpPage(tester, const PickTabPage());
+    final scheme = Theme.of(tester.element(find.text('按'))).colorScheme;
+    expect(tester.widget<Text>(find.text('按')).style!.color, scheme.onSurfaceVariant);
+    expect(
+      tester.widget<Text>(find.text('排序')).style!.color,
+      scheme.onSurfaceVariant,
+    );
+  });
+
+  test('源码里不再有单行写法的 outline 文字', () {
+    final hits = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final src = f.readAsStringSync();
+      for (final pattern in <String>[
+        'copyWith(color: scheme.outline)',
+        'copyWith(color: Theme.of(context).colorScheme.outline)',
+        'TextStyle(color: scheme.outline)',
+      ]) {
+        if (src.contains(pattern)) hits.add(f.path + ' → ' + pattern);
+      }
+    }
+    expect(hits, isEmpty, reason: '这些地方还在拿 outline 写字：\n' + hits.join('\n'));
+  });
+}

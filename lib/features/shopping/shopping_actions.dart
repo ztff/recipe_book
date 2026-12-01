@@ -112,7 +112,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
-                ?.copyWith(color: scheme.outline),
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),

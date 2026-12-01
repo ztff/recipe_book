@@ -199,6 +199,40 @@ Tap-DescLike '关于'
 Wait-Desc -Prefix '获取更新' | Out-Null
 Add-Shot '09-关于' '关于'
 
+# ---------- 主流程（1.9.68 起）----------
+# 设置页那九页只管"设置"，每天真正在用的是这五页。锚点都取页面上必然出现的一句话，
+# 不认坐标：底栏三格按文字点，详情页按菜名点，清单入口按「清单 x / y」那条点的前缀点。
+
+# 从关于回设置后，屏停在这一页的顶部，「关于」那行已经滚到折线以下、不在 desc 里，
+# 所以这里等的是设置页第一行，不是「关于」。
+Back-To '外观与列表'
+Tap-Desc '菜谱'
+Wait-Desc -Prefix '我的食谱' | Out-Null
+
+# 详情页用「番茄牛腩汤」进去：这一屏有封面与无封面两种卡都露着，进哪张都一样。
+Tap-DescLike '番茄牛腩汤'
+Wait-Desc -Prefix '返回' | Out-Null
+Add-Shot '10-详情' '详情（番茄牛腩汤）'
+
+Tap-Desc '编辑'
+Wait-Desc -Prefix '编辑菜谱' | Out-Null
+Add-Shot '11-编辑菜谱' '编辑菜谱'
+Back-To '番茄牛腩汤'
+
+Back-To '我的食谱'
+Tap-Desc '选菜'
+Wait-Desc -Prefix '今天吃什么' | Out-Null
+Add-Shot '12-选菜' '选菜'
+
+Tap-Desc '清单'
+Wait-Desc -Prefix '采购清单' | Out-Null
+Add-Shot '13-采购清单' '采购清单'
+Back-To '今天吃什么'
+
+Tap-Desc '统计'
+Wait-Desc -Prefix '统计' | Out-Null
+Add-Shot '14-统计' '统计'
+
 # ---------- 拼总览 ----------
 
 $cols = 3

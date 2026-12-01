@@ -185,7 +185,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                 child: Center(
                   child: Text(
                     _fastOnly ? '没有 30 分钟内做完的菜' : '还没有菜谱，先去记一道',
-                    style: TextStyle(color: scheme.outline),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
               )
@@ -284,7 +284,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
       DishKind.meat => (scheme.primaryContainer, scheme.onPrimaryContainer),
       DishKind.veg => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
       DishKind.staple => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
-      DishKind.unknown => (scheme.surfaceContainerHighest, scheme.outline),
+      DishKind.unknown => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),

@@ -90,13 +90,13 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                   Text(
                     '数据库：' + (appDb.dbFilePath ?? '内存库'),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.outline,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                   Text(
                     '图片目录：' + appImageDir.path,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.outline,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],

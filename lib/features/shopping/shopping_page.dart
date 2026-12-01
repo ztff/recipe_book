@@ -415,7 +415,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           const SizedBox(width: 8),
                           Text(
                             done.toString() + ' / ' + shop.length.toString(),
-                            style: TextStyle(color: scheme.outline),
+                            style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
                           const Spacer(),
                           AppTextButton.icon(
@@ -491,7 +491,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       '/' +
                       items.length.toString(),
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.outline),
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 if (doneAll) ...[
                   const SizedBox(width: 6),

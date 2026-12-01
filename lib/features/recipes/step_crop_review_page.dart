@@ -135,7 +135,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                           child: Text(
                             '无图',
                             style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(color: scheme.outline),
+                                ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ),
                       )
@@ -288,7 +288,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .labelMedium
-                                            ?.copyWith(color: scheme.outline),
+                                            ?.copyWith(color: scheme.onSurfaceVariant),
                                       ),
                                     ),
                                   )

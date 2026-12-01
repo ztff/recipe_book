@@ -18,6 +18,7 @@ import 'step_crop_review_page.dart';
 import '../../core/paths.dart';
 import '../../data/image_store.dart';
 import '../../core/pick_image.dart';
+import '../../widgets/app_surfaces.dart';
 import '../../core/pinyin.dart';
 import '../../core/ingredient_rules.dart';
 import '../../core/screenshot_parser.dart';
@@ -849,7 +850,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   onSelectionChanged: (s) => setState(() => _kind = s.first),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                // 1.9.68：这行是"这个控件怎么定的"说明，此前 bodySmall + outline，
+                // 深色 135% 下几乎看不见。改用 AppNote（13 / 行高 1.6 / 同色）。
+                AppNote(
                   _kind.isEmpty
                       ? '按菜名和用料自动判定：' + dishKindLabel(_autoKind)
                       : '已手动设为「' +
@@ -857,8 +860,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                               dishKindFromCode(_kind) ?? DishKind.unknown,
                             ) +
                             '」，随机挑菜的荤素搭配按这个算',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: Theme.of(context).colorScheme.outline),
+                  padding: const EdgeInsets.only(top: 8),
                 ),
                 const SizedBox(height: 16),
                 Text('难度', style: Theme.of(context).textTheme.labelLarge),

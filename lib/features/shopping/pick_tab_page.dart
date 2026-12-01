@@ -358,7 +358,7 @@ class _PickTabPageState extends State<PickTabPage> {
         text,
         style: Theme.of(
           context,
-        ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+        ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
     );
   }
@@ -396,7 +396,7 @@ class _PickTabPageState extends State<PickTabPage> {
           children: [
             Icon(Icons.menu_book_outlined, size: 44, color: scheme.outline),
             const SizedBox(height: 10),
-            Text('还没有菜谱', style: TextStyle(color: scheme.outline)),
+            Text('还没有菜谱', style: TextStyle(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 10),
             AppTextButton(
               onPressed: requestRecipeSearch,
@@ -462,7 +462,7 @@ class _PickTabPageState extends State<PickTabPage> {
             child: Text(
               '已选',
               style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: scheme.outline),
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
           for (final e in entries)
@@ -621,7 +621,7 @@ class _PickCard extends StatelessWidget {
                               child: Text(
                                 recipe.servings.toString() + ' 人份',
                                 style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(color: scheme.outline),
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
                               ),
                             ),
                     ),
