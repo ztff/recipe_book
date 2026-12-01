@@ -13,8 +13,15 @@ import 'widget_text.dart';
 /// 排十个胶囊就像一排按钮，视觉噪音很重。调研里 Kitchen Stories / Crouton
 /// 的分段器都是「选中的那一个才是物体，其余都是字」——一行读完只剩一个焦点。
 ///
-/// 选中态用焦糖实底（[ColorScheme.primary]），一屏最多出现两处强调色，
-/// 所以它和「今日卡」的开始按钮不能同时再叠第三个主色控件。
+/// 选中态用墨色实底（[ColorScheme.onSurface]），不再是焦糖——1.9.61 统一。
+///
+/// 原来这里是 `scheme.primary`：首页菜系「全部」是焦糖实底，而选菜页那两排
+/// 份量/排序胶囊（M3E chip）选中是墨色，编辑页的分段也是墨色。同一个「我选了
+/// 它」在同一个 App 里两种颜色，而且焦糖还被「补一张封面」「加一项」这类文字
+/// 动作零星用掉，一屏里橙色点能到四五个，强调色自己把自己稀释了。
+///
+/// 现在规矩是：**选中/切换一律墨色，焦糖只留给"要你按的那一个"**（主按钮、
+/// 今天标记）。墨色在暖纸底上是"压下去的那块"，不抢焦距，选中的东西反而更稳。
 class AppPill extends StatelessWidget {
   const AppPill({
     super.key,
@@ -38,7 +45,7 @@ class AppPill extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: selected ? scheme.primary : const Color(0x00000000),
+        color: selected ? scheme.onSurface : const Color(0x00000000),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
@@ -48,7 +55,7 @@ class AppPill extends StatelessWidget {
           fontSize: 13,
           height: 1.2,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+          color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
         ),
       ),
     );
