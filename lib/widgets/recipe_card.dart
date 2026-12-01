@@ -39,6 +39,7 @@ class RecipeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
+    final chip = _chipOf(recipe);
     return AppCard(
       clipBehavior: Clip.antiAlias,
       child: AppTappable(
@@ -48,19 +49,32 @@ class RecipeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(
-              aspectRatio: kCoverAspect,
-              child: hasImage
-                  // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
-                  ? Hero(
-                      tag: AppMotion.coverTag(recipe.id),
-                      child: Image.file(
-                        imageFile(recipe.imagePath!),
-                        fit: BoxFit.cover,
-                        errorBuilder: (c, e, s) => _placeholder(scheme),
-                      ),
-                    )
-                  : _placeholder(scheme),
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: kCoverAspect,
+                  child: hasImage
+                      // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
+                      ? Hero(
+                          tag: AppMotion.coverTag(recipe.id),
+                          child: Image.file(
+                            imageFile(recipe.imagePath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => _placeholder(scheme),
+                          ),
+                        )
+                      : _placeholder(scheme),
+                ),
+                // 1.9.45：胶囊从"文字区第三行"挪到封面右上角当角标。
+                // 原来有没有胶囊会让卡高差 20dp，两句话一样的卡片并排却参差；
+                // 挪到图上之后卡高恒定，照片区也终于有了一点"信息"而不是纯背景。
+                if (chip != null)
+                  Positioned(
+                    top: AppSpace.sm + 2,
+                    right: AppSpace.sm + 2,
+                    child: _CoverBadge(text: chip, highlight: recipe.cookCount > 0),
+                  ),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -96,13 +110,6 @@ class RecipeCard extends StatelessWidget {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  if (_chipOf(recipe) != null) ...[
-                    const SizedBox(height: AppSpace.md - 2),
-                    _MiniChip(
-                      text: _chipOf(recipe)!,
-                      highlight: recipe.cookCount > 0,
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -399,6 +406,58 @@ class _MiniChip extends StatelessWidget {
           color: highlight
               ? scheme.onSecondaryContainer
               : scheme.onSurfaceVariant,
+          fontSize: AppType.label,
+          height: 1.2,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// 封面右上角的角标（1.9.45）。
+///
+/// 和 [_MiniChip] 是两个东西，别合并：
+/// - [_MiniChip] 贴在纸面上（清单行里），可以无底、可以描边；
+/// - 角标压在照片上，照片可能是白灼虾的浅盘，也可能是红烧肉的黑锅，
+///   所以必须有**自己的底**：做过的走墨色实底 + 纸白字，没做过的走纸底 + 墨字。
+///   只靠描边的话，遇到深色照片边就没了。
+class _CoverBadge extends StatelessWidget {
+  const _CoverBadge({required this.text, this.highlight = false});
+
+  final String text;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        // 墨底不做到 100% 实：留一点透，照片的固有色从角标里透出来，
+        // 就不会像贴在图上的一块贴纸。
+        color: highlight
+            ? scheme.onSurface.withValues(alpha: 0.88)
+            : scheme.surface.withValues(alpha: 0.94),
+        border: highlight
+            ? null
+            : Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.8),
+                width: 1,
+              ),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: highlight ? scheme.surface : scheme.onSurfaceVariant,
           fontSize: AppType.label,
           height: 1.2,
           letterSpacing: 0.2,

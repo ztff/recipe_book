@@ -17,11 +17,23 @@ class DashedPanel extends StatelessWidget {
     required this.child,
     this.radius = AppRadius.card,
     this.color,
+    this.strokeWidth = 2,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpace.xl,
+      vertical: AppSpace.xl,
+    ),
   });
 
   final Widget child;
   final double radius;
   final Color? color;
+
+  /// 线的粗细。整页的空卡用 2dp；选菜网格里那种小格子（约 150×92）用 1.5，
+  /// 否则 2dp 的短划在窄格里会糊成一圈实线（1.9.45）。
+  final double strokeWidth;
+
+  /// 内容到虚线的距离。整页空卡给 24，小格子只能给 6。
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -32,17 +44,11 @@ class DashedPanel extends StatelessWidget {
         radius: radius,
         // 2dp 线 + 6/5 的虚线段：1080 宽的屏上大约 20 个短划，
         // 像铅笔打的草稿框，不像警告框（警告框是长虚线）。
-        strokeWidth: 2,
+        strokeWidth: strokeWidth,
         dash: 6,
         gap: 5,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.xl,
-          vertical: AppSpace.xl,
-        ),
-        child: child,
-      ),
+      child: Padding(padding: padding, child: child),
     );
   }
 }

@@ -16,6 +16,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/dashed_panel.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -615,13 +616,44 @@ class _PickCard extends StatelessWidget {
     );
   }
 
-  Widget _placeholder(ColorScheme scheme) => Container(
-    color: scheme.surfaceContainerHighest,
-    alignment: Alignment.center,
-    child: Icon(
-      Icons.ramen_dining_outlined,
-      size: 26,
-      color: scheme.onSurfaceVariant,
+  // 1.9.45：无图格不再是"一整块米色"。
+  //
+  // 两列网格里"照片 → 米块 → 照片 → 米块"读起来像四个格子坏了两个；
+  // 而且米色块比旁边的照片更亮，视线反而被空的地方勾走。改成虚线框 + 相机 +
+  // 「还没拍照片」——虚线在这套语言里就是"待填"（和统计页空态同一套），
+  // 而且它不铺底，纸面透上来，空位就不会比内容更响。
+  //
+  // 文案用"还没拍照片"而不是"补一张照片"：点这个格子是**选中这道菜**，
+  // 不是拍照。按钮式的祈使句会让人以为能在这儿补图，点下去却变了个选择状态。
+  Widget _placeholder(ColorScheme scheme) => Padding(
+    padding: const EdgeInsets.all(6),
+    child: DashedPanel(
+      radius: 10,
+      strokeWidth: 1.5,
+      padding: const EdgeInsets.all(AppSpace.sm),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.photo_camera_outlined,
+              size: 20,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              '还没拍照片',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppType.label,
+                height: 1.2,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
