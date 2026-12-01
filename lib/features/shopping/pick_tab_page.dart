@@ -305,45 +305,61 @@ class _PickTabPageState extends State<PickTabPage> {
   /// 点选新菜按几人份。点已选中的那个就是取消，回到「按菜谱原份量」。
   /// 只影响手动点选；「今天吃什么」的结果按每道菜自己的份量。
   ///
-  /// 说明文字单独占一行，三个胶囊另起一行横着滑。
+  /// 1.9.51：原来这一块是「一行说明 + 一行胶囊」两层，说明那句
+  /// 「点选的菜按原份量 / 按 4 人份」其实是在复述胶囊的选中状态，
+  /// 却占掉整整一层高度，顶部就堆成三层（清单条 / 说明 / 胶囊）。
+  /// 现在把说明压成这一排的**行首标签**，把「原份量」也做成一个能点的胶囊：
+  /// 当前是什么状态看得见，想回到原份量也不用先点掉再猜。
+  ///
+  /// 标签只留一个字「按」，是因为「点选的菜按」加上四枚胶囊在 392dp 上
+  /// 会把「6 人份」推出屏外（实拍里只剩一个「6」半截）。「按 原份量 / 按 2 人份」
+  /// 读起来是同一句话，字数却省下三格，四枚胶囊整整齐齐留在首屏。
   ///
   /// 早先全塞在一个 Wrap 里：135% 字号下「6 人份」会被挤到第二行、
   /// 孤零零挂在左边（1.7.44 实拍）；改成定宽 Row 又在 320dp 窄屏下溢出
   /// （有测试盯着），所以跟上面的排序条一样用横向列表，最窄也不破版。
   Widget _peopleBar(ColorScheme scheme) {
     const opts = [2, 4, 6];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-          child: Text(
-            _people == null
-                ? '点选的菜按原份量'
-                : '点选的菜按 ' + _people.toString() + ' 人份',
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: scheme.outline),
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        children: [
+          _barLabel('按', scheme),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: AppChoiceChip(
+              label: const Text('原份量'),
+              selected: _people == null,
+              onSelected: (_) => setState(() => _people = null),
+            ),
           ),
-        ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-            children: [
-              for (final n in opts)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: AppChoiceChip(
-                    label: Text(n.toString() + ' 人份'),
-                    selected: _people == n,
-                    onSelected: (v) => setState(() => _people = v ? n : null),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+          for (final n in opts)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: AppChoiceChip(
+                label: Text(n.toString() + ' 人份'),
+                selected: _people == n,
+                onSelected: (v) => setState(() => _people = v ? n : null),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 一排胶囊的行首标签：跟胶囊同一条基线，颜色压到 outline，
+  /// 只当"这一排是什么"的注脚，不参与点选。
+  Widget _barLabel(String text, ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8, top: 9),
+      child: Text(
+        text,
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: scheme.outline),
+      ),
     );
   }
 
@@ -355,6 +371,9 @@ class _PickTabPageState extends State<PickTabPage> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
         children: [
+          // 1.9.51：跟上面的份量条一样，左边先给一排的标签。
+          // 两排胶囊挨着，靠"每排都有行首标签"分开，而不是靠灰字说明。
+          _barLabel('排序', scheme),
           for (final e in opts) ...[
             AppFilterChip(
               label: Text(e.$2),

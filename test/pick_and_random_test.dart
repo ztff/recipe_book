@@ -9,6 +9,7 @@ import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/features/shopping/shopping_page.dart';
 import 'package:recipe_book/features/shopping/shopping_plan.dart';
 import 'package:recipe_book/main.dart' as app;
+import 'package:recipe_book/widgets/app_chips.dart';
 import 'package:recipe_book/widgets/app_controls.dart';
 
 int _ribs(AppDb db) => db.saveRecipe(
@@ -223,7 +224,19 @@ void main() {
 
       await tester.tap(find.text('4 人份'));
       await tester.pump();
-      expect(find.text('点选的菜按 4 人份'), findsOneWidget);
+      // 1.9.51：说明那句并进了行首标签，当前按几人份改由胶囊的选中态表达
+      expect(
+        tester
+            .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, '4 人份'))
+            .selected,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<AppChoiceChip>(find.widgetWithText(AppChoiceChip, '原份量'))
+            .selected,
+        isFalse,
+      );
 
       await tester.tap(find.text('红烧排骨'));
       await tester.pump();
