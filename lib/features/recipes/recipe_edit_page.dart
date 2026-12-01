@@ -944,44 +944,28 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ),
                   ),
                 const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.egg_alt_outlined,
-                      size: 18,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text('食材', style: Theme.of(context).textTheme.titleMedium),
-                    const Spacer(),
-                    AppTextButton.icon(
-                      onPressed: _applyRulesToForm,
-                      icon: const Icon(Icons.auto_fix_high, size: 18),
-                      label: const Text('整理'),
-                    ),
-                    AppTextButton.icon(
-                      onPressed: () => setState(() => _ings.add(IngEdit())),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('加一行'),
+                EditSectionHeader(
+                  icon: Icons.egg_alt_outlined,
+                  title: '食材',
+                  actions: [
+                    EditSectionAction(Icons.auto_fix_high, '整理', _applyRulesToForm),
+                    EditSectionAction(
+                      Icons.add,
+                      '加一行',
+                      () => setState(() => _ings.add(IngEdit())),
                     ),
                   ],
                 ),
                 for (var i = 0; i < _ings.length; i++) _ingRow(i),
                 const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.format_list_numbered,
-                      size: 18,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text('步骤', style: Theme.of(context).textTheme.titleMedium),
-                    const Spacer(),
-                    AppTextButton.icon(
-                      onPressed: () => setState(() => _steps.add(StepEdit())),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('加一步'),
+                EditSectionHeader(
+                  icon: Icons.format_list_numbered,
+                  title: '步骤',
+                  actions: [
+                    EditSectionAction(
+                      Icons.add,
+                      '加一步',
+                      () => setState(() => _steps.add(StepEdit())),
                     ),
                   ],
                 ),

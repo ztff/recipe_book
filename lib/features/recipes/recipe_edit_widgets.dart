@@ -371,3 +371,56 @@ class StepEditCard extends StatelessWidget {
     );
   }
 }
+
+/// 编辑页的一行分区头：小图标 + 标题 + 右侧一两个文字动作（1.9.64）。
+///
+/// 原来「食材」「步骤」两处各写了一遍几乎一样的 `Row`，图标和动作都取
+/// `scheme.primary`。一屏里「食材」图标、「整理」、「加一行」，再往下还有
+/// 「步骤」图标和「加一步」——橙色文字已经五处，而顶栏那个真正要按的
+/// 「保存」反而找不着（实拍确认，字号 135%）。
+///
+/// 现在三档分开：图标降成灰（它只是给标题配个记号，不是内容也不是动作），
+/// 文字动作改墨色（能点，但不是这一屏的主角），焦糖留给顶栏唯一的「保存」。
+/// 也顺手把两处重复收成一个组件，免得下次只改了一边。
+class EditSectionHeader extends StatelessWidget {
+  const EditSectionHeader({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.actions = const [],
+  });
+
+  final IconData icon;
+  final String title;
+  final List<EditSectionAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const Spacer(),
+        for (final a in actions)
+          AppTextButton.icon(
+            onPressed: a.onPressed,
+            icon: Icon(a.icon, size: 18),
+            label: Text(a.label),
+            // 显式传色：不传就退回主题焦糖，等于白改。
+            color: scheme.onSurface,
+          ),
+      ],
+    );
+  }
+}
+
+/// 分区头右侧的一个文字动作。
+class EditSectionAction {
+  const EditSectionAction(this.icon, this.label, this.onPressed);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+}
