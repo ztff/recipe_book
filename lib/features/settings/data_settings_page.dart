@@ -7,9 +7,11 @@ import '../../core/backup.dart';
 import '../../core/app_settings.dart';
 import '../../core/lan_share.dart';
 import '../../data/backup.dart';
+import '../../data/db.dart';
 import '../../data/seed.dart';
 import '../../data/db_holder.dart';
 import '../../data/image_store.dart';
+import 'missing_covers_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
@@ -36,12 +38,16 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   void initState() {
     super.initState();
     _refreshBackup();
+    _refreshMissingCover();
     detectDeviceName().then((n) {
       if (mounted) setState(() => _deviceName = n);
     });
   }
 
   String _deviceName = '';
+
+  /// 封面读不出来的菜（1.9.47）：只在名单非空时露一行入口。
+  List<RecipeRow> _missingCover = const [];
 
   String _backupSubtitle() {
     if (_backupBusy) return '正在打包…';
@@ -69,6 +75,25 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       _lastBackup = last;
       _backupFiles = files;
     });
+  }
+
+  /// 重算「封面缺失」名单。导入会换掉整个库和图片目录，必须重算。
+  void _refreshMissingCover() {
+    List<RecipeRow> rows;
+    try {
+      rows = appDb.queryMissingCoverRecipes();
+    } catch (_) {
+      // 导入中途连接是关着的：这一次先不动，导入结束后会再调一次
+      return;
+    }
+    if (mounted) setState(() => _missingCover = rows);
+  }
+
+  Future<void> _openMissingCovers() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const MissingCoversPage()),
+    );
+    _refreshMissingCover();
   }
 
   Future<void> _backupNow() async {
@@ -163,6 +188,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       // 库已经重开，设置也换成备份里的那份，页面按新数据重画
       loadSettings();
       await _refreshBackup();
+      _refreshMissingCover();
       if (!mounted) return;
       setState(() => _busy = false);
       final missing = result.missingImages.length;
@@ -170,7 +196,9 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
           context,
           missing == 0
               ? '导入完成，已换成备份里的数据'
-              : '导入完成，但有 ' + missing.toString() + ' 张配图在备份里缺失，对应封面会是空白');
+              : '导入完成，但有 ' +
+                  missing.toString() +
+                  ' 张配图备份里没带上，这些菜会按「没有封面」显示');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -196,6 +224,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     setState(() => _busy = true);
     await reseed(appDb);
     await clearAllImages();
+    _refreshMissingCover();
     if (mounted) {
       setState(() => _busy = false);
       showSnack(context, '已恢复示例数据');
@@ -217,6 +246,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     if (ok != true) return;
     appDb.wipeAll();
     await clearAllImages();
+    _refreshMissingCover();
     if (mounted) showSnack(context, '已清空');
   }
 
@@ -273,6 +303,20 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
             ),
           ),
           const SizedBox(height: 12),
+          if (_missingCover.isNotEmpty)
+            AppCard(
+              color: scheme.surfaceContainerLow,
+              child: AppListTile(
+                leading: const Icon(Icons.broken_image_outlined),
+                title: Text(
+                  '有 ' + _missingCover.length.toString() + ' 道菜的封面图找不到了',
+                ),
+                subtitle: const Text('记录都在，只是图读不出来；点开重新配封面'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _busy ? null : _openMissingCovers,
+              ),
+            ),
+          if (_missingCover.isNotEmpty) const SizedBox(height: 12),
           AppCard(
             color: scheme.surfaceContainerLow,
             child: ValueListenableBuilder<AppSettings>(

@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../core/ingredient_rules.dart';
 import '../core/paths.dart';
 import '../core/screenshot_parser.dart';
+import 'image_store.dart';
 
 /// 按业务拆出去的查询扩展（`db_shopping.dart`）。
 /// 用的人只 import 这个文件，`db.replaceShopping(...)` 之类的调用不用改。
@@ -865,6 +866,18 @@ class AppDb {
     sql.write(' ORDER BY ' + orderBy);
     return _db.select(sql.toString(), args).map(RecipeRow.fromRow).toList();
   }
+
+  /// 「文件名还在、图没了」的菜（1.9.47）。
+  ///
+  /// 判定直接用 [hasCoverImage]，和界面上那六处同一个口径——否则又会出现
+  /// 「界面当它没图、诊断页说它没问题」这种自相矛盾。
+  ///
+  /// 只在设置页的「封面缺失」入口里跑：列表页不查这个，一次刷新就要把整张
+  /// recipes 表读出来再逐条 stat 文件，代价不该摊到每次滚动上。
+  List<RecipeRow> queryMissingCoverRecipes() => queryRecipes()
+      .where((r) => r.imagePath != null && r.imagePath!.isNotEmpty)
+      .where((r) => !hasCoverImage(r.imagePath))
+      .toList();
 
   /// 统计页用的汇总数据。
   StatsSummary queryStats() {
