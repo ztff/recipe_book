@@ -163,11 +163,8 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '关掉毛玻璃类效果，低端机更顺滑',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                              '老机器可关掉毛玻璃',
+                              style: appRowSubtitle(context),
                             ),
                           ],
                         ),

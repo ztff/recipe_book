@@ -194,6 +194,19 @@ class AppNote extends StatelessWidget {
   }
 }
 
+/// 卡片里自己拼的一行，第二行说明用它。
+///
+/// `AppListTile` 的说明由 M3E 列表给，是 bodyMedium（14）+ `onSurfaceVariant`；
+/// 而自己拼的行（图标 + 标题 + 说明）一直手写 `bodySmall`（12）。同一张卡片里
+/// 上下两行说明差两档，135% 下更显眼（1.9.67 外观页「减少视觉效果」那行）。
+/// 自己拼行时用这个，不要再手写 bodySmall。
+TextStyle appRowSubtitle(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return Theme.of(context).textTheme.bodyMedium!.copyWith(
+    color: scheme.onSurfaceVariant,
+  );
+}
+
 /// 页面顶部那行说明（"这个页面在调什么"）。
 ///
 /// 1.9.66 起：说明文字只有两种写法——页面顶部的 `AppIntro`、卡片下面的

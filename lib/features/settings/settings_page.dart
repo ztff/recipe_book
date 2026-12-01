@@ -216,22 +216,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     Text(
                       e.title,
-                      style: const TextStyle(
-                        fontSize: AppType.body,
-                        fontWeight: FontWeight.w500,
-                        height: 1.35,
-                      ),
+                      // 1.9.67：跟二级页的设置行（M3E 列表）读齐——每行标题只有
+                      // 一档 16，不再是这里 15、二级页 16 的"缩小版"。
+                      style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       e.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppType.caption,
-                        height: 1.4,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: appRowSubtitle(context),
                     ),
                   ],
                 ),

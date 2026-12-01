@@ -43,11 +43,17 @@ pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1
 | 08 | 识别规则 | 07 页「识别规则」 | 食材名/分类两行不切；一屏八个开关的焦糖是否过吵 |
 | 09 | 关于 | 其他组「关于」 | 版本号对不对；两段说明和两条路径完整 |
 
-判断两条即可：
+判断三条即可：
 
 1. **有没有被切**：任何一行末尾出现 `…`，就是失败的
 2. **有没有三套灰**：页面顶部、卡片下面、页脚三处说明应该同色同规格
    （`AppIntro` 15 / `AppNote` 13，见 `docs/ui-framework.md` §7.16）
+3. **行有没有两档字号**：卡片里的行标题一律 16、说明一律 14（`appRowSubtitle`），
+   自己拼的行不该比相邻的 M3E 列表行小一号（见 `docs/ui-framework.md` §7.17）
+
+另外两条已判为"设计如此"，**别当缺陷报**：字号滑块停在两端时竖条 thumb 会压出轨道口 2dp
+（`fraction × extent`，两端对称，缝是 `thumbTrackGapSize = 6`，见 `ui-review-1.9.md` §34）；
+135% 下设置首页要滚动才能看到「关于」（`§35.3`）。
 
 ## 脚本怎么动手机
 
