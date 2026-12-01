@@ -24,6 +24,11 @@ import 'cover_badge.dart';
 /// 1.9.45：这张卡其实有**两种版式**，取决于有没有封面。有图 → 图上叠字；
 /// 没图 → 纸面版（纸底墨字 + 左上「今天做」 + 右下淡相机）。理由见 build() 里
 /// 那段注释：白色写死在一个浅底上，只会得到一块"灰蒙蒙的坏图"。
+///
+/// 1.9.55：右上角多一枚「换一个」。1.9.1 起的规矩是卡上只给一个答案，
+/// 刷到今天不想吃的就没有退路——这枚按钮把队列往下推一步。它刻意做得轻：
+/// 小字、无边框、不跟左上那枚墨底「今天做」抢角标的位置。只有一道菜时
+/// 传 `onShuffle: null`，按钮不出现——给一个点了没反应的按钮比不给更糟。
 class TodayCard extends StatelessWidget {
   const TodayCard({
     super.key,
@@ -31,6 +36,7 @@ class TodayCard extends StatelessWidget {
     required this.reason,
     required this.onOpen,
     this.onLongPress,
+    this.onShuffle,
   });
 
   final RecipeRow recipe;
@@ -44,6 +50,9 @@ class TodayCard extends StatelessWidget {
   /// 撤掉图上那颗按钮之后，这张卡是首页最大的一块"今天该做这道"的暗示，
   /// 开火入口就该还挂在这儿——只是从常驻按钮挪进长按。
   final VoidCallback? onLongPress;
+
+  /// 换一道：把队列往下走一步。为空表示没有"下一道"可换。
+  final VoidCallback? onShuffle;
 
   @override
   Widget build(BuildContext context) {
@@ -70,14 +79,20 @@ class TodayCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '今天做',
-                    style: TextStyle(
-                      fontSize: AppType.label,
-                      height: 1.2,
-                      letterSpacing: 1.2,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        '今天做',
+                        style: TextStyle(
+                          fontSize: AppType.label,
+                          height: 1.2,
+                          letterSpacing: 1.2,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (onShuffle != null) _shuffleChip(scheme: scheme, dark: false),
+                    ],
                   ),
                   const Spacer(),
                   Row(
@@ -168,6 +183,12 @@ class TodayCard extends StatelessWidget {
                 left: AppSpace.sm + 2,
                 child: const CoverBadge(text: '今天做', highlight: true),
               ),
+              if (onShuffle != null)
+                Positioned(
+                  top: AppSpace.sm + 2,
+                  right: AppSpace.sm + 2,
+                  child: _shuffleChip(scheme: scheme, dark: true),
+                ),
               Padding(
                 padding: const EdgeInsets.all(AppSpace.lg),
                 child: Column(
@@ -207,6 +228,39 @@ class TodayCard extends StatelessWidget {
     );
   }
 
+  /// 「换一个」：一枚小字按钮。
+  ///
+  /// 两套皮肤同一句话、同一个角，只是底色不同——
+  /// 图上必须有自己的一块底（压在浅色菜上时白字会消失），纸面上就不加底，
+  /// 免得纸面版凭空多出一块"按钮"的重量。点击区域靠外边距撑到 44dp 以上。
+  ///
+  /// 1.9.55 实机改过一版：最初左边还配了一枚 `shuffle` 图标（13px），
+  /// 135% 字号下那两条交叉的箭头读起来就是一个「×」——第一眼像"关掉这张卡"。
+  /// 三个字已经说清了，加图标只是多一个会被误解的记号，去掉。
+  Widget _shuffleChip({required ColorScheme scheme, required bool dark}) =>
+      AppTappable(
+    onTap: onShuffle,
+    semanticLabel: '换一个',
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0x4D000000) : null,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Text(
+          '换一个',
+          style: TextStyle(
+            fontSize: AppType.caption,
+            height: 1.2,
+            color: dark ? const Color(0xE6FFFFFF) : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _placeholder(ColorScheme scheme) => Container(
     color: scheme.surfaceContainerLow,
     alignment: Alignment.center,
@@ -217,3 +271,5 @@ class TodayCard extends StatelessWidget {
     ),
   );
 }
+
+

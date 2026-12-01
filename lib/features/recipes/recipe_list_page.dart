@@ -15,6 +15,7 @@ import '../shopping/shopping_actions.dart';
 import 'card_actions.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
+import 'today_pick.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
@@ -40,8 +41,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
   String? _tag;
   String _sort = appSettings.value.defaultSort;
 
-  /// 首屏进场动画的闸门。
+  /// 「换一个」跳过的菜（1.9.55）。
   ///
+  /// 只活在本页 State 里：不落库、不跨会话。用户刷到今天不想吃的，按一下
+  /// 就往队列下面走一道；走到底了（全被跳过）就清空重来——这里没有"无解"
+  /// 这种状态，一本菜谱总能再轮一遍。
+  final Set<int> _skippedToday = <int>{};
+
+  /// 首屏进场动画的闸门。  ///
   /// 只让"第一次真的拿到数据的那一帧"播一次，然后永久关掉——搜索、切筛选、
   /// 从编辑页回来都会重建列表，谁也不想每敲一个字整屏再动一遍。
   /// 不用 setState 翻这个值：它只影响下一次构建的入参，不需要自己触发重画。
@@ -268,33 +275,27 @@ class _RecipeListPageState extends State<RecipeListPage> {
 
   /// 今天推哪道。
   ///
-  /// 顺序：今天做过的 → 最久没做过的（这本菜谱最容易"存了就忘"，把快被忘掉
-  /// 的那道翻出来最有用）→ 评分最高的 → 最新的。
+  /// 1.9.55 起不再是"一道菜"，而是队列的队首：排序规则原样搬进
+  /// `todayQueue()`（今天做过的 → 最久没做过的 → 评分最高的），这里只负责
+  /// 取第一道**没被「换一个」跳过**的。规则没变，所以老用户的预期不会被打破。
   ({RecipeRow recipe, String reason})? _pickToday(List<RecipeRow> all) {
     if (all.isEmpty) return null;
-    final now = DateTime.now();
-    for (final r in all) {
-      final d = r.lastCookedAt;
-      if (d == null) continue;
-      if (d.year == now.year && d.month == now.month && d.day == now.day) {
-        return (recipe: r, reason: '今天做过 · 用了 ' + r.minutes.toString() + ' 分钟');
-      }
-    }
-    final cooked = all.where((r) => r.lastCookedAt != null).toList()
-      ..sort((a, b) => a.lastCookedAt!.compareTo(b.lastCookedAt!));
-    if (cooked.isNotEmpty) {
-      final r = cooked.first;
-      final days = now.difference(r.lastCookedAt!).inDays;
-      // 0 天不能写「0 天没做了」——那是句病句。刚做过就说"最近"。
-      final when = days <= 0
-          ? '最近做过'
-          : (days == 1 ? '昨天做过' : days.toString() + ' 天没做了');
-      return (recipe: r, reason: when + ' · ' + r.minutes.toString() + ' 分钟');
-    }
-    final rest = [...all]
-      ..sort((a, b) => (b.lastRating ?? 0).compareTo(a.lastRating ?? 0));
-    final r = rest.first;
-    return (recipe: r, reason: '还没做过 · ' + r.minutes.toString() + ' 分钟');
+    final queue = todayQueue(all);
+    final r = nextInQueue(queue, _skippedToday) ?? queue.first;
+    return (recipe: r, reason: todayReason(r));
+  }
+
+  /// 换一个：把当前这道记进跳过表，下次构建就会推队里的下一道。
+  ///
+  /// 全跳过一遍之后清空跳过表——与其说"没有别的了"，不如让它从头再转一圈；
+  /// 只有一道菜时卡片上根本不给这枚按钮。
+  void _shuffleToday(List<RecipeRow> all) {
+    final current = _pickToday(all);
+    if (current == null) return;
+    setState(() {
+      _skippedToday.add(current.recipe.id);
+      if (_skippedToday.length >= all.length) _skippedToday.clear();
+    });
   }
 
   /// 进详情页。
@@ -540,6 +541,10 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         reason: pick.reason,
                         onOpen: () => _openDetail(pick.recipe),
                         onLongPress: () => _openCardActions(pick.recipe),
+                        // 只有一道菜时不给「换一个」：点了还是它，等于骗人。
+                        onShuffle: all.length > 1
+                            ? () => _shuffleToday(all)
+                            : null,
                       ),
                     ),
                   ),
