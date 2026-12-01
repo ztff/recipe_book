@@ -13,6 +13,7 @@ import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_surfaces.dart';
 import '../../widgets/scroll_shade.dart';
 
 /// 设置首页：分组标签 + 行 + 一根发丝线，没有卡片容器（1.8.92 / P4）。
@@ -75,7 +76,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final s = appSettings.value;
     final themeLabel = switch (s.themeMode) {
       AppThemeMode.system => '跟随系统',
@@ -157,15 +157,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 () => _open(const AboutSettingsPage()),
               ),
             ]),
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xl),
-              child: Text(
-                '所有数据只存在这台手机上，不上传。',
-                style: TextStyle(
-                  fontSize: AppType.label,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                ),
-              ),
+            const AppNote(
+              '所有数据只存在这台手机上，不上传。',
+              padding: EdgeInsets.only(left: 4, top: AppSpace.xl),
             ),
           ],
         ),

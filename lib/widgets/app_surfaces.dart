@@ -193,3 +193,35 @@ class AppNote extends StatelessWidget {
     );
   }
 }
+
+/// 页面顶部那行说明（"这个页面在调什么"）。
+///
+/// 1.9.66 起：说明文字只有两种写法——页面顶部的 `AppIntro`、卡片下面的
+/// `AppNote`。此前各页各写一套：字号从 11.5 到 15、颜色在 `outline` 和
+/// `onSurfaceVariant` 之间、还有一处再乘 0.8 透明度，135% 下那几行灰得几乎看不见。
+class AppIntro extends StatelessWidget {
+  const AppIntro(
+    this.text, {
+    super.key,
+    this.padding = const EdgeInsets.only(left: 4, bottom: 12),
+  });
+
+  final String text;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: padding,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: AppType.body,
+          height: 1.5,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}

@@ -48,11 +48,7 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Text(
-            '调整底部四个入口的先后。手机上从左到右，宽屏从上到下。',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 12),
+          const AppIntro('调整底部四个入口的先后。手机上从左到右，宽屏从上到下。'),
           AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
@@ -96,13 +92,7 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
             ),
           ),
           const SizedBox(height: 10),
-          Text(
-            '改完立刻生效：当前停在哪一页不会变，不会被顺序带着跳走。',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: scheme.outline),
-          ),
+          const AppNote('改完立刻生效：当前停在哪一页不会变，不会被顺序带着跳走。'),
         ],
       ),
     );
