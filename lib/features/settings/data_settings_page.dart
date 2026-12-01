@@ -345,12 +345,11 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               builder: (context, s, _) => AppSwitchTile(
                 leading: const Icon(Icons.wifi_tethering),
                 title: const Text('接收附近设备发来的菜谱'),
+                // 1.9.65：副标题只留"开/关"这一句。M3E 的 supportingText 写死
+                // 两行，135% 字号下 30 多个字必然被省略号吃掉半句——注释挪到
+                // 卡片下面的脚注里，那里是整幅宽、能换行。
                 subtitle: Text(
-                  s.lanReceive
-                      ? '开着：同一 Wi-Fi 下别的设备能把菜谱发到这台'
-                          + (_deviceName.isEmpty ? '' : '（本机名：' + _deviceName + '）')
-                      : '关着：收不到别人发来的菜谱。打开后才占端口，'
-                          '系统也只在那一刻问防火墙',
+                  s.lanReceive ? '开着：同一 Wi-Fi 下能接收' : '关着：收不到别人发来的菜谱',
                 ),
                 value: s.lanReceive,
                 onChanged: (v) {
@@ -358,6 +357,16 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   showSnack(context, v ? '已开启接收' : '已停止接收');
                 },
               ),
+            ),
+          ),
+          ValueListenableBuilder<AppSettings>(
+            valueListenable: appSettings,
+            builder: (context, s, _) => AppNote(
+              s.lanReceive
+                  ? (_deviceName.isEmpty
+                        ? '对方会按设备名在列表里找这台'
+                        : '本机名：' + _deviceName + '，对方按这个名字找这台')
+                  : '打开后才占端口，系统也只在那一刻问防火墙。',
             ),
           ),
           if (_busy)

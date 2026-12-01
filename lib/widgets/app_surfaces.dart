@@ -160,3 +160,36 @@ class AppSwitchTile extends StatelessWidget {
     );
   }
 }
+
+/// 卡片下面那行小字。
+///
+/// 1.9.65 起：需要说满一整句的说明写在这里，不要塞进列表项的副标题。
+/// M3E 的列表项把副标题写死在 `maxLines: 2`（`m3e_lists.dart` L517-527），
+/// 135% 字号下列内只剩十来字的宽度，二十字以上的话必被省略号吃掉半句。
+/// 卡片外面是整幅宽、自然换行，多长都放得下。
+class AppNote extends StatelessWidget {
+  const AppNote(
+    this.text, {
+    super.key,
+    this.padding = const EdgeInsets.only(left: 4, top: 8),
+  });
+
+  final String text;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: padding,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: AppType.caption,
+          height: 1.6,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}

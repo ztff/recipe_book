@@ -129,10 +129,12 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
             child: const AppListTile(
               leading: Icon(Icons.auto_awesome_outlined),
               title: Text('本地 PaddleOCR'),
-              subtitle: Text('PP-OCRv4 模型随安装包一起放着，识别全在手机上完成，不联网。'
-                  '长图会先分片再逐片识别，约 10 秒。'),
+              // 1.9.65：整句说明挪到卡片下面（AppNote），副标题只留一句短的。
+              // 原来那句三十多个字，135% 下被省略号切在"不联网。长…"。
+              subtitle: Text('PP-OCRv4 随包，识别不联网'),
             ),
           ),
+          const AppNote('模型随安装包一起放着，识别全在手机上跑。长图会先分片再逐片识别，约 10 秒。'),
         ],
       ),
     );
