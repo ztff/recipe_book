@@ -16,6 +16,7 @@ import '../../core/servings_scale.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
+import '../../data/image_store.dart';
 import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
 import 'recipe_edit_page.dart';
@@ -130,7 +131,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     }
     final r = d.recipe;
     final scheme = Theme.of(context).colorScheme;
-    final hasImage = r.imagePath != null && r.imagePath!.isNotEmpty;
+    final hasImage = hasCoverImage(r.imagePath);
     // 底栏（加清单 / 开始烹饪）内容高 52 + 上下 8/12，提示条要让开这 72。
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _lightStatusIcons

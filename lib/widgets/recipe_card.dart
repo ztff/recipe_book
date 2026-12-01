@@ -38,7 +38,7 @@ class RecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
+    final hasImage = hasCoverImage(recipe.imagePath);
     final chip = _chipOf(recipe);
     return AppCard(
       clipBehavior: Clip.antiAlias,
@@ -257,7 +257,7 @@ class RecipeCompactTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
+    final hasImage = hasCoverImage(recipe.imagePath);
     return AppCard(
       clipBehavior: Clip.antiAlias,
       child: AppTappable(

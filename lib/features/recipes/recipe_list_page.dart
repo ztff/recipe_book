@@ -7,6 +7,7 @@ import '../../core/design_tokens.dart';
 import '../../core/nav_intents.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
+import '../../data/image_store.dart';
 import '../../widgets/recipe_card.dart';
 import '../../widgets/today_card.dart';
 import '../cook/cook_mode_page.dart';
@@ -591,16 +592,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         // （开始做 / 加到采购清单）——首页撤掉按钮之后，
                         // 这里是唯一不用进详情就能开火的路。
                         void onLong() => _openCardActions(r);
-                        // 1.9.44：没封面的菜不再撑一张 96dp 白卡（72dp 米色占位 +
-                        // 一个碗，一屏六行长得一模一样，看着像加载失败），改成纸面上
-                        // 的清单行——不套卡、不画占位，只留菜名/元信息/那颗胶囊和行尾
-                        // 一枚淡相机。这样大图卡是"图册"、细行是"目录"，交替不再打架。
-                        // 搜索态仍然整屏走细行（那时候人是在扫字，不是看图）。
+                        // 1.9.46：分流判的是「有没有一张读得出来的封面」，不是
+                        // 「imagePath 这个字符串空不空」。文件丢了的菜如果还按
+                        // 大图卡画，图区就是一块灰底 + 碗——那正是最难看的形态。
                         bool usesRow(int i) {
                           if (i < 0 || i >= listRows.length) return false;
                           if (searching) return true;
-                          final x = listRows[i];
-                          return x.imagePath == null || x.imagePath!.isEmpty;
+                          return !hasCoverImage(listRows[i].imagePath);
                         }
 
                         final isRow = usesRow(idx);

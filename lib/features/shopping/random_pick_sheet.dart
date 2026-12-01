@@ -214,7 +214,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
 
   Widget _resultTile(BuildContext context, RecipeRow r) {
     final scheme = Theme.of(context).colorScheme;
-    final hasImage = r.imagePath != null && r.imagePath!.isNotEmpty;
+    final hasImage = hasCoverImage(r.imagePath);
     final done = r.cookCount > 0
         ? ' · 做过 ' + r.cookCount.toString() + ' 次'
         : '';

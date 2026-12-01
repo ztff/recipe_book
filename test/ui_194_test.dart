@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'support/test_cover.dart';
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/design_tokens.dart';
 import 'package:recipe_book/core/nav_intents.dart';
@@ -37,7 +38,7 @@ void main() {
     app.appDb = db;
     addTearDown(db.close);
     appImageDir = Directory.systemTemp.createTempSync('ui194_list_');
-    db.saveRecipe(draft('番茄牛腩汤', image: 'a.jpg'), '');
+    db.saveRecipe(draft('番茄牛腩汤', image: writeTestCover('a.png')), '');
 
     await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
     await tester.pumpAndSettle();
@@ -68,8 +69,8 @@ void main() {
     app.appDb = db;
     addTearDown(db.close);
     appImageDir = Directory.systemTemp.createTempSync('ui194_pick_');
-    db.saveRecipe(draft('红烧排骨', image: 'b.jpg'), '');
-    db.saveRecipe(draft('可乐鸡翅', image: 'c.jpg'), '');
+    db.saveRecipe(draft('红烧排骨', image: writeTestCover('b.png')), '');
+    db.saveRecipe(draft('可乐鸡翅', image: writeTestCover('c.png')), '');
 
     await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
     await tester.pumpAndSettle();
@@ -126,7 +127,7 @@ void main() {
     app.appDb = db;
     addTearDown(db.close);
     appImageDir = Directory.systemTemp.createTempSync('ui194_detail_');
-    final id = db.saveRecipe(draft('葱油拌面', image: 'd.jpg'), '');
+    final id = db.saveRecipe(draft('葱油拌面', image: writeTestCover('d.png')), '');
 
     await tester.pumpWidget(
       MaterialApp(home: RecipeDetailPage(recipeId: id)),

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'support/test_cover.dart';
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/design_tokens.dart';
 import 'package:recipe_book/core/paths.dart';
@@ -36,7 +37,7 @@ void main() {
         name: '番茄牛腩汤',
         ingredients: [DraftIngredient(name: '牛腩')],
         steps: [DraftStep(text: '炖')],
-        imagePath: 'fake_cover_a.jpg',
+        imagePath: writeTestCover('a.png'),
       ),
       '',
     );
@@ -45,7 +46,7 @@ void main() {
         name: '红烧排骨',
         ingredients: [DraftIngredient(name: '排骨')],
         steps: [DraftStep(text: '烧')],
-        imagePath: 'fake_cover_b.jpg',
+        imagePath: writeTestCover('b.png'),
       ),
       '',
     );

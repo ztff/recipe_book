@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'support/test_cover.dart';
 import 'package:recipe_book/platform/material_bridge.dart';
 
 import 'dart:io';
@@ -38,7 +39,7 @@ void main() {
         ingredients: [DraftIngredient(name: '虾', qty: 500, unit: '克')],
         // 步骤要够多，页面才滚得动、顶栏才收得起来（短页最多收几十像素）
         steps: [for (var i = 0; i < 12; i++) DraftStep(text: '第 ${i + 1} 步')],
-        imagePath: 'x.jpg',
+        imagePath: writeTestCover('x.png'),
       ),
       'baizhuoxia',
     );

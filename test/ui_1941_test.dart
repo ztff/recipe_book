@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'support/test_cover.dart';
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/paths.dart';
 import 'package:recipe_book/data/db.dart';
@@ -47,7 +48,7 @@ void main() {
     app.appDb = db;
     addTearDown(db.close);
     appImageDir = Directory.systemTemp.createTempSync('ui1941_tags_');
-    db.saveRecipe(draft('红烧排骨', image: 'a.jpg', tags: const ['硬菜']), '');
+    db.saveRecipe(draft('红烧排骨', image: writeTestCover('a.png'), tags: const ['硬菜']), '');
 
     await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
     await tester.pumpAndSettle();
@@ -91,7 +92,7 @@ void main() {
           difficulty: 1,
           minutes: 40,
           servings: 2,
-          imagePath: 'cover.jpg',
+          imagePath: writeTestCover('cover.png'),
           tips: null,
           tagsText: tags,
           cookCount: cooks,

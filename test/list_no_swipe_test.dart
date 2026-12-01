@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'support/test_cover.dart';
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/paths.dart';
@@ -33,7 +34,7 @@ void main() {
           name: name,
           ingredients: [DraftIngredient(name: '盐')],
           steps: [DraftStep(text: '随便做')],
-          imagePath: 'fake_cover.jpg',
+          imagePath: writeTestCover('cover.png'),
         ),
         '',
       );

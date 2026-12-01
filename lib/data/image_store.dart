@@ -14,6 +14,20 @@ File imageFile(String name) => File(imageFullPath(name));
 
 bool imageExists(String name) => imageFile(name).existsSync();
 
+/// 这道菜到底有没有一张**读得出来**的封面（1.9.46）。
+///
+/// 1.9.45 及以前到处写的是 `path != null && path.isNotEmpty`——只判字符串，
+/// 不判文件。恢复备份、清缓存、换机、孤儿清理误伤，任何一种都会让路径还在、
+/// 文件没了，于是：
+/// - 列表里它仍占一张 300dp 的大图卡，图区是一块灰底 + 一个碗；
+/// - 今日卡无图却仍走"图上叠字"，白字压在浅灰上；
+/// - 详情页头图也是同款灰块。
+///
+/// 也就是说**最难看的那种状态，恰好是"文件名还在、图没了"**。现在统一从这一个
+/// 出口判断，读不出来就按"没有封面"处理：列表退成清单行、今日卡换纸面版。
+bool hasCoverImage(String? path) =>
+    path != null && path.isNotEmpty && imageExists(path);
+
 /// 删一张图。删不掉不抛：这是收尾动作，最坏留个孤儿文件，
 /// 下次启动的孤儿清理会带走。
 void deleteImage(String? name) {

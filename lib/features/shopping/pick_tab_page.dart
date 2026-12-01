@@ -487,7 +487,7 @@ class _PickCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final selected = servings != null;
-    final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
+    final hasImage = hasCoverImage(recipe.imagePath);
     return AppCard(
       margin: EdgeInsets.zero,
       color: scheme.surfaceContainerLow,

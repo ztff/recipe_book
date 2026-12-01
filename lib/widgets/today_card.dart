@@ -47,7 +47,7 @@ class TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasImage = recipe.imagePath != null && recipe.imagePath!.isNotEmpty;
+    final hasImage = hasCoverImage(recipe.imagePath);
     // 1.9.45：没封面的时候不再"灰底 + 白字"。
     //
     // 原来无图走 _placeholder（浅底 + 一个碗），字却仍然写死白色、压在 62% 的
