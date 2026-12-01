@@ -5,6 +5,7 @@ import '../data/db.dart';
 import '../data/image_store.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
+import 'cover_badge.dart';
 
 /// 首页顶部的「今天」卡（1.9 P1）。
 ///
@@ -156,6 +157,16 @@ class TodayCard extends StatelessWidget {
                     stops: [0.0, 0.55, 1.0],
                   ),
                 ),
+              ),
+              // 1.9.52：有图的今日卡以前光秃秃一张照片，只有菜名和一句理由——
+              // 跟下面那张大图卡长得一模一样，扫下来得读角标/元信息才知道
+              // 哪张是"今天做"。现在左上角给一枚墨底「今天做」：
+              // 和纸面版左上角那行字同一个词、同一个角，两套皮肤同一个意思；
+              // 列表卡的角标在右上角，位置也顺带把两者分开了。
+              Positioned(
+                top: AppSpace.sm + 2,
+                left: AppSpace.sm + 2,
+                child: const CoverBadge(text: '今天做', highlight: true),
               ),
               Padding(
                 padding: const EdgeInsets.all(AppSpace.lg),
