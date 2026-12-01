@@ -92,6 +92,7 @@ class AppTextButton extends StatelessWidget {
     this.child,
     this.autofocus = false,
     this.height,
+    this.color,
   });
 
   /// 带图标的版本，对应 `TextButton.icon`。
@@ -101,6 +102,7 @@ class AppTextButton extends StatelessWidget {
     required Widget icon,
     required Widget label,
     double? height,
+    Color? color,
   }) =>
       _AppIconButton(
         key: key,
@@ -109,6 +111,7 @@ class AppTextButton extends StatelessWidget {
         label: label,
         style: M3EButtonStyle.text,
         height: height,
+        color: color,
       );
 
   final VoidCallback? onPressed;
@@ -116,12 +119,20 @@ class AppTextButton extends StatelessWidget {
   final bool autofocus;
   final double? height;
 
+  /// 文字与图标色。默认走主题的焦糖；1.9.62 起"橙色文字动作"要按屏数配额
+  /// 收一收，需要的时候传墨色进来，别为了一处颜色另写一个按钮。
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
+    final color = this.color;
     final button = M3EButton(
       onPressed: onPressed,
       style: M3EButtonStyle.text,
       autofocus: autofocus,
+      decoration: color == null
+          ? null
+          : M3EButtonDecoration(foregroundColor: WidgetStatePropertyAll(color)),
       child: child,
     );
     return _pressable(button, enabled: onPressed != null, height: height);
@@ -181,6 +192,7 @@ class _AppIconButton extends StatelessWidget {
     required this.label,
     required this.style,
     this.height,
+    this.color,
   });
 
   final VoidCallback? onPressed;
@@ -188,14 +200,19 @@ class _AppIconButton extends StatelessWidget {
   final Widget label;
   final M3EButtonStyle style;
   final double? height;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color;
     final button = M3EButton.icon(
       onPressed: onPressed,
       icon: icon,
       label: label,
       style: style,
+      decoration: color == null
+          ? null
+          : M3EButtonDecoration(foregroundColor: WidgetStatePropertyAll(color)),
     );
     return _pressable(button, enabled: onPressed != null, height: height);
   }

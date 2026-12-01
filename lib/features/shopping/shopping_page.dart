@@ -325,13 +325,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           Icon(
                             Icons.restaurant_menu,
                             size: 16,
-                            color: scheme.primary,
+                            // 1.9.62：这行是「本单几道菜」的信息头，不是按钮。
+                            // 焦糖留给"要你按的那一个"（这里就是右下角的继续加菜）。
+                            color: scheme.onSurface,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             title,
                             style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: scheme.primary),
+                                ?.copyWith(color: scheme.onSurface),
                           ),
                           const Spacer(),
                           Text(
@@ -420,6 +422,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             onPressed: _addItem,
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('加一项'),
+                            color: scheme.onSurface,
                           ),
                         ],
                       ),
@@ -477,8 +480,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
               children: [
                 Text(
                   _groupNames[g],
+                  // 1.9.62：组名是分类，不是动作。三组标题一排焦糖时，
+                  // 整页的橙色点比按钮还多，反而把「继续加菜」压没了。
                   style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: scheme.primary),
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -490,7 +495,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 ),
                 if (doneAll) ...[
                   const SizedBox(width: 6),
-                  Icon(Icons.check_circle, size: 14, color: scheme.primary),
+                  Icon(
+                    Icons.check_circle,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ],
               ],
             ),
