@@ -8,7 +8,9 @@ import '../../core/image_tool.dart';
 import '../../core/ocr.dart';
 import '../../core/paths.dart';
 import '../../core/pick_image.dart';
+import '../../core/screenshot_guess.dart';
 import '../../data/image_store.dart';
+import '../../widgets/cover_actions.dart';
 import 'step_crop_page.dart';
 
 /// 选一张图、裁成封面，返回落盘后的文件名（1.9.48 从编辑页抽出来）。
@@ -49,6 +51,20 @@ Future<String?> pickAndCropCover(
     return name;
   }
   if (!context.mounted) return null;
+
+  // 1.9.53：选到一张手机截图时先问一句。封面是 16:9 的横条，
+  // 截图塞进去只能留中段那一条，状态栏和底部导航会一起进场；
+  // 真出现过"列表卡里能看见另一页菜名"的封面。只提醒，不拦。
+  final guess = await guessScreenshotOfFile(file);
+  if (!context.mounted) return null;
+  if (guess != null && guess.likely) {
+    final keep = await showScreenshotHint(context);
+    if (keep != true) {
+      deleteImage(name);
+      return null;
+    }
+    if (!context.mounted) return null;
+  }
 
   final r = await Navigator.of(context).push<Rect?>(
     MaterialPageRoute(
