@@ -1,11 +1,17 @@
+import 'dart:io';
+
 import '../../platform/material_bridge.dart';
 
 import '../../core/design_tokens.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_buttons.dart';
+import '../../widgets/app_feedback.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/cover_actions.dart';
 import '../../widgets/recipe_card.dart';
+import '../recipes/cover_pick.dart';
 import '../recipes/recipe_detail_page.dart';
 
 /// 封面缺失：哪几道菜的图读不出来了（1.9.47）。
@@ -49,6 +55,39 @@ class _MissingCoversPageState extends State<MissingCoversPage> {
     );
     // 回来可能刚补了图（或被删了），名单要重算
     _reload();
+  }
+
+  /// 行尾「补一张」：直接选图 → 裁成 16:9 → 写回封面（1.9.48）。
+  ///
+  /// 1.9.47 只把名单摆出来，"修"仍要走「点开这道菜 → 铅笔 → 点封面」三步。
+  /// 那一页存在的意义就是"顺手修掉"，多两步就不顺手了。
+  Future<void> _fixCover(RecipeRow r) async {
+    final action = await showCoverActions(
+      context,
+      allowCamera: Platform.isAndroid || Platform.isIOS,
+      // 这里本来就没有封面（或读不出来），不给「移除图片」
+      hasImage: false,
+    );
+    if (action == null || !mounted) return;
+    if (action == CoverAction.remove) return;
+
+    final name = await pickAndCropCover(
+      context,
+      camera: action == CoverAction.camera,
+    );
+    if (!mounted || name == null) return;
+    // 空串 = 用户在裁剪页点了「不要这张」：本来就没图，当作取消
+    if (name.isEmpty) return;
+
+    try {
+      appDb.setRecipeCover(r.id, name);
+    } catch (_) {
+      // 写库失败就别假装补上了：提示一句，让用户还能去详情页再试
+      if (mounted) appSnack('封面没存上，再试一次', context: context);
+      return;
+    }
+    _reload();
+    if (mounted) appSnack('封面补上了', context: context);
   }
 
   @override
@@ -99,7 +138,7 @@ class _MissingCoversPageState extends State<MissingCoversPage> {
                   const SizedBox(height: AppSpace.sm),
                   Text(
                     '恢复备份时图没跟上、清缓存、换机只搬了库，都会这样。'
-                    '点开一道 → 右上角铅笔 → 点封面就能重拍或换一张。',
+                    '点右边「补一张」就能重拍或换一张，不用进去编辑整道菜。',
                     style: TextStyle(
                       fontSize: AppType.caption,
                       height: 1.6,
@@ -123,6 +162,12 @@ class _MissingCoversPageState extends State<MissingCoversPage> {
                         recipe: _rows[i],
                         onTap: () => _open(_rows[i]),
                         showDivider: i != _rows.length - 1,
+                        showCookChip: false,
+                        trailing: AppTextButton(
+                          onPressed: () => _fixCover(_rows[i]),
+                          height: 32,
+                          child: const Text('补一张'),
+                        ),
                       ),
                   ],
                 ),

@@ -148,6 +148,8 @@ class RecipeListRow extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.showDivider = true,
+    this.trailing,
+    this.showCookChip = true,
   });
 
   final RecipeRow recipe;
@@ -159,10 +161,23 @@ class RecipeListRow extends StatelessWidget {
   /// 组内最后一行不画分隔线，否则线会孤零零浮在组尾。
   final bool showDivider;
 
+  /// 行尾换成别的东西（1.9.48）。
+  ///
+  /// 默认那枚淡相机只说"这道菜还差一张照片"，没有热区——补图在详情页做，
+  /// 列表里多一个热区只会让长按更难命中。但在「封面缺失」那一页，
+  /// 缺的是**已知读不出来的图**，那里就该直接给一个能点的动作。
+  final Widget? trailing;
+
+  /// 行尾那枚「做过 N 次」胶囊显不显示。
+  ///
+  /// 「封面缺失」页关掉它：那一页要的是"补一张"，历史次数是噪音，
+  /// 留着还会把元信息挤成「江浙 · 20 分…」。
+  final bool showCookChip;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final chip = _chipOf(recipe);
+    final chip = showCookChip ? _chipOf(recipe) : null;
     return Column(
       children: [
         AppTappable(
@@ -220,11 +235,12 @@ class RecipeListRow extends StatelessWidget {
                 const SizedBox(width: AppSpace.md),
                 // 行尾这枚相机只说一件事：这道菜还差一张照片。别给它单独的点击区
                 // ——补图在详情页里做，列表里多一个热区只会让长按更难命中。
-                Icon(
-                  Icons.photo_camera_outlined,
-                  size: 16,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
-                ),
+                trailing ??
+                    Icon(
+                      Icons.photo_camera_outlined,
+                      size: 16,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                    ),
               ],
             ),
           ),

@@ -1033,6 +1033,19 @@ class AppDb {
     return id;
   }
 
+  /// 只改封面（1.9.48）。
+  ///
+  /// 「封面缺失」页里补完图后调用。不走 [saveRecipe]：那要先把整条菜谱
+  /// （用料、步骤、标签）读出来重组成 draft 再整篇写回，为了换一个字段
+  /// 重写一遍记录，出错面太大。
+  void setRecipeCover(int id, String? imagePath) {
+    _db.execute(
+      'UPDATE recipes SET image_path = ?, updated_at = ? WHERE id = ?',
+      [imagePath, DateTime.now().millisecondsSinceEpoch, id],
+    );
+    _ping();
+  }
+
   /// 删掉菜谱，返回它引用过的图片文件名（调用方负责删文件）。
   ///
   /// 以前只删记录不管图片，删一道菜就在 images/ 里留下几兆的死文件，

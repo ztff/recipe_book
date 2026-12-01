@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 
@@ -9,13 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants.dart';
-import '../../core/design_tokens.dart';
 import '../../core/dish_kind.dart';
 import '../../core/image_tool.dart';
 import '../../core/ocr.dart';
 import '../../core/ocr_progress.dart';
 import 'recipe_edit_widgets.dart';
-import 'step_crop_page.dart';
+import 'cover_pick.dart';
 import 'step_crop_review_page.dart';
 import '../../core/paths.dart';
 import '../../data/image_store.dart';
@@ -201,71 +199,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   }
 
   Future<void> _pickImage({bool camera = false}) async {
-    final name = await pickAndStoreImage(fromCamera: camera);
-    if (name == null) return;
-    final file = imageFile(name);
-
-    // 裁剪页要知道原图尺寸才能算显示比例
-    double w = 0;
-    double h = 0;
-    ui.Codec? codec;
-    ui.Image? img;
-    try {
-      codec = await ui.instantiateImageCodec(await file.readAsBytes());
-      img = (await codec.getNextFrame()).image;
-      w = img.width.toDouble();
-      h = img.height.toDouble();
-    } catch (e) {
-      // 解不出来就直接用原图当封面，别让用户白选一次
-      debugPrint('cover decode failed: ' + e.toString());
-      if (mounted) setState(() => _imagePath = name);
-      return;
-    } finally {
-      img?.dispose();
-      try {
-        codec?.dispose();
-      } catch (_) {}
-    }
-    if (!mounted) return;
-
-    final r = await Navigator.of(context).push<Rect?>(
-      MaterialPageRoute(
-        builder: (_) => StepCropPage(
-          source: file,
-          imageWidth: w,
-          imageHeight: h,
-          initial: null,
-          stepIndex: 0,
-          stepText: '',
-          // 框默认就按列表卡的样子（16:9）摆好：列表、今日卡、详情头图
-          // 三处都是这一条比例，用户框什么，列表里就是什么。
-          initialAspect: kCoverAspect,
-          title: '封面图',
-        ),
-      ),
-    );
-    if (!mounted) return;
-
-    // 返回键退出：什么都没决定，原图留着当封面
-    if (r == null) {
-      setState(() => _imagePath = name);
-      return;
-    }
-    // 明确点了「不要这张」：这次不设封面
-    if (r == Rect.zero) {
-      _discardImage(name);
-      setState(() => _imagePath = null);
-      return;
-    }
-    final cropped = await _cropCover(file, r, h.round());
-    if (!mounted) return;
-    if (cropped == null) {
-      // 裁失败就用原图，别把用户选的图弄丢
-      setState(() => _imagePath = name);
-      return;
-    }
-    _discardImage(name);
-    setState(() => _imagePath = cropped);
+    // 选图 → 缩到 1400 长边 → 16:9 框裁 → 存 JPEG，全在 cover_pick.dart 里，
+    // 设置页的「封面缺失」补图走的是同一条链。
+    final name = await pickAndCropCover(context, camera: camera);
+    if (!mounted || name == null) return;
+    // 空串 = 用户在裁剪页点了「不要这张」
+    setState(() => _imagePath = name.isEmpty ? null : name);
   }
 
   /// 点封面时弹「拍一张 / 从相册选 / 移除图片」。详情页不再管封面，
@@ -285,30 +224,6 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       case CoverAction.remove:
         setState(() => _imagePath = null);
     }
-  }
-
-  void _discardImage(String name) => deleteImage(name);
-
-  /// 按框裁一张封面。流程和步骤图一样：先出 PNG，再让原生转 JPEG。
-  Future<String?> _cropCover(File src, Rect rect, int sourceHeight) async {
-    final name =
-        'cover_' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
-    final finalPath = imageFullPath(name);
-    final tmp = finalPath + '.tmp.png';
-    final ok = await cropRegionToFile(
-      src,
-      rect,
-      tmp,
-      sourceHeight: sourceHeight,
-    );
-    if (!ok) return null;
-    final n = await shrinkToJpeg(tmp, finalPath);
-    if (n == null) {
-      promoteTempImage(tmp, name);
-      return name;
-    }
-    deleteTempFile(tmp);
-    return name;
   }
 
   Future<void> _showRawText(String text, {bool downscaled = false}) async {

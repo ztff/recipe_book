@@ -1,0 +1,106 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import '../../platform/material_bridge.dart';
+
+import '../../core/design_tokens.dart';
+import '../../core/image_tool.dart';
+import '../../core/ocr.dart';
+import '../../core/paths.dart';
+import '../../core/pick_image.dart';
+import '../../data/image_store.dart';
+import 'step_crop_page.dart';
+
+/// 选一张图、裁成封面，返回落盘后的文件名（1.9.48 从编辑页抽出来）。
+///
+/// 以前这段只活在编辑页的 `_pickImage` 里。1.9.47 的「封面缺失」页把名单摆出来了，
+/// 但"修"还得走「点开这道菜 → 右上角铅笔 → 点封面」三步；抽成函数之后，
+/// 名单里直接一枚按钮就能补图，两处走的是同一条链：
+/// 选图 → 等比缩到长边 1400 当裁剪源 → 16:9 框 → 裁 → 存 JPEG。
+///
+/// 返回值三种，调用方要分清楚：
+/// - `null`：用户没选图 / 页面中途被关掉，保持原样；
+/// - `''`：用户明确点了「不要这张」，应把封面清掉；
+/// - 其它：可用文件名，已经落在 `appImageDir` 里。
+Future<String?> pickAndCropCover(
+  BuildContext context, {
+  bool camera = false,
+  String title = '封面图',
+}) async {
+  final name = await pickAndStoreImage(fromCamera: camera);
+  if (name == null) return null;
+  final file = imageFile(name);
+
+  // 裁剪页要知道原图尺寸才能算显示比例
+  double w = 0;
+  double h = 0;
+  try {
+    final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+    final img = (await codec.getNextFrame()).image;
+    w = img.width.toDouble();
+    h = img.height.toDouble();
+    img.dispose();
+    try {
+      codec.dispose();
+    } catch (_) {}
+  } catch (e) {
+    // 解不出来就直接用原图当封面，别让用户白选一次
+    debugPrint('cover decode failed: ' + e.toString());
+    return name;
+  }
+  if (!context.mounted) return null;
+
+  final r = await Navigator.of(context).push<Rect?>(
+    MaterialPageRoute(
+      builder: (_) => StepCropPage(
+        source: file,
+        imageWidth: w,
+        imageHeight: h,
+        initial: null,
+        stepIndex: 0,
+        stepText: '',
+        // 框默认就按列表卡的样子（16:9）摆好：列表、今日卡、详情头图
+        // 三处都是这一条比例，用户框什么，列表里就是什么。
+        initialAspect: kCoverAspect,
+        title: title,
+      ),
+    ),
+  );
+
+  // 返回键退出：什么都没决定，原图留着当封面
+  if (r == null) return name;
+  // 明确点了「不要这张」：这次不设封面
+  if (r == Rect.zero) {
+    deleteImage(name);
+    return '';
+  }
+  final cropped = await _cropCover(file, r, h.round());
+  if (cropped == null) {
+    // 裁失败就用原图，别把用户选的图弄丢
+    return name;
+  }
+  deleteImage(name);
+  return cropped;
+}
+
+/// 按框裁一张封面。流程和步骤图一样：先出 PNG，再让原生转 JPEG。
+Future<String?> _cropCover(File src, Rect rect, int sourceHeight) async {
+  final name =
+      'cover_' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
+  final finalPath = imageFullPath(name);
+  final tmp = finalPath + '.tmp.png';
+  final ok = await cropRegionToFile(
+    src,
+    rect,
+    tmp,
+    sourceHeight: sourceHeight,
+  );
+  if (!ok) return null;
+  final n = await shrinkToJpeg(tmp, finalPath);
+  if (n == null) {
+    promoteTempImage(tmp, name);
+    return name;
+  }
+  deleteTempFile(tmp);
+  return name;
+}
