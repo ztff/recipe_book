@@ -13,7 +13,8 @@ import 'widget_text.dart';
 /// 排十个胶囊就像一排按钮，视觉噪音很重。调研里 Kitchen Stories / Crouton
 /// 的分段器都是「选中的那一个才是物体，其余都是字」——一行读完只剩一个焦点。
 ///
-/// 选中态用墨色实底（[ColorScheme.onSurface]），不再是焦糖——1.9.61 统一。
+/// 选中态用「墨色实底」（[ColorScheme.secondaryContainer]），不再是焦糖
+/// ——1.9.61 统一了颜色，1.9.63 换成选中容器这一支。
 ///
 /// 原来这里是 `scheme.primary`：首页菜系「全部」是焦糖实底，而选菜页那两排
 /// 份量/排序胶囊（M3E chip）选中是墨色，编辑页的分段也是墨色。同一个「我选了
@@ -22,6 +23,12 @@ import 'widget_text.dart';
 ///
 /// 现在规矩是：**选中/切换一律墨色，焦糖只留给"要你按的那一个"**（主按钮、
 /// 今天标记）。墨色在暖纸底上是"压下去的那块"，不抢焦距，选中的东西反而更稳。
+///
+/// 1.9.61 时这里写的是 `onSurface`——浅色下它和 M3E chip 用的
+/// `secondaryContainer` 恰好同色，看不出区别；深色下 `onSurface` 是近白，
+/// 这个胶囊会变成一块白底黑字的贴纸（1.9.63 深色巡检实拍），和底栏、
+/// 分段控件一起在深色页面上亮成一片。所以改成直接取 `secondaryContainer`：
+/// 浅色下颜色一字不变，深色下跟着主题走那一档暖灰。
 class AppPill extends StatelessWidget {
   const AppPill({
     super.key,
@@ -45,7 +52,7 @@ class AppPill extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: selected ? scheme.onSurface : const Color(0x00000000),
+        color: selected ? scheme.secondaryContainer : const Color(0x00000000),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(

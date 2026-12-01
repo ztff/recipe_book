@@ -48,6 +48,23 @@ ColorScheme appColorScheme(Brightness brightness, Color seed) {
   // 强调色底：浅色下用墨棕，深色下反过来用米白，两种都只占很小面积。
   final ink = light ? const Color(0xFF241A13) : const Color(0xFFF3EADF);
   final onInk = light ? const Color(0xFFFDF4EA) : const Color(0xFF201811);
+  // 「我选了它」那块实底（1.9.63）。
+  //
+  // 浅色下就是墨：近黑的块压在同一张纸上，深色字反过来写——和 1.9.61 一样。
+  //
+  // 深色下不能跟着 ink 走。ink 在深色是近白的米色（#F3EADF），拿它当底，
+  // 底栏指示器、筛选胶囊、分段控件、列表选中行、分组签会一起变成白块——
+  // 深色页面上最亮的东西恰好是"我选了什么"，一屏三五块白，比浅色下还吵，
+  // 而且和真正的纸面（#14100C）拉开太大，像贴了几张便签。
+  // 所以深色下另给一档暖灰：比纸面亮两档、比 surfaceContainerHighest 再亮一点，
+  // 像一张压上去的卡纸；字仍然用 ink 的米白，读得清，也不抢。
+  //
+  // `primaryContainer` 也走这一对（1.9.63 一起收）：它在这套色板里从来不是
+  // "另一支颜色"，而是同一个墨容器——左滑露出层、编辑页步骤序号、随机挑菜里的
+  // 「荤」标都是它。深色巡检时那个「荤」标正是全屏最亮的一小块白，和「素」的
+  // 深绿、「主食」的深灰并排时，一眼就看出这三个本来同级的标签分了等。
+  final selectedContainer = light ? ink : const Color(0xFF453930);
+  final onSelectedContainer = light ? onInk : ink;
   return base.copyWith(
     surface: light ? const Color(0xFFFFFCF8) : const Color(0xFF14100C),
     surfaceContainerLowest: light
@@ -75,12 +92,12 @@ ColorScheme appColorScheme(Brightness brightness, Color seed) {
         : const Color(0xFF3B322A),
     primary: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),
     onPrimary: light ? const Color(0xFFFFF8F2) : const Color(0xFF3A1B08),
-    primaryContainer: ink,
-    onPrimaryContainer: onInk,
+    primaryContainer: selectedContainer,
+    onPrimaryContainer: onSelectedContainer,
     secondary: light ? const Color(0xFF6F5B4B) : const Color(0xFFDCC6B3),
     onSecondary: light ? const Color(0xFFFFF8F2) : const Color(0xFF3A291C),
-    secondaryContainer: ink,
-    onSecondaryContainer: onInk,
+    secondaryContainer: selectedContainer,
+    onSecondaryContainer: onSelectedContainer,
     tertiary: light ? const Color(0xFF6C7A57) : const Color(0xFFB9C7A3),
     onTertiary: light ? const Color(0xFFFFFFFF) : const Color(0xFF243016),
     surfaceTint: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),

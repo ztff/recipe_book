@@ -67,12 +67,14 @@ void main() {
     expect(pillFill(tester, '全部'), const Color(0x00000000));
   });
 
-  test('两种控件同色的前提：M3E chip 的选中底和 onSurface 是同一支墨', () {
-    for (final b in [Brightness.light, Brightness.dark]) {
-      final scheme = buildTheme(b).colorScheme;
-      // AppPill 用 onSurface，M3E chip 用 secondaryContainer——这支色板里
-      // 两者必须是同一个值，否则"统一"只是口头上的。
-      expect(scheme.secondaryContainer, scheme.onSurface);
-    }
+  test('浅色下两种选中是同色的前提：chip 的底就是 onSurface 那支墨', () {
+    // 只断言浅色。1.9.63 之前这条对明暗都成立；深色巡检发现 onSurface
+    // 在深色是近白，拿它当实底会变成白块，于是深色下单独给了一档暖灰。
+    // 深色那支的不变量在 ui_1963_test.dart。
+    final scheme = buildTheme(Brightness.light).colorScheme;
+    // AppPill 用 secondaryContainer，M3E chip 用的也是——这支色板里浅色下
+    // 两者必须都是墨，否则"统一"只是口头上的。
+    expect(scheme.secondaryContainer, scheme.onSurface);
+    expect(scheme.secondaryContainer, const Color(0xFF241A13));
   });
 }
