@@ -105,24 +105,28 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                 ),
                 const M3EDivider(),
-                // 字号这一行不用 AppListTile：列表项自带一层底色，套在卡片里
-                // 会露出一块颜色不一样的面板（1.7.42 实测），这里直接用
-                // 图标 + 文字，跟上面的「主题色」标题一个套路。
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  child: Row(
-                    children: [
-                      Icon(Icons.format_size, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 16),
-                      Text(
-                        '字号  ' + (s.textScale * 100).round().toString() + '%',
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ],
+                // 1.9.77：这行以前是手拼的图标 + 文字。1.7.42 时 M3E 的列表项
+                // 静止也铺一层自己的面色，套在卡片里就是一块异色面板，只好手拼。
+                // 1.8.7 在 theme 里把列表项统一设成 M3EListStyle.standard（静止
+                // 不画、按下才画），手拼的理由早就不在了，这版换回列表项，
+                // 文字排版和卡片里其它行一致（16 / 14）。
+                AppListTile(
+                  leading: Icon(
+                    Icons.format_size,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: const Text('字号'),
+                  // 当前值放行尾而不是拼进标题里（原来「字号  135%」一个标题
+                  // 塞两样东西，数字也不跟滑块对齐）。放到最右边正好压在滑块
+                  // 满格的那一端，读起来是「这根滑块现在是 135%」。
+                  trailing: Text(
+                    (s.textScale * 100).round().toString() + '%',
+                    // 行尾的值跟「默认排序」那行的「最近更新」同一档（14 / 灰），
+                    // 不要因为行标题是 16 就把值也放大。
+                    style: appRowSubtitle(context),
                   ),
                 ),
-                // M3E 的列表项只收一行说明文字，滑块放不进 subtitle，
-                // 所以拿出来单独占一行，铺满整个卡片宽度。
+                // 滑块放不进列表项的副标题，单独占一行，铺满整个卡片宽度。
                 //
                 // 滑块本身不跟着字号放大：全局 textScaler 一变，M3E 滑块的
                 // 坐标换算会失准 —— 调到 135% 之后就拖不回来了（1.7.42 实测
@@ -141,43 +145,14 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                 ),
                 const M3EDivider(),
-                // 低端机的出口：毛玻璃每帧都要重绘一遍背后内容，老机器会掉帧。
-                // 关掉之后所有 AppGlass 退化成 97% 不透明的纯色，位置和尺寸不变。
-                //
-                // 这行没走 AppSwitchTile：列表项自带一层不透明底色，套在卡片里
-                // 会露出一块颜色不一样的面板（跟 1.7.42 字号那行同一个坑），
-                // 所以照上面字号行的写法自己拼一行。
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                  child: Row(
-                    children: [
-                      Icon(Icons.blur_on, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '减少视觉效果',
-                              style: Theme.of(context).textTheme.bodyLarge,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '老机器可关掉毛玻璃',
-                              style: appRowSubtitle(context),
-                            ),
-                          ],
-                        ),
-                      ),
-                      MediaQuery.withNoTextScaling(
-                        child: M3ESwitch(
-                          value: s.reduceEffects,
-                          onChanged: (v) =>
-                              _apply(s.copyWith(reduceEffects: v)),
-                        ),
-                      ),
-                    ],
-                  ),
+                // 1.9.77：也换回列表项了（同上）。开关仍然只由开关自己响应，
+                // 整行不接管点击——跟烹饪模式那页一致。
+                AppSwitchTile(
+                  leading: Icon(Icons.blur_on, color: scheme.onSurfaceVariant),
+                  title: const Text('减少视觉效果'),
+                  subtitle: const Text('老机器可关掉毛玻璃'),
+                  value: s.reduceEffects,
+                  onChanged: (v) => _apply(s.copyWith(reduceEffects: v)),
                 ),
               ],
             ),
