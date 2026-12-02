@@ -74,11 +74,11 @@ Widget servingsStepper(
   return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      AppIconButton(
-        dense: true,
-        onPressed: cur > kMinServings ? onMinus : null,
-        icon: const Icon(Icons.remove_circle_outline),
+      _stepperHit(
+        context,
+        icon: Icons.remove_circle_outline,
         tooltip: '减少份量',
+        onTap: cur > kMinServings ? onMinus : null,
       ),
       Text(
         cur.toString() + ' 人份',
@@ -91,19 +91,52 @@ Widget servingsStepper(
                 ),
       ),
       if (changed)
-        AppIconButton(
-          dense: true,
-          onPressed: onReset,
-          icon: const Icon(Icons.restart_alt),
+        _stepperHit(
+          context,
+          icon: Icons.restart_alt,
           tooltip: '回到原始份量',
+          onTap: onReset,
         ),
-      AppIconButton(
-        dense: true,
-        onPressed: cur < kMaxServings ? onPlus : null,
-        icon: const Icon(Icons.add_circle_outline),
+      _stepperHit(
+        context,
+        icon: Icons.add_circle_outline,
         tooltip: '增加份量',
+        onTap: cur < kMaxServings ? onPlus : null,
       ),
     ],
+  );
+}
+
+/// 份量 ± 的一个点：48×48 的点击区，图标仍是 20。
+///
+/// 1.9.71：原来用 `AppIconButton(dense: true)`——M3E 的 xs 视觉 32 同时就是
+/// 点击区，低于 48dp 的触控地板；而 `inflateHitTarget` 只放大外层 SizedBox，
+/// 真正接点击的 `IconButton` 还是 32（1.9.70 量过，见 `docs/ui-framework.md`
+/// §7.19）。所以这里不走 M3E，自己搭一层：AppTappable 出 48 的点按区与按压
+/// 反馈，居中放一个 20 的图标，视觉和原来一模一样。
+Widget _stepperHit(
+  BuildContext context, {
+  required IconData icon,
+  required String tooltip,
+  VoidCallback? onTap,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return AppTappable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(24),
+    semanticLabel: tooltip,
+    semanticButton: true,
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: Icon(
+        icon,
+        size: 20,
+        color: onTap == null
+            ? scheme.onSurface.withValues(alpha: 0.38)
+            : scheme.onSurfaceVariant,
+      ),
+    ),
   );
 }
 
