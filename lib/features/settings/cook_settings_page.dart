@@ -1,5 +1,7 @@
 import '../../platform/material_bridge.dart';
 
+import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../core/app_settings.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';
@@ -37,12 +39,17 @@ class _CookSettingsPageState extends State<CookSettingsPage> {
                   value: s.keepAwake,
                   onChanged: (v) => _apply(s.copyWith(keepAwake: v)),
                 ),
+                // 1.9.78：行间补线，跟外观、数据、识别那几页一致。四行开关
+                // 挨在一起又没有线时，读起来是一片浮着的文字，看不出是四件
+                // 事（1.9.76 定的规矩：卡片里的行要有分隔线）。
+                const M3EDivider(),
                 AppSwitchTile(
                   leading: const Icon(Icons.volume_up_outlined),
                   title: const Text('计时到点响提示音'),
                   value: s.timerSound,
                   onChanged: (v) => _apply(s.copyWith(timerSound: v)),
                 ),
+                const M3EDivider(),
                 AppSwitchTile(
                   leading: const Icon(Icons.vibration),
                   title: const Text('计时到点震动'),
@@ -50,10 +57,15 @@ class _CookSettingsPageState extends State<CookSettingsPage> {
                   value: s.timerVibrate,
                   onChanged: (v) => _apply(s.copyWith(timerVibrate: v)),
                 ),
+                const M3EDivider(),
                 AppSwitchTile(
                   leading: const Icon(Icons.notifications_active_outlined),
                   title: const Text('到点系统通知'),
-                  subtitle: const Text('切到后台或锁屏时也能提醒（Android）'),
+                  // 1.9.78：原来写「切到后台或锁屏时也能提醒（Android）」，
+                  // 135% 下折成两行，M3E 把左侧铃铛垂直居中到第二行旁边，
+                  // 看着像个项目符号（1.9.75 在调序页踩过同样的坑）。
+                  // 这个 App 只有 Android 版，「（Android）」本来也是废话。
+                  subtitle: const Text('切到后台或锁屏也能提醒'),
                   value: s.timerNotify,
                   onChanged: (v) => _apply(s.copyWith(timerNotify: v)),
                 ),

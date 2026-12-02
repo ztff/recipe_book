@@ -106,9 +106,11 @@ void main() {
 
   testWidgets('外观页：字号行标题与下面几行同档', (tester) async {
     await pumpPage(tester, const AppearanceSettingsPage());
-    final scaleTitle = styleOf(tester, '字号  135%');
+    // 1.9.77 起标题只写「字号」，值挪到行尾的 trailing（原来拼成「字号  135%」）。
+    final scaleTitle = styleOf(tester, '字号');
     final blurTitle = styleOf(tester, '减少视觉效果');
     expect(scaleTitle.fontSize, blurTitle.fontSize);
+    expect(scaleTitle.fontSize, 16);
   });
 
   for (final dark in <bool>[false, true]) {

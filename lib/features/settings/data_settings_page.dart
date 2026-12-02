@@ -68,15 +68,15 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   /// 备份文件那句从副标题挪到卡片下面（1.9.74）：这里整幅宽，多长都能换行。
   String _backupNote() {
     if (_backupBusy) return '';
-    if (_backupFiles.isEmpty) return '下载/recipe_book_backup 里暂无文件。';
+    if (_backupFiles.isEmpty) return 'Download/recipe_book_backup 里暂无文件。';
     final total = _backupFiles.fold<int>(0, (a, b) => a + b.size);
-    // 135% 下这行只剩 21 个字宽：「…共 8 KB（不限份数）。」的括号会甩到第二行
-    // 独占一行。份数本来就不设上限，这句省掉，让整行落在一条上。
-    return '下载/recipe_book_backup 有 ' +
+    // 135% 下这行约 21 个汉字宽。1.9.78 把「下载/」改成「Download/」以后，
+    // 「…有 1 份，共 8 KB。」正好把「KB。」挤到第二行独占一行。省掉「有 / 共 /
+    // 句号」，用「：」「·」隔开，整句落回一行（测在 ui_1978 里守着）。
+    return 'Download/recipe_book_backup：' +
         _backupFiles.length.toString() +
-        ' 份，共 ' +
-        fmtSize(total) +
-        '。';
+        ' 份 · ' +
+        fmtSize(total);
   }
 
   Future<void> _refreshBackup() async {
@@ -299,7 +299,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   leading: const Icon(Icons.history),
                   title: const Text('备份到 Download'),
                   // 1.9.74：副标题只留"上次什么时候备的"。原来这里还接了一句
-                  // 「下载/recipe_book_backup 里暂无文件」，两行塞不下——135%
+                  // 「Download/recipe_book_backup 里暂无文件」，两行塞不下——135%
                   // 下第一行自己就折成两行，第二句被 maxLines:2 整条吃掉，
                   // 屏幕上只剩「上次 …，每 7 天 / 自动一次」。文件数挪到卡片下面。
                   subtitle: Text(_backupSubtitle()),
