@@ -121,6 +121,20 @@ void main() {
       expect(box.width / box.height, closeTo(16 / 9, 0.02));
     });
 
+    testWidgets('「还没拍照片」必须长在色块里，不许掉到卡片底面上', (tester) async {
+      await pump(tester, _row(1, '番茄牛腩汤'));
+      final cover = tester.getRect(
+        find.byKey(const ValueKey<String>('placeholder-cover')),
+      );
+      final label = tester.getRect(find.text('还没拍照片'));
+      expect(
+        label.bottom,
+        lessThanOrEqualTo(cover.bottom - 4),
+        reason: '标签底边要留 10 的内边距，绝不能越过色块底边',
+      );
+      expect(label.top, greaterThanOrEqualTo(cover.top));
+    });
+
     testWidgets('首字水印只出现一次且读屏读不到', (tester) async {
       await pump(tester, _row(1, '番茄牛腩汤'));
       expect(find.text('番'), findsOneWidget);

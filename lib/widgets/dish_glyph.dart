@@ -103,20 +103,19 @@ class DishGlyph extends StatelessWidget {
 
   /// 同一份菜系色，放大成一整块版面时用（1.9.84 的 16:9 占位卡）。
   ///
-  /// 面积比 40 的章大了二十多倍，同样的明度压上去纸面就被盖住了：深色收到
-  /// 明度 .12、饱和 .30（比章更沉），浅色翻成 .93 的极淡底。色相沿用同一张表，
-  /// 所以"行首那枚章"和"这块大色"永远是一家人。
+  /// 深浅两套参数必须分开算，不能只翻明度：
+  /// - 深色 `.20 / .36`：颜色要在 `#14100C` 上真的浮出来，否则像"图没加载"；
+  /// - 浅色 `.87 / .30`：`.93` 的淡底和纸面 `#F3EADF` 几乎同色，色卡只剩一圈圆角，
+  ///   等于没画。压到 .87 才看得出这是"一块有颜色的地方"。
   static Color fillOf(ColorScheme scheme, String cuisine) {
     final tone = _toneOf(cuisine);
     final dark = scheme.brightness == Brightness.dark;
     final neutral = !_tones.containsKey(cuisine.trim());
-    // 1.9.84 首拍：明度 .12 压在 `#14100C` 上只剩"比卡片更黑的块"，看着像图没加载
-    // 出来而不是有意留白。抬到 .17、饱和 .34——色相才浮得出来，又没到"贴纸"。
     return HSLColor.fromAHSL(
       1,
       tone.$1,
-      neutral ? 0.06 : (dark ? 0.34 : 0.18),
-      dark ? 0.17 : 0.93,
+      neutral ? 0.07 : (dark ? 0.36 : 0.30),
+      dark ? 0.20 : 0.87,
     ).toColor();
   }
 
