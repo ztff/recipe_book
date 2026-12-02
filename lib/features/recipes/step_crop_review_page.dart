@@ -2,6 +2,7 @@ import 'dart:io';
 
 import '../../platform/material_bridge.dart';
 
+import '../../core/design_tokens.dart';
 import '../../data/image_store.dart';
 import 'step_crop_page.dart';
 import '../../widgets/app_buttons.dart';
@@ -134,8 +135,10 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                         child: Center(
                           child: Text(
                             '无图',
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                              fontSize: AppType.label,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       )
@@ -147,8 +150,10 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                           child: Center(
                             child: Text(
                               '读不到',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(color: scheme.error),
+                              style: TextStyle(
+                                fontSize: AppType.label,
+                                color: scheme.error,
+                              ),
                             ),
                           ),
                         ),
@@ -160,17 +165,21 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('封面',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(color: scheme.primary)),
+                  Text(
+                    '封面',
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: scheme.primary),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     '一般是长截图最上面那张成品图。不需要就点「调整」后选「不要这张」。',
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -255,7 +264,11 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
               kept == 0
                   ? '这张图没截到配图，可以直接完成'
                   : '截了 ' + kept.toString() + ' 张。不满意就点「调整」，四条边都能拖。',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: TextStyle(
+                fontSize: AppType.caption,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
           Expanded(
@@ -285,10 +298,10 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                     child: Center(
                                       child: Text(
                                         '无图',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(color: scheme.onSurfaceVariant),
+                                        style: TextStyle(
+                                          fontSize: AppType.label,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                       ),
                                     ),
                                   )
@@ -300,10 +313,10 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                       child: Center(
                                         child: Text(
                                           '读不到',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelMedium
-                                              ?.copyWith(color: scheme.error),
+                                          style: TextStyle(
+                                            fontSize: AppType.label,
+                                            color: scheme.error,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -315,11 +328,11 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('第 ' + (idx + 1).toString() + ' 步',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge
-                                      ?.copyWith(color: scheme.primary)),
+                              Text(
+                                '第 ' + (idx + 1).toString() + ' 步',
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(color: scheme.primary),
+                              ),
                               const SizedBox(height: 4),
                               Text(
                                 widget.texts[idx].trim().isEmpty
@@ -327,7 +340,11 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                     : widget.texts[idx],
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
+                                style: TextStyle(
+                                  fontSize: AppType.caption,
+                                  height: 1.4,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),

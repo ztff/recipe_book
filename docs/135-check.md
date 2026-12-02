@@ -90,6 +90,12 @@ pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1
 那张空态卡是全站唯一的**虚线**边框——1.9.4 定的"待填"，不是漏改成实线
 （`ui-review-1.9.md` §48.2）。
 
+裁切页（`step_crop_page`）和复核页（`step_crop_review_page`）**还没进这个脚本**：
+它们要过系统选图（photopicker），脚本得点「从相册/文件选」再点第一个格子，
+换一台机器的 photopicker 布局就可能变，所以 1.9.81 是手工验、单独存对比图
+（`我的食谱-1.9.81-裁切页居中.png`）。要在巡检里看这两页，先照
+`ui-review-1.9.md` §49 那串 adb 点击走一遍。
+
 ## 脚本怎么动手机
 
 不认死坐标，靠 `uiautomator dump` 里的 `content-desc` 找元素，取中心点再 `input tap`——
@@ -106,4 +112,5 @@ pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1
 - 模拟器死了：`adb devices` 是空列表 → 重新起 AVD
 - App 没在前台：先手动启动一次
 - 页面比预期多滚了一屏：手动滚回顶部再跑
+
 

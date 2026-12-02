@@ -206,8 +206,9 @@ class _StepCropPageState extends State<StepCropPage> {
       );
       return (top: f.top, height: f.height, scrollTo: 0);
     }
-    final h =
-        ((a.bottom - a.top) * scale).clamp(_minFrameH, vh * 0.85).toDouble();
+    final h = ((a.bottom - a.top) * scale)
+        .clamp(_minFrameH, vh * 0.85)
+        .toDouble();
     final wantTop = a.top * scale;
     var top = wantTop;
     var target = 0.0;
@@ -234,7 +235,8 @@ class _StepCropPageState extends State<StepCropPage> {
     return Scaffold(
       appBar: appTopBar(
         context,
-        title: widget.title ?? ('第 ' + (widget.stepIndex + 1).toString() + ' 步配图'),
+        title:
+            widget.title ?? ('第 ' + (widget.stepIndex + 1).toString() + ' 步配图'),
         actions: [
           AppTextButton(
             onPressed: () => Navigator.of(context).pop<Rect?>(Rect.zero),
@@ -259,15 +261,24 @@ class _StepCropPageState extends State<StepCropPage> {
                         widget.stepText,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          height: 1.4,
+                          color: scheme.onSurface,
+                        ),
                       ),
                       const SizedBox(height: 4),
                     ],
+                    // 1.9.81：这句原先是 bodySmall（12）27 个字，135% 下折两行、
+                    // 断在「…四角 / 改框」，正好把小字压到 13 的地板以下。
+                    // 收到 20 字、字号归到 13，一行放完。
                     Text(
-                      '框固定在屏幕上：拖图片去找位置，拖四边或四角改框。',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      '框固定在屏幕上：拖图定位、拖边角改框。',
+                      style: TextStyle(
+                        fontSize: AppType.caption,
+                        height: 1.4,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -276,15 +287,20 @@ class _StepCropPageState extends State<StepCropPage> {
                 child: LayoutBuilder(
                   builder: (c, box) {
                     final vw = box.maxWidth;
-                    final vh = box.maxHeight;
+                    // 1.9.81：图比视口矮时（16:9 封面几乎是必然），原来图贴顶、
+                    // 下面留半屏纯黑，看着像页面没画完。这里把画布收成图高再
+                    // 整体居中——黑底从"视口"退成"页面背景"，框也跟着落到屏幕中间。
+                    // 图比视口高（长截图、竖图）时两者相等，走原路径。
+                    final rawVh = box.maxHeight;
+                    final short = vw * (_h / _w) < rawVh;
+                    final vh = short ? vw * (_h / _w) : rawVh;
                     final displayH = vw * (_h / _w);
                     final scale = displayH / _h;
                     _scale = scale;
                     _vh = vh;
                     _initFrame(vw, vh, scale, displayH);
 
-                    final offset =
-                        _scroll.hasClients ? _scroll.offset : 0.0;
+                    final offset = _scroll.hasClients ? _scroll.offset : 0.0;
                     _lastOffset = offset;
                     _lastVw = vw;
                     final ft = _frameTopPx;
@@ -296,63 +312,121 @@ class _StepCropPageState extends State<StepCropPage> {
                     final dimTop = ft + offset;
                     final dimBottom = fb + offset;
 
-                    return Opacity(
-                      opacity: _ready ? 1 : 0,
-                      child: Stack(
-                      children: [
-                        SingleChildScrollView(
-                          controller: _scroll,
-                          child: SizedBox(
-                            width: vw,
-                            height: math.max(displayH, vh),
-                            child: Stack(
-                              children: [
-                                Positioned(
-                                  left: 0,
-                                  top: 0,
+                    return Center(
+                      child: SizedBox(
+                        height: vh,
+                        child: Opacity(
+                          opacity: _ready ? 1 : 0,
+                          child: Stack(
+                            children: [
+                              SingleChildScrollView(
+                                controller: _scroll,
+                                child: SizedBox(
                                   width: vw,
-                                  height: displayH,
-                                  child: Image.file(
-                                    widget.source,
-                                    width: vw,
-                                    height: displayH,
-                                    fit: BoxFit.fill,
+                                  height: math.max(displayH, vh),
+                                  child: Stack(
+                                    children: [
+                                      Positioned(
+                                        left: 0,
+                                        top: 0,
+                                        width: vw,
+                                        height: displayH,
+                                        child: Image.file(
+                                          widget.source,
+                                          width: vw,
+                                          height: displayH,
+                                          fit: BoxFit.fill,
+                                        ),
+                                      ),
+                                      _dim(
+                                        left: 0,
+                                        right: 0,
+                                        top: 0,
+                                        height: dimTop,
+                                      ),
+                                      _dim(
+                                        left: 0,
+                                        right: 0,
+                                        top: dimBottom,
+                                        height: math.max(
+                                          0.0,
+                                          displayH - dimBottom,
+                                        ),
+                                      ),
+                                      _dim(
+                                        left: 0,
+                                        width: leftX,
+                                        top: dimTop,
+                                        height: math.max(
+                                          0.0,
+                                          dimBottom - dimTop,
+                                        ),
+                                      ),
+                                      _dim(
+                                        left: rightX,
+                                        right: 0,
+                                        top: dimTop,
+                                        height: math.max(
+                                          0.0,
+                                          dimBottom - dimTop,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                _dim(left: 0, right: 0, top: 0, height: dimTop),
-                                _dim(
-                                  left: 0,
-                                  right: 0,
-                                  top: dimBottom,
-                                  height:
-                                      math.max(0.0, displayH - dimBottom),
-                                ),
-                                _dim(
-                                  left: 0,
-                                  width: leftX,
-                                  top: dimTop,
-                                  height: math.max(0.0, dimBottom - dimTop),
-                                ),
-                                _dim(
-                                  left: rightX,
-                                  right: 0,
-                                  top: dimTop,
-                                  height: math.max(0.0, dimBottom - dimTop),
-                                ),
-                              ],
-                            ),
+                              ),
+                              // 框线钉在屏幕上（视口坐标，不加偏移）
+                              _hline(
+                                top: ft,
+                                x0: leftX,
+                                x1: rightX,
+                                isTop: true,
+                              ),
+                              _hline(
+                                top: fb,
+                                x0: leftX,
+                                x1: rightX,
+                                isTop: false,
+                              ),
+                              _vline(
+                                at: leftX,
+                                frameTop: ft,
+                                frameBottom: fb,
+                                isLeft: true,
+                              ),
+                              _vline(
+                                at: rightX,
+                                frameTop: ft,
+                                frameBottom: fb,
+                                isLeft: false,
+                              ),
+                              _corner(
+                                x: leftX,
+                                y: ft,
+                                isLeft: true,
+                                isTop: true,
+                              ),
+                              _corner(
+                                x: rightX,
+                                y: ft,
+                                isLeft: false,
+                                isTop: true,
+                              ),
+                              _corner(
+                                x: leftX,
+                                y: fb,
+                                isLeft: true,
+                                isTop: false,
+                              ),
+                              _corner(
+                                x: rightX,
+                                y: fb,
+                                isLeft: false,
+                                isTop: false,
+                              ),
+                            ],
                           ),
                         ),
-                        // 框线钉在屏幕上（视口坐标，不加偏移）
-                        _hline(top: ft, x0: leftX, x1: rightX, isTop: true),
-                        _hline(top: fb, x0: leftX, x1: rightX, isTop: false),
-                        _vline(at: leftX, frameTop: ft, frameBottom: fb, isLeft: true),
-                        _vline(at: rightX, frameTop: ft, frameBottom: fb, isLeft: false),
-                        _corner(x: leftX, y: ft, isLeft: true, isTop: true),
-                        _corner(x: rightX, y: ft, isLeft: false, isTop: true),
-                        _corner(x: leftX, y: fb, isLeft: true, isTop: false),
-                        _corner(x: rightX, y: fb, isLeft: false, isTop: false),
-                      ],
                       ),
                     );
                   },
@@ -370,7 +444,10 @@ class _StepCropPageState extends State<StepCropPage> {
                                     _worldTop(_lastOffset).round())
                                 .toString() +
                             ' px',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                       const Spacer(),
                       AppOutlinedButton(
@@ -383,9 +460,8 @@ class _StepCropPageState extends State<StepCropPage> {
                           final off = _lastOffset;
                           final t = math.min(_worldTop(off), _worldBottom(off));
                           final b = math.max(_worldTop(off), _worldBottom(off));
-                          Navigator.of(context).pop<Rect?>(
-                            Rect.fromLTRB(_left, t, _right, b),
-                          );
+                          Navigator.of(context)
+                              .pop<Rect?>(Rect.fromLTRB(_left, t, _right, b));
                         },
                         child: const Text('就这段'),
                       ),
@@ -459,11 +535,15 @@ class _StepCropPageState extends State<StepCropPage> {
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: (d) => setState(() {
           if (isTop) {
-            _frameTopPx = (_frameTopPx + d.delta.dy)
-                .clamp(0.0, _frameBottomPx - _minFrameH);
+            _frameTopPx = (_frameTopPx + d.delta.dy).clamp(
+              0.0,
+              _frameBottomPx - _minFrameH,
+            );
           } else {
-            _frameBottomPx = (_frameBottomPx + d.delta.dy)
-                .clamp(_frameTopPx + _minFrameH, _vh);
+            _frameBottomPx = (_frameBottomPx + d.delta.dy).clamp(
+              _frameTopPx + _minFrameH,
+              _vh,
+            );
           }
         }),
         child: Center(
@@ -509,11 +589,15 @@ class _StepCropPageState extends State<StepCropPage> {
         behavior: HitTestBehavior.opaque,
         onHorizontalDragUpdate: (d) => setState(() {
           if (isLeft) {
-            _left = (_left + d.delta.dx / _scale)
-                .clamp(0.0, math.max(0.0, _right - _minW));
+            _left = (_left + d.delta.dx / _scale).clamp(
+              0.0,
+              math.max(0.0, _right - _minW),
+            );
           } else {
-            _right = (_right + d.delta.dx / _scale)
-                .clamp(math.min(_w, _left + _minW), _w);
+            _right = (_right + d.delta.dx / _scale).clamp(
+              math.min(_w, _left + _minW),
+              _w,
+            );
           }
         }),
         child: Align(
@@ -548,18 +632,26 @@ class _StepCropPageState extends State<StepCropPage> {
         behavior: HitTestBehavior.opaque,
         onPanUpdate: (d) => setState(() {
           if (isTop) {
-            _frameTopPx = (_frameTopPx + d.delta.dy)
-                .clamp(0.0, _frameBottomPx - _minFrameH);
+            _frameTopPx = (_frameTopPx + d.delta.dy).clamp(
+              0.0,
+              _frameBottomPx - _minFrameH,
+            );
           } else {
-            _frameBottomPx = (_frameBottomPx + d.delta.dy)
-                .clamp(_frameTopPx + _minFrameH, _vh);
+            _frameBottomPx = (_frameBottomPx + d.delta.dy).clamp(
+              _frameTopPx + _minFrameH,
+              _vh,
+            );
           }
           if (isLeft) {
-            _left = (_left + d.delta.dx / _scale)
-                .clamp(0.0, math.max(0.0, _right - _minW));
+            _left = (_left + d.delta.dx / _scale).clamp(
+              0.0,
+              math.max(0.0, _right - _minW),
+            );
           } else {
-            _right = (_right + d.delta.dx / _scale)
-                .clamp(math.min(_w, _left + _minW), _w);
+            _right = (_right + d.delta.dx / _scale).clamp(
+              math.min(_w, _left + _minW),
+              _w,
+            );
           }
         }),
         child: Center(
