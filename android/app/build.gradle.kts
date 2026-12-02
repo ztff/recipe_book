@@ -117,6 +117,6 @@ flutter {
 
 dependencies {
     // PaddleOCR（PP-OCRv4）走 ONNX Runtime 本地推理，模型放在 assets/ocr 里。
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }
 
