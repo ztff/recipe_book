@@ -590,7 +590,27 @@ class _ShoppingPageState extends State<ShoppingPage> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
               children: [
-                M3ECheckbox(value: s.checked, onChanged: (_) => toggle()),
+                M3ECheckbox(
+                  value: s.checked,
+                  onChanged: (_) => toggle(),
+                  // 1.9.76：勾上是"这条买了"，属于选中态，按 1.9.61 的规矩走墨，
+                  // 不走焦糖——整页最后一块焦糖在这里，跟底部的「添加」按钮抢。
+                  // M3E 的勾选框颜色取自 colorScheme.primary，改不了单品，于是用
+                  // checkedChild 只换"勾上"那一下的盒子：墨底 + surface 色的勾。
+                  checkedChild: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.check,
+                        size: 14,
+                        color: scheme.surface,
+                      ),
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -1988,3 +1988,72 @@ M3E 的 `M3EListItem` 把 `leading` 与 `trailing` 相对**整个内容块**垂�
 - 调序页的箭头在首/末行是禁用的，实测亮度 109 vs 可用 172（`(109,103,96)` /
   `(172,155,139)`）——能看出区别，但第一眼不够明确，可以考虑给禁用态再加一档
 - 采购清单的勾选框仍是焦糖色（要局部改 `M3ECheckboxTheme` / `colorScheme`，风险高）
+
+---
+
+## 44. 1.9.76：最后一块焦糖、唯一一页没分组、一处 outline 写字
+
+### 44.1 勾选框的颜色从哪来
+
+`M3ECheckbox` 的填充色来自 `M3ECheckboxTheme.fillColor(scheme, ...)`，里面写死
+`scheme.primary`；主题里**只有尺寸和状态层透明度可以调，没有颜色字段**。所以想
+"只把这一处改成墨"，三条路：
+
+| 做法 | 代价 |
+| --- | --- |
+| 局部包一个 `M3ETheme` 改 `colorScheme.primary` | 这个子树里所有 M3E 组件的 primary 都会跟着变，勾选框旁边的开关、图标也跑不掉 |
+| 自己画整个勾选框 | 丢掉 M3E 的脉冲动画、焦点环、读屏语义 |
+| **用 `checkedChild` 只换"勾上"那一面** | M3E 只在 `value == true` 时用它，未勾状态、点按区、动画、语义全保留；代价是按下的状态层仍是焦糖（只在指头底下露出一瞬） |
+
+选了第三条：`DecoratedBox(color: scheme.onSurface)` + `Icon(Icons.check,
+color: scheme.surface)`，18 的盒子里放 14 的勾。
+
+这样一整屏只剩底部「继续加菜」一处焦糖——"焦糖只给要你按的那一个"落到了实处。
+注意 `checkedChild` 是**无论勾没勾都传**的（同一段代码画每一行），M3E 自己会忽略，
+测试里不要断言"未勾那条 checkedChild 为 null"。
+
+### 44.2 二十来行不分组会糊
+
+识别规则页原来是 `ListView.builder` + 裸 `AppListTile`：行与行之间没有分隔线、
+没有卡片底色，整页就是一片底色上的一列字。设置里其它子页（外观、烹饪、
+数据与备份、底部导航栏）都是「一张 `AppCard` + `M3EDivider`」，这页是唯一的例外。
+
+现在整列套一张 `AppCard(color: scheme.surfaceContainerLow)`，行间补 `M3EDivider`，
+列表底部留 96 给 FAB。二十来行仍然一屏放不下，但滚动时每行有边界，读起来是"一组
+规则"而不是"一堆字"。
+
+### 44.3 空态那行原来写在 outline 上
+
+```dart
+Text('没有匹配的规则', style: TextStyle(color: scheme.outline))
+```
+
+这正是 1.9.68 那条"outline 只画线、只画图标"要挡的写法。改成和封面体检同一种
+居中空态：`Icons.search_off` 40（onSurfaceVariant 60%）+ 15 实色标题 +
+13 实色说明「换个词试试，或者点右下角新建一条」。
+
+### 44.4 判为设计如此：禁用箭头没再压暗
+
+调序页首行的 ↑、末行的 ↓ 是禁用的。实测像素：禁用箭头最亮 `(109,103,96)`，
+可用箭头 `(172,155,139)`——差了约 37%，就是 M3E 的 38% 禁用档。再压一档会低于
+Material 的禁用规范，也和第 43.5 条里"看着不明显"的印象对不上（量出来是合规的）。
+不改，记进 `docs/135-check.md`。
+
+### 44.5 门禁
+
+`test/ui_1976_test.dart` 4 条：
+
+1. 勾上的勾选框：`checkedChild` 是 `DecoratedBox`，颜色等于 `onSurface`、不等于
+   `primary`（未勾那条不受影响）
+2. 识别规则页有 `AppCard` 和 `M3EDivider`
+3. 这页所有 `Text` 的颜色都不等于 `scheme.outline`
+4. 搜不到时：标题 15 / `onSurface`，说明 13 / `onSurfaceVariant`
+
+### 44.6 下一轮
+
+- 设置首页「字号」「减少视觉效果」两行仍是手拼 `Row`（M3E 列表项套卡片会露异色
+  面板），要动得先看清 M3E 的 list 内部 padding
+- `step_crop_page` / `step_crop_review_page` 里还有一批 `bodySmall`，这两页没进
+  巡检，直接改等于无目检
+- 发送方搜不到接收设备时仍只有 4 条排查文字，没有"去打开接收"的出口（跨设备，
+  发送方本来就打不开对方的开关，暂时无法解）

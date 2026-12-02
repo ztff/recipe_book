@@ -1,6 +1,7 @@
 import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
+import '../../core/design_tokens.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
@@ -183,6 +184,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: appTopBar(
         context,
@@ -237,42 +239,85 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                 ),
                 Expanded(
                   child: _visible.isEmpty
+                      // 1.9.76：这行原写在 `outline` 上——1.9.68 就定过 outline
+                      // 只画线只画图标，135% 深色下这档字几乎读不出来。改成
+                      // 1.9.74 那种居中的空态，15 / 13 实色。
                       ? Center(
-                          child: Text(
-                            '没有匹配的规则',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.outline,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.search_off,
+                                  size: 40,
+                                  color: scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpace.md),
+                                Text(
+                                  '没有匹配的规则',
+                                  style: TextStyle(
+                                    fontSize: AppType.body,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpace.xs),
+                                Text(
+                                  '换个词试试，或者点右下角新建一条',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: AppType.caption,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         )
-                      : ListView.builder(
-                          itemCount: _visible.length,
-                          itemBuilder: (context, i) {
-                            final r = _visible[i];
-                            final bits = <String>[
-                              if (r.grp.isNotEmpty) r.grp,
-                              if (r.unit.isNotEmpty) '默认 ' + r.unit,
-                            ];
-                            return AppListTile(
-                              dense: true,
-                              title: Text(r.name),
-                              subtitle: Text(
-                                bits.isEmpty ? '不分组，不补单位' : bits.join(' · '),
+                      // 1.9.76：这页是设置里唯一没分组的——二十来行直接摊在
+                      // 页面底色上，行与行之间没有线，滚起来糊成一片。放进一张
+                      // AppCard，行间补 M3EDivider，跟烹饪模式、外观那几页一致。
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                          children: [
+                            AppCard(
+                              color: scheme.surfaceContainerLow,
+                              child: Column(
+                                children: [
+                                  for (var i = 0; i < _visible.length; i++) ...[
+                                    if (i > 0) const M3EDivider(),
+                                    _ruleTile(_visible[i]),
+                                  ],
+                                ],
                               ),
-                              trailing: M3ESwitch(
-                                value: r.enabled,
-                                onChanged: (v) {
-                                  appDb.setIngredientRuleEnabled(r.id, v);
-                                  _load();
-                                },
-                              ),
-                              onTap: () => _edit(row: r),
-                            );
-                          },
+                            ),
+                          ],
                         ),
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _ruleTile(IngredientRuleRow r) {
+    final bits = <String>[
+      if (r.grp.isNotEmpty) r.grp,
+      if (r.unit.isNotEmpty) '默认 ' + r.unit,
+    ];
+    return AppListTile(
+      dense: true,
+      title: Text(r.name),
+      subtitle: Text(bits.isEmpty ? '不分组，不补单位' : bits.join(' · ')),
+      trailing: M3ESwitch(
+        value: r.enabled,
+        onChanged: (v) {
+          appDb.setIngredientRuleEnabled(r.id, v);
+          _load();
+        },
+      ),
+      onTap: () => _edit(row: r),
     );
   }
 }
