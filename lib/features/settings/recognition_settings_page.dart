@@ -96,7 +96,11 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                 AppListTile(
                   leading: const Icon(Icons.rule_outlined),
                   title: const Text('识别规则'),
-                  subtitle: const Text('哪些算调料、没写单位时按什么勺算'),
+                  // 1.9.79：原来「哪些算调料、没写单位时按什么勺算」17 个字，
+                  // 135% 下折成两行，第二行只剩「勺算」——M3E 把 leading 垂直
+                  // 居中，图标正好落在两行之间，像给第二行配的项目符号。
+                  // 收到 12 个字，一行放得下（测试里守着 13 个字的上限）。
+                  subtitle: const Text('哪些算调料、按什么勺算'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -108,7 +112,8 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                 AppListTile(
                   leading: const Icon(Icons.sync_outlined),
                   title: const Text('重新套用规则'),
-                  subtitle: const Text('按当前规则重排已有用料的分组和单位'),
+                  // 原来 18 个字，「…的分组和单 / 位」把「单位」拆到两行。
+                  subtitle: const Text('按当前规则重排用料分组'),
                   onTap: _reapplyRules,
                 ),
                 const M3EDivider(),
@@ -116,7 +121,7 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('导出识别记录'),
                   subtitle: Text(_ocrRawCount == 0
-                      ? '还没识别过；识别一次后会留档，出问题可导出排查'
+                      ? '识别后留档，可导出排查'
                       : '最近 ' + _ocrRawCount.toString() + ' 次识别的原始行'),
                   onTap: _busy ? null : _exportOcrRaw,
                 ),
