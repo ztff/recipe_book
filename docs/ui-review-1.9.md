@@ -2534,3 +2534,41 @@ V2 证书 SHA-256 仍是 `949631304862ef19…13738d`（与 1.9.77–1.9.83 同�
 6 条测试：左右各 8、底 8；有手势条时底边再抬 34；圆角 24 + `surfaceContainerHigh`
 且不等于纸面；浅色主题同参数；`navBarInset` = 88；`listBottom` 比旧值多 8 且比
 `navBarInset` 多出 16。基线 502 → 508。
+
+## 55. 1.9.85 巡检：18 页补齐，和这台模拟器崩了六次换来的两条经验
+
+A3 只看首页和选菜页不算数——底栏是全局的，四个 tab 都要看它在深色 135% 下的
+观感。这一轮 18 页全部拍到（`D:\toolchains\sweep135\1.9.85\`，含 `总览.png`），
+但中间模拟器崩了六次，值得记两笔。
+
+### 55.1 崩的不是脚本，是这台 AVD
+
+现象是三种轮着来：`device offline`、`no devices/emulators found`、截图命令打印
+"拍好"但 `adb pull` 没落盘（文件不存在）。最狠的一次是 `boot_completed=1` 之后
+第一次 `uiautomator dump` 就掉线——启动日志里只有一行
+`WARNING | Error -1 from the snapshot callback` 加一份 crashdata。
+
+有效的组合是：`-no-snapshot`（连快照读取一起关，不只是 `-no-snapshot-save`）
++ `-gpu host`（swiftshader 软渲染在这台机器上 CPU 拉满，`-no-window` 时更容易被带走）。
+起机前杀 `qemu-system-x86_64-headless` 整族并清 `%LOCALAPPDATA%\Temp\avd\running\*`
+仍然必要。每段之间让 App 一直跑着、只切 tab，比强停重拉稳。
+
+### 55.2 屏幕休眠会把 App 踢回 launcher
+
+只 monkey 拉起、不阻止休眠，几秒后 `mCurrentFocus` 就是 nexuslauncher，此后所有
+`content-desc` 点击全落空——表现像"脚本点错了"，其实是 App 根本不在前台。
+每段开头补齐四件：`KEYCODE_WAKEUP` + `svc power stayon true` +
+`wm dismiss-keyguard` + `screen_off_timeout 1800000`。
+
+### 55.3 `content-desc` 必须包含匹配
+
+今日卡的 desc 是 `今天做 葱油拌面\n今天做\n…`，用 `content-desc="葱油拌面…` 这种
+前缀匹配抓不到，会静默失败然后按返回键把 App 退出登录态。脚本里的 `Tap-DescLike`
+本来就是包含匹配语义，手工探针写正则时要照抄。
+
+### 55.4 16 这页这次没弹「检查配图」
+
+`从图片识别菜谱` → 选第一张夹具后，识别结果直接落进了编辑页（菜名被 OCR 成
+`7:36A. 5G`，说明选中的那张是带状态栏的截图，不是菜谱图），60 秒内没出现检查配图
+弹层。这一页按实际内容改标题为「识别结果落进编辑页」，不拿旧图冒充。
+`15-裁切页` 走「番茄牛腩汤 → 补一张封面 → 从相册 → 第二格」正常出图。
