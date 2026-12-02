@@ -141,7 +141,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 '数据与备份',
                 // 1.8.92：副标题只留"什么时候备份过"，导入/导出的说明在二级页里，
                 // 挤在这行末尾会被截成「… 导入 / 导出 …」。
-                _lastBackup == null ? '还没备份过' : '上次备份 ' + fmtTime(_lastBackup!),
+                // 1.9.75：日期跟二级页一样用短日期——同一个"上次备份"在两页看到
+                // 两种写法（一处带年份、一处不带）是没道理的。
+                _lastBackup == null
+                    ? '还没备份过'
+                    : '上次备份 ' + fmtTimeShort(_lastBackup!),
                 () => _open(const DataSettingsPage()),
               ),
               _Entry(
