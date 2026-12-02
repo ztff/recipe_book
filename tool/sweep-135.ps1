@@ -10,7 +10,9 @@ param(
   [string]$Adb = 'D:\toolchains\android-sdk\platform-tools\adb.exe',
   [string]$Package = 'com.yg.recipe_book.test',
   # 图库还没准备好时，用这个开关跳过裁切页 / 检查配图两页（其余页照拍）
-  [switch]$SkipCropPages
+  [switch]$SkipCropPages,
+  # 0 = 一口气拍全（1.9.82 及以前的行为）；1–4 = 只拍一段，见下面的说明
+  [int]$Stage = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,8 +32,15 @@ function Invoke-Adb {
 }
 
 function Get-UiXml {
-  Invoke-Adb @('shell', 'uiautomator', 'dump', '/sdcard/sweep.xml') | Out-Null
-  (Invoke-Adb @('shell', 'cat', '/sdcard/sweep.xml')) -join "`n"
+  # 不认 uiautomator 的退出码：这台模拟器上 dump 明明成功（输出「UI hierchary
+  # dumped」）却返回 1，1.9.83 之前每次都会被当成"页面对不上"直接判失败。
+  # 现在只看拿回来的 xml 里有没有 <hierarchy>。
+  & $Adb shell uiautomator dump /sdcard/sweep.xml 2>&1 | Out-Null
+  $xml = (& $Adb shell cat /sdcard/sweep.xml 2>&1) -join "`n"
+  if ($xml -notmatch '<hierarchy') {
+    throw ("uiautomator 没拿到界面：`n" + $xml)
+  }
+  return $xml
 }
 
 # 返回 content-desc 以 $Prefix 开头的所有节点的中心点，按 y 从大到小（屏幕下方优先）
@@ -107,10 +116,15 @@ function Tap-DescLike {
 function Shot {
   param([string]$Name)
   $path = Join-Path $OutDir ($Name + '.png')
-  & $Adb exec-out screencap -p > $path
+  # 1.9.83：从 exec-out 改成"先落到 /sdcard 再 pull"。
+  # 这版模拟器（swiftshader）在连续拍八九张之后会把整个 qemu 带崩，adb 从 offline
+  # 到进程消失都见过；exec-out 的二进制管道是已知的触发点之一，先换这条稳的写法。
+  Invoke-Adb @('shell', 'screencap', '-p', '/sdcard/sweep-shot.png') | Out-Null
+  Invoke-Adb @('pull', '/sdcard/sweep-shot.png', $path) | Out-Null
   if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -lt 1000) {
     throw "截图失败：$path"
   }
+  Start-Sleep -Milliseconds 250
   return $path
 }
 
@@ -170,134 +184,161 @@ function Reset-App {
 
 # ---------- 开拍 ----------
 
-Write-Host "输出目录：$OutDir"
-Invoke-Adb @('shell', 'am', 'force-stop', $Package) | Out-Null
-Invoke-Adb @('shell', 'monkey', '-p', $Package, '-c', 'android.intent.category.LAUNCHER', '1') | Out-Null
-Start-Sleep -Seconds 4
+# 1.9.83：这台模拟器（swiftshader）连续拍八九页就会把整个 qemu 带崩——adb 从
+# device offline 到进程直接消失都见过，重开一次就好。所以巡检拆成五段，每段单独
+# 起 App、拍完就退；每段都不会撑到崩溃那个时长。-Stage 0 仍是"一口气全拍"。
+#   1 = 00–08（设置九页）  2 = 10 详情、11 编辑  3 = 12 选菜、12b 弹层、13 清单、14 统计
+#   4 = 15 裁切、16 检查配图  5 = 09 关于（单独一段，拍完不返回）
+# 段与段之间不重启 App：App 已经在跑就只切到首页，强停再拉起是这台模拟器最容易崩的一下。
+Write-Host "输出目录：$OutDir  阶段：$Stage"
+
+$CapOf = @{
+  '00-首页' = '首页'
+  '01-设置' = '设置'
+  '02-外观与列表' = '外观与列表'
+  '03-烹饪模式' = '烹饪模式'
+  '04-底部导航栏' = '底部导航栏'
+  '05-数据与备份' = '数据与备份'
+  '06-封面体检' = '封面体检'
+  '07-识别' = '识别'
+  '08-识别规则' = '识别规则'
+  '09-关于' = '关于'
+  '10-详情' = '详情（葱油拌面，有封面）'
+  '11-编辑菜谱' = '编辑菜谱'
+  '12-选菜' = '选菜'
+  '12b-今天吃什么' = '今天吃什么（弹层）'
+  '13-采购清单' = '采购清单'
+  '14-统计' = '统计'
+  '15-裁切页' = '裁切页（框封面）'
+  '16-检查配图' = '检查配图（识别后）'
+}
 
 $shots = [System.Collections.Generic.List[object]]::new()
 function Add-Shot {
   param([string]$Name, [string]$Cap)
   $p = Shot $Name
-  $shots.Add([pscustomobject]@{ Path = $p; Cap = $Cap })
+  $shots.Add([pscustomobject]@{ Name = $Name; Path = $p; Cap = $Cap })
   Write-Host ("  拍好 " + $Name)
 }
 
-Wait-Desc -Prefix '菜谱' | Out-Null
-Add-Shot '00-首页' '首页'
-
-Tap-Desc '设置'
-Wait-Desc -Prefix '外观与列表' | Out-Null
-Add-Shot '01-设置' '设置'
-
-Tap-Desc '外观与列表'
-Wait-Desc -Prefix '跟随系统' | Out-Null
-Add-Shot '02-外观与列表' '外观与列表'
-Back-To '外观与列表'
-
-Tap-Desc '烹饪模式'
-Wait-Desc -Prefix '保持屏幕常亮' | Out-Null
-Add-Shot '03-烹饪模式' '烹饪模式'
-Back-To '烹饪模式'
-
-Tap-Desc '底部导航栏'
-Wait-Desc -Prefix '恢复默认顺序' | Out-Null
-Add-Shot '04-底部导航栏' '底部导航栏'
-Back-To '底部导航栏'
-
-Tap-Desc '数据与备份'
-Wait-Desc -Prefix '备份到 Download' | Out-Null
-Add-Shot '05-数据与备份' '数据与备份'
-
-Tap-Desc '封面体检'
-Wait-Desc -Prefix '封面体检' | Out-Null
-Add-Shot '06-封面体检' '封面体检'
-Back-To '封面体检'
-
-Back-To '识别'
-Tap-Desc '识别'
-Wait-Desc -Prefix '识别规则' | Out-Null
-Add-Shot '07-识别' '识别'
-
-Tap-Desc '识别规则'
-Wait-Desc -Prefix '全部' | Out-Null
-Add-Shot '08-识别规则' '识别规则'
-Back-To '识别规则'
-
-Back-To '外观与列表'
-# 「关于」在最后一组，135% 下这一行会掉到屏外。节点一直存在（被合并进「其他」那个
-# 大节点的 desc 里），所以不能按"找不找得到文字"来判断，要看它的 bounds 是否在屏内。
-$swiped = 0
-while ($swiped -lt 3) {
-  $xml = Get-UiXml
-  $visible = $false
-  foreach ($m in [regex]::Matches($xml, '<node[^>]*/?>')) {
-    if (-not $m.Value.Contains('关于')) { continue }
-    $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
-    if (-not $b.Success) { continue }
-    $y1 = [int]$b.Groups[2].Value
-    $y2 = [int]$b.Groups[4].Value
-    if ($y1 -ge 250 -and $y2 -le 2100) { $visible = $true; break }
+# 每一段都从"App 首页"开始。1.9.83：App 已经在跑就不再 force-stop + 重启
+# ——这台模拟器上"强停再拉起"是最容易把 qemu 带走的一下，而分段跑本来就不需要
+# 重启进程，回到首页即可。
+function Start-App {
+  # 1.9.83 的教训：**不要 force-stop 这个 App**。这台模拟器上"强停 + 重新拉起"
+  # 几乎每次都把 qemu 整个带走（adb 直接 offline，进程消失）。分段跑本来也不需要
+  # 重启进程，只要保证起点在首页。
+  $running = ((& $Adb shell pidof $Package 2>$null) -join '').Trim()
+  if ($running -eq '') {
+    Invoke-Adb @('shell', 'monkey', '-p', $Package, '-c', 'android.intent.category.LAUNCHER', '1') | Out-Null
+    Start-Sleep -Seconds 6
   }
-  if ($visible) { break }
-  Invoke-Adb @('shell', 'input', 'swipe', '540', '1800', '540', '900', '300') | Out-Null
-  Start-Sleep -Milliseconds 700
-  $swiped++
+  # 底栏的「菜谱」只在这一层有：上一段可能停在某个子页（识别规则 / 编辑），
+  # 返回箭头才是唯一出口。最多退三次，退到首页就停（多按一次会把 App 退到桌面）。
+  for ($i = 0; $i -lt 3; $i++) {
+    if ((Get-UiXml) -match 'content-desc="菜谱"') { break }
+    Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
+    Start-Sleep -Milliseconds 900
+  }
+  Tap-Desc '菜谱'
+  Wait-Desc -Prefix '我的食谱' | Out-Null
 }
-Tap-DescLike '关于'
-Wait-Desc -Prefix '获取更新' | Out-Null
-Add-Shot '09-关于' '关于'
 
-# ---------- 主流程（1.9.68 起）----------
-# 设置页那九页只管"设置"，每天真正在用的是这五页。锚点都取页面上必然出现的一句话，
-# 不认坐标：底栏三格按文字点，详情页按菜名点，清单入口按「清单 x / y」那条点的前缀点。
+$runAll = ($Stage -eq 0)
 
-# 从关于回设置后，屏停在这一页的顶部，「关于」那行已经滚到折线以下、不在 desc 里，
-# 所以这里等的是设置页第一行，不是「关于」。
-Back-To '外观与列表'
-Tap-Desc '菜谱'
-Wait-Desc -Prefix '我的食谱' | Out-Null
+# ---------- 第 1 段：设置九页 ----------
+if ($runAll -or $Stage -eq 1) {
+  Start-App
+  Add-Shot '00-首页' '首页'
 
-# 详情页用「番茄牛腩汤」进去：这一屏有封面与无封面两种卡都露着，进哪张都一样。
-Tap-DescLike '番茄牛腩汤'
-Wait-Desc -Prefix '返回' | Out-Null
-Add-Shot '10-详情' '详情（番茄牛腩汤）'
+  Tap-Desc '设置'
+  Wait-Desc -Prefix '外观与列表' | Out-Null
+  Add-Shot '01-设置' '设置'
 
-Tap-Desc '编辑'
-Wait-Desc -Prefix '编辑菜谱' | Out-Null
-Add-Shot '11-编辑菜谱' '编辑菜谱'
-Back-To '番茄牛腩汤'
+  Tap-Desc '外观与列表'
+  Wait-Desc -Prefix '跟随系统' | Out-Null
+  Add-Shot '02-外观与列表' '外观与列表'
+  Back-To '外观与列表'
 
-Back-To '我的食谱'
-Tap-Desc '选菜'
-Wait-Desc -Prefix '今天吃什么' | Out-Null
-Add-Shot '12-选菜' '选菜'
+  Tap-Desc '烹饪模式'
+  Wait-Desc -Prefix '保持屏幕常亮' | Out-Null
+  Add-Shot '03-烹饪模式' '烹饪模式'
+  Back-To '烹饪模式'
 
-# 1.9.73 起把「今天吃什么」弹层也拍进来：这一层是底部弹层，字号和间距跟
-# 页面不是同一套写法（说明句曾是 12 号），最容易漏。
-Tap-Desc '今天吃什么'
-Wait-Desc -Prefix '就这些' | Out-Null
-Add-Shot '12b-今天吃什么' '今天吃什么（弹层）'
-# 只按一次返回：弹层盖在最上面，这一下撤掉的是弹层自己（连按两次才会退到桌面）。
-Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
-Start-Sleep -Milliseconds 900
-Wait-Desc -Prefix '今天吃什么' | Out-Null
+  Tap-Desc '底部导航栏'
+  Wait-Desc -Prefix '恢复默认顺序' | Out-Null
+  Add-Shot '04-底部导航栏' '底部导航栏'
+  Back-To '底部导航栏'
 
-Tap-Desc '清单'
-Wait-Desc -Prefix '采购清单' | Out-Null
-Add-Shot '13-采购清单' '采购清单'
-Back-To '今天吃什么'
+  Tap-Desc '数据与备份'
+  Wait-Desc -Prefix '备份到 Download' | Out-Null
+  Add-Shot '05-数据与备份' '数据与备份'
 
-Tap-Desc '统计'
-Wait-Desc -Prefix '统计' | Out-Null
-Add-Shot '14-统计' '统计'
+  Tap-Desc '封面体检'
+  Wait-Desc -Prefix '封面体检' | Out-Null
+  Add-Shot '06-封面体检' '封面体检'
+  Back-To '封面体检'
 
-# ---------- 裁切页 / 检查配图（1.9.82 起）----------
+  Back-To '识别'
+  Tap-Desc '识别'
+  Wait-Desc -Prefix '识别规则' | Out-Null
+  Add-Shot '07-识别' '识别'
+
+  Tap-Desc '识别规则'
+  Wait-Desc -Prefix '全部' | Out-Null
+  Add-Shot '08-识别规则' '识别规则'
+}
+
+# ---------- 第 2 段：详情、编辑 ----------
+# 详情页必须进**有封面**的那道菜（葱油拌面）：1.9.83 才发现这页以前固定进
+# 「番茄牛腩汤」，而它没有封面，封面上那四层——进光、暗角、顶部压暗、底部渐隐
+# ——一张都没被拍过。"有封面没封面在详情页不是进哪张都一样"，是两种页头。
+if ($runAll -or $Stage -eq 2) {
+  Start-App
+
+  Tap-DescLike '葱油拌面'
+  Wait-Desc -Prefix '返回' | Out-Null
+  Add-Shot '10-详情' '详情（葱油拌面，有封面）'
+
+  Tap-Desc '编辑'
+  Wait-Desc -Prefix '编辑菜谱' | Out-Null
+  Add-Shot '11-编辑菜谱' '编辑菜谱'
+}
+
+# ---------- 第 3 段：选菜、弹层、清单、统计 ----------
+if ($runAll -or $Stage -eq 3) {
+  Start-App
+
+  Tap-Desc '选菜'
+  Wait-Desc -Prefix '今天吃什么' | Out-Null
+  Add-Shot '12-选菜' '选菜'
+
+  # 1.9.73 起把「今天吃什么」弹层也拍进来：底部弹层的字号和间距跟页面不是同一套
+  # 写法（说明句曾是 12 号），最容易漏。
+  Tap-Desc '今天吃什么'
+  Wait-Desc -Prefix '就这些' | Out-Null
+  Add-Shot '12b-今天吃什么' '今天吃什么（弹层）'
+  # 只按一次返回：弹层盖在最上面，这一下撤掉的是弹层自己（连按两次会退到桌面）。
+  Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
+  Start-Sleep -Milliseconds 900
+  Wait-Desc -Prefix '今天吃什么' | Out-Null
+
+  Tap-Desc '清单'
+  Wait-Desc -Prefix '采购清单' | Out-Null
+  Add-Shot '13-采购清单' '采购清单'
+  Back-To '今天吃什么'
+
+  Tap-Desc '统计'
+  Wait-Desc -Prefix '统计' | Out-Null
+  Add-Shot '14-统计' '统计'
+}
+
+# ---------- 第 4 段：裁切页 / 检查配图（1.9.82 起）----------
 # 这两页要过系统选图（photopicker）。它的格子只给「Photo taken on …」这种 desc，
 # 布局也依机型而变，所以整块 try 包住：任何一步对不上就打印原因、重开 App 接着往下走，
 # 不让巡检因为"图库对不上"整条挂掉。夹具见 tool/fixtures/README.md。
-
-if (-not $SkipCropPages) {
+if (($runAll -or $Stage -eq 4) -and -not $SkipCropPages) {
+  Start-App
   try {
     Push-Fixtures
     Tap-Desc '菜谱'
@@ -345,7 +386,56 @@ if (-not $SkipCropPages) {
   }
 }
 
+# ---------- 第 5 段：关于（单独一段，拍完不返回）----------
+# 这一页必须单独跑：1.9.83 的模拟器在"从关于按返回"这一下必崩（连试 5 次，
+# 五次都断在同一个动作上）。它没有后续依赖，拍完就结束，所以放在最后一段。
+if ($runAll -or $Stage -eq 5) {
+  Start-App
+  Tap-Desc '设置'
+  Wait-Desc -Prefix '外观与列表' | Out-Null
+
+  # 「关于」在最后一组，135% 下这一行会掉到屏外。节点一直存在（被合并进「其他」
+  # 那个大节点的 desc 里），所以不能按"找不找得到文字"判断，要看 bounds 是否在屏内。
+  $swiped = 0
+  while ($swiped -lt 3) {
+    $xml = Get-UiXml
+    $visible = $false
+    foreach ($m in [regex]::Matches($xml, '<node[^>]*/?>')) {
+      if (-not $m.Value.Contains('关于')) { continue }
+      $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+      if (-not $b.Success) { continue }
+      $y1 = [int]$b.Groups[2].Value
+      $y2 = [int]$b.Groups[4].Value
+      if ($y1 -ge 250 -and $y2 -le 2100) { $visible = $true; break }
+    }
+    if ($visible) { break }
+    Invoke-Adb @('shell', 'input', 'swipe', '540', '1800', '540', '900', '300') | Out-Null
+    Start-Sleep -Milliseconds 700
+    $swiped++
+  }
+  Tap-DescLike '关于'
+  Wait-Desc -Prefix '获取更新' | Out-Null
+  Add-Shot '09-关于' '关于'
+}
+
 # ---------- 拼总览 ----------
+
+# 分段跑时每段只拍自己那几页，所以拼总览一律以目录里的文件为准：文件名排序，
+# 说明文字从上面的 $CapOf 取。全部 18 张齐了才拼，缺哪页就不拼（并说出来）。
+$present = @(Get-ChildItem -LiteralPath $OutDir -Filter '*.png' |
+  Where-Object { $_.Name -ne '总览.png' } | Sort-Object Name)
+$missing = @($CapOf.Keys | Where-Object { -not ($present.Name -contains ($_ + '.png')) })
+if ($missing.Count -gt 0) {
+  Write-Host ('  还缺 ' + $missing.Count + ' 页：' + (($missing | Sort-Object) -join '、'))
+  Write-Host '  补齐后再跑一次这一段就会拼总览。'
+  return
+}
+
+$shots = @()
+foreach ($f in $present) {
+  $n = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
+  $shots += [pscustomobject]@{ Name = $n; Path = $f.FullName; Cap = $CapOf[$n] }
+}
 
 $cols = 3
 $pw = 300

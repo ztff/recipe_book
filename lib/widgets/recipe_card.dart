@@ -8,6 +8,7 @@ import '../data/db.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
 import 'cover_badge.dart';
+import 'dish_glyph.dart';
 import 'smooth.dart';
 
 /// 首页的图文卡（1.9 P1 起是默认卡片）。
@@ -175,6 +176,11 @@ class RecipeListRow extends StatelessWidget {
   /// 留着还会把元信息挤成「江浙 · 20 分…」。
   final bool showCookChip;
 
+  /// 行首那枚菜系色章显不显示：只在**没有可读封面**的行上显示。
+  ///
+  /// 搜索态也走这个行，那时菜可能有封面；有封面就不该再有一枚色章。
+  bool get _showGlyph => !hasCoverImage(recipe.imagePath);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -189,6 +195,12 @@ class RecipeListRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: AppSpace.md - 2),
             child: Row(
               children: [
+                // 1.9.83：没封面的行在行首放一枚菜系色章。有封面的行不放
+                // ——那张照片本身就是它的色点，再来一枚是两块颜色打架。
+                if (_showGlyph) ...[
+                  DishGlyph(name: recipe.name, cuisine: recipe.cuisine),
+                  const SizedBox(width: AppSpace.md),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

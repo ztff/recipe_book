@@ -647,6 +647,30 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           ),
+        // 1.9.83：封面下沿原来是硬边——一张 16:9 的图，底边直接切到正文纸面，
+        // 像把照片压在纸上用刀裁过。往下 24dp 用页面底色把它接住，图"落进"正文。
+        // 只补这一条冷色过渡，不加光晕：进光/暗角已经在管图的材质，这里只管收边。
+        if (imagePath != null && t < 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 24,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      surface.withValues(alpha: 0),
+                      surface.withValues(alpha: (1 - t).clamp(0.0, 1.0)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         // 收起进度越高，这条越接近实底面色。
         // 1.8.2：收到只剩顶栏时改成毛玻璃——此时封面图正从这条下面滑过去，
         // 模糊能看见；展开状态下（t≈0）不加，否则等于把封面自己糊掉。
