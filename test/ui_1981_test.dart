@@ -28,6 +28,15 @@ void main() {
 
   const guide = '框固定在屏幕上：拖图定位、拖边角改框。';
 
+  test('复核页封面卡那句 26 个字以内（旁边有 84 的缩略图和「调整」）', () {
+    const coverHint = '一般是长截图最上面那张成品图。不要就点「调整」删掉。';
+    expect(
+      coverHint.runes.length,
+      lessThanOrEqualTo(26),
+      reason: '135% 下这列一行只放得下 9 个字，超过 26 就要折第 4 行被 maxLines 截掉',
+    );
+  });
+
   test('裁切页说明一句 20 个字', () {
     expect(
       guide.runes.length,
@@ -158,3 +167,4 @@ void main() {
     checkFloor('复核页');
   });
 }
+

@@ -91,13 +91,13 @@ void main() {
     }
   });
 
-  testWidgets('同一个分数只写一遍：卡片里不再有「2 / 16」', (tester) async {
+  testWidgets('同一个分数只写一遍：卡片里不再有「1/2」', (tester) async {
     seedShopping();
     await pumpPage(tester, const ShoppingPage());
 
     // 底栏是常驻的那个：滚下去也在，所以数字留它。
-    expect(find.text('已买 1 / 2'), findsOneWidget);
-    expect(find.text('1 / 2'), findsNothing,
-        reason: '卡片里的「清单 x / y」和底栏「已买 x / y」是同一个数，写两遍');
+    expect(find.text('已买 1/2'), findsOneWidget);
+    expect(find.text('1/2'), findsNothing,
+        reason: '卡片里的「清单 x/y」和底栏「已买 x/y」是同一个数，写两遍');
   });
 }

@@ -151,7 +151,7 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                   const AppProgress.circular(),
                   const SizedBox(height: AppSpace.lg),
                   Text(
-                    '正在看 ' + _done.toString() + ' / ' + _total.toString(),
+                    '正在看 ' + _done.toString() + '/' + _total.toString(),
                     style: TextStyle(
                       fontSize: AppType.caption,
                       color: scheme.onSurfaceVariant,

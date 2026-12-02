@@ -263,9 +263,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     children: [
                       Expanded(
                         child: Text(
+                          // 1.9.82：和组标题上的「2/4」同一个写法，不带空格。
                           '已买 ' +
                               done.toString() +
-                              ' / ' +
+                              '/' +
                               shop.length.toString(),
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),

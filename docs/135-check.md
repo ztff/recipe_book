@@ -90,11 +90,21 @@ pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1
 那张空态卡是全站唯一的**虚线**边框——1.9.4 定的"待填"，不是漏改成实线
 （`ui-review-1.9.md` §48.2）。
 
-裁切页（`step_crop_page`）和复核页（`step_crop_review_page`）**还没进这个脚本**：
-它们要过系统选图（photopicker），脚本得点「从相册/文件选」再点第一个格子，
-换一台机器的 photopicker 布局就可能变，所以 1.9.81 是手工验、单独存对比图
-（`我的食谱-1.9.81-裁切页居中.png`）。要在巡检里看这两页，先照
-`ui-review-1.9.md` §49 那串 adb 点击走一遍。
+裁切页（`step_crop_page`）和复核页（`step_crop_review_page`）**1.9.82 起已进脚本**
+（第 15、16 页）。这两页要过系统选图（photopicker），所以脚本先把夹具推进图库
+（`tool/fixtures/`，见那里的 README），再按格子位置取第 N 张——不认名字，photopicker
+的 `content-desc` 只有「Photo taken on …」这种时间戳，换机器也照着格子的 y/x 序取。
+
+- `15-裁切页`：详情 → 补一张封面 → 从相册 → 取第 2 格（16:9 那张）→ 拍照 → 不要这张
+- `16-检查配图`：详情 → 编辑 → 从图片识别菜谱（这一下直接拉系统选图，中间没有
+  「拍一张 / 从相册」那层）→ 取第 1 格 → 等「检查配图」出现（最多 60 秒）→ 拍照 → 完成
+
+两块都用 try 包住：哪一步点空只打印「跳过…」再 `Reset-App` 回首页，后面的页照拍。
+图库里没推夹具时加 `-SkipCropPages`，脚本退回 16 页。
+
+`Reset-App` 有个坑：选图器（`com.google.android.photopicker`）是另一个进程，App 被
+force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉选图器 → 强停 App →
+强停 photopicker → monkey 重开。
 
 ## 脚本怎么动手机
 

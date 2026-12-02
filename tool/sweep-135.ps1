@@ -8,7 +8,9 @@
 param(
   [string]$OutDir = '',
   [string]$Adb = 'D:\toolchains\android-sdk\platform-tools\adb.exe',
-  [string]$Package = 'com.yg.recipe_book.test'
+  [string]$Package = 'com.yg.recipe_book.test',
+  # 图库还没准备好时，用这个开关跳过裁切页 / 检查配图两页（其余页照拍）
+  [switch]$SkipCropPages
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,6 +119,53 @@ function Back-To {
   # 页面内返回箭头（不用 keyevent 4：连按两次会把 App 退到桌面）
   Tap-Desc '返回'
   Wait-Desc -Prefix $Expect | Out-Null
+}
+
+# 系统图库里第 N 张（从 0 数，按从上到下、从左到右）。photopicker 每格只给
+# 「Photo taken on …」这种 desc，没有文件名，所以只能按位置点。
+function Tap-PhotoTile {
+  param([string]$Xml, [int]$Index)
+  $tiles = @()
+  foreach ($m in [regex]::Matches($Xml, '<node[^>]*/?>')) {
+    $desc = [regex]::Match($m.Value, 'content-desc="([^"]*)"').Groups[1].Value
+    if (-not $desc.StartsWith('Photo taken')) { continue }
+    $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+    if (-not $b.Success) { continue }
+    $tiles += [pscustomobject]@{
+      X = [int](([int]$b.Groups[1].Value + [int]$b.Groups[3].Value) / 2)
+      Y = [int](([int]$b.Groups[2].Value + [int]$b.Groups[4].Value) / 2)
+    }
+  }
+  $tiles = $tiles | Sort-Object Y, X
+  if ($tiles.Count -le $Index) { throw "图库里只有 $($tiles.Count) 张，取不到第 $($Index + 1) 张" }
+  Invoke-Adb @('shell', 'input', 'tap', "$($tiles[$Index].X)", "$($tiles[$Index].Y)") | Out-Null
+  Start-Sleep -Seconds 3
+}
+
+# 把仓库里的两张夹具推进图库：先推 16:9 的封面、再推竖版菜谱图，最后推的在
+# photopicker 里排第一。裁切页取第二张、识别取第一张，靠的就是这个顺序。
+function Push-Fixtures {
+  $dir = Join-Path $PSScriptRoot 'fixtures'
+  foreach ($n in @('cover16x9.png', 'recipe-shot.png')) {
+    $f = Join-Path $dir $n
+    if (-not (Test-Path -LiteralPath $f)) { throw "缺夹具：$f" }
+    Invoke-Adb @('push', $f, "/sdcard/Pictures/$n") | Out-Null
+    Invoke-Adb @('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+      '-d', "file:///sdcard/Pictures/$n") | Out-Null
+    Start-Sleep -Milliseconds 600
+  }
+}
+
+function Reset-App {
+  # 选图器（photopicker）是另一个进程，App 被 force-stop 之后它还盖在最上面，
+  # 所以先按一次返回把它撤掉，再强停两个包，最后重开 App。
+  Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
+  Start-Sleep -Milliseconds 800
+  Invoke-Adb @('shell', 'am', 'force-stop', $Package) | Out-Null
+  Invoke-Adb @('shell', 'am', 'force-stop', 'com.google.android.photopicker') | Out-Null
+  Invoke-Adb @('shell', 'monkey', '-p', $Package, '-c', 'android.intent.category.LAUNCHER', '1') | Out-Null
+  Start-Sleep -Seconds 5
+  Wait-Desc -Prefix '菜谱' | Out-Null
 }
 
 # ---------- 开拍 ----------
@@ -242,6 +291,59 @@ Back-To '今天吃什么'
 Tap-Desc '统计'
 Wait-Desc -Prefix '统计' | Out-Null
 Add-Shot '14-统计' '统计'
+
+# ---------- 裁切页 / 检查配图（1.9.82 起）----------
+# 这两页要过系统选图（photopicker）。它的格子只给「Photo taken on …」这种 desc，
+# 布局也依机型而变，所以整块 try 包住：任何一步对不上就打印原因、重开 App 接着往下走，
+# 不让巡检因为"图库对不上"整条挂掉。夹具见 tool/fixtures/README.md。
+
+if (-not $SkipCropPages) {
+  try {
+    Push-Fixtures
+    Tap-Desc '菜谱'
+    Wait-Desc -Prefix '我的食谱' | Out-Null
+    Tap-DescLike '番茄牛腩汤'
+    Wait-Desc -Prefix '补一张封面' | Out-Null
+    Tap-Desc '补一张封面'
+    Wait-Desc -Prefix '从相册' | Out-Null
+    Tap-Desc '从相册'
+    Wait-Desc -Prefix 'Photo taken' | Out-Null
+    # 第二张是 16:9 的封面源图（竖版菜谱图后推、排在前面）
+    Tap-PhotoTile -Xml (Get-UiXml) -Index 1
+    Wait-Desc -Prefix '封面图' | Out-Null
+    Add-Shot '15-裁切页' '裁切页（框封面）'
+    Tap-Desc '不要这张'
+    Wait-Desc -Prefix '补一张封面' | Out-Null
+  } catch {
+    Write-Host ("  跳过裁切页：" + $_.Exception.Message)
+    Reset-App
+  }
+
+  try {
+    Tap-DescLike '番茄牛腩汤'
+    Wait-Desc -Prefix '返回' | Out-Null
+    Tap-Desc '编辑'
+    Wait-Desc -Prefix '编辑菜谱' | Out-Null
+    # 编辑页右上那枚「从图片识别菜谱」直接拉系统选图，中间没有「拍一张 / 从相册」那层
+    Tap-Desc '从图片识别菜谱'
+    Wait-Desc -Prefix 'Photo taken' | Out-Null
+    # 第一张是竖版菜谱图，里面有「用料 / 第 1 步」这类行，识别完才会弹检查配图
+    Tap-PhotoTile -Xml (Get-UiXml) -Index 0
+    Wait-Desc -Prefix '检查配图' -TimeoutSeconds 60 | Out-Null
+    Add-Shot '16-检查配图' '检查配图（识别后）'
+    Tap-Desc '完成'
+    Wait-Desc -Prefix '编辑菜谱' | Out-Null
+    # 识别会改编辑页里的字段，这里只丢弃、不保存：返回会问一句
+    Tap-Desc '返回'
+    Start-Sleep -Milliseconds 900
+    $xml = Get-UiXml
+    if ((Get-DescList $xml) -match '丢弃') { Tap-DescLike '丢弃' }
+    Start-Sleep -Milliseconds 600
+  } catch {
+    Write-Host ("  跳过检查配图：" + $_.Exception.Message)
+    Reset-App
+  }
+}
 
 # ---------- 拼总览 ----------
 

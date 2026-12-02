@@ -171,8 +171,11 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                         ?.copyWith(color: scheme.primary),
                   ),
                   const SizedBox(height: 4),
+                  // 1.9.82：这行从 12 号升到 13 号以后，34 个字在 135% 下要 4 行，
+                  // 而 `maxLines: 3` 把它截成「…再选「不要…」。旁边就是 84 的
+                  // 缩略图和「调整」，可用宽度只放得下 26 个字，这里收短到 26。
                   Text(
-                    '一般是长截图最上面那张成品图。不需要就点「调整」后选「不要这张」。',
+                    '一般是长截图最上面那张成品图。不要就点「调整」删掉。',
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

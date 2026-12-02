@@ -524,7 +524,7 @@ class _CookModePageState extends State<CookModePage>
     );
   }
 
-  /// 顶部：退出 / 「3 / 12」/ 看食材。
+  /// 顶部：退出 / 「3/12」/ 看食材。
   ///
   /// 不放标题：做菜时你已经知道在做哪道菜，标题占地不如让给正文。
   Widget _topBar(BuildContext context) {
@@ -541,7 +541,8 @@ class _CookModePageState extends State<CookModePage>
           Expanded(
             child: Center(
               child: Text(
-                (_index + 1).toString() + ' / ' + _steps.length.toString(),
+                // 1.9.82：全站分数一个写法，不带空格。
+                (_index + 1).toString() + '/' + _steps.length.toString(),
                 style: TextStyle(
                   fontSize: AppType.label,
                   height: 1.2,

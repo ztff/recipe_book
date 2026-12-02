@@ -432,7 +432,9 @@ class _PickTabPageState extends State<PickTabPage> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '清单 ' + done.toString() + ' / ' + shop.length.toString(),
+                  // 1.9.82：进度一律写成「2/16」，不带空格——同一份数在
+                  // 清单卡片、常驻底栏、这枚胶囊上都长同一个样子。
+                  '清单 ' + done.toString() + '/' + shop.length.toString(),
                   style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(color: scheme.primary),
                 ),
