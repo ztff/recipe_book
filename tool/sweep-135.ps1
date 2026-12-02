@@ -224,6 +224,16 @@ Tap-Desc '选菜'
 Wait-Desc -Prefix '今天吃什么' | Out-Null
 Add-Shot '12-选菜' '选菜'
 
+# 1.9.73 起把「今天吃什么」弹层也拍进来：这一层是底部弹层，字号和间距跟
+# 页面不是同一套写法（说明句曾是 12 号），最容易漏。
+Tap-Desc '今天吃什么'
+Wait-Desc -Prefix '就这些' | Out-Null
+Add-Shot '12b-今天吃什么' '今天吃什么（弹层）'
+# 只按一次返回：弹层盖在最上面，这一下撤掉的是弹层自己（连按两次才会退到桌面）。
+Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
+Start-Sleep -Milliseconds 900
+Wait-Desc -Prefix '今天吃什么' | Out-Null
+
 Tap-Desc '清单'
 Wait-Desc -Prefix '采购清单' | Out-Null
 Add-Shot '13-采购清单' '采购清单'

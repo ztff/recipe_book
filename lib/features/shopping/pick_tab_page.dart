@@ -194,10 +194,13 @@ class _PickTabPageState extends State<PickTabPage> {
                                 (c.maxWidth - 12 * 2 - (cols - 1) * 10) / cols;
                             final scale = MediaQuery.textScalerOf(context)
                                 .scale(1);
-                            // 80 是 1.0 字号下文字区实测要的高度（含内边距），
-                            // 每放大 1 倍字号再多给 40，实测 135% 要 92 左右。
+                            // 83 是 1.0 字号下文字区实测要的高度（含内边距），
+                            // 每放大 1 倍字号再多给 43，实测 135% 要 98 左右。
+                            // 1.9.73：卡片上「时长 · 菜系」和「N 人份」从 12 收到
+                            // 13，文字区多出约 1dp（1.0）到 3dp（135%），这里跟着抬；
+                            // 不抬就是 0.875px 的 RenderFlex overflow。
                             final textRoom =
-                                80 + (40 * (scale - 1)).clamp(0, 90).toDouble();
+                                83 + (43 * (scale - 1)).clamp(0, 90).toDouble();
                             return GridView.builder(
                               padding: const EdgeInsets.fromLTRB(12, 2, 12, 20),
                               gridDelegate:
@@ -436,8 +439,12 @@ class _PickTabPageState extends State<PickTabPage> {
                 const Spacer(),
                 Text(
                   '查看',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  // 1.9.73：全 App 小字地板是 13（11.5 只留给标签级），
+                  // 这里原来跟 bodySmall（12）走，比左边的「清单 2 / 16」小两档。
+                  style: TextStyle(
+                    fontSize: AppType.caption,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 Icon(Icons.chevron_right, size: 16, color: scheme.outline),
               ],
@@ -581,8 +588,12 @@ class _PickCard extends StatelessWidget {
                           recipe.minutes.toString() + ' 分钟 · ' + recipe.cuisine,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          // 1.9.73：卡片上这行"多久、什么菜系"是挑菜时要读的，
+                          // 原来跟 bodySmall（12）走；这一页的小字现在统一 13。
+                          style: TextStyle(
+                            fontSize: AppType.caption,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -603,9 +614,13 @@ class _PickCard extends StatelessWidget {
                                 ),
                                 Text(
                                   servings.toString() + ' 人份',
-                                  style: appTypeEmphasized(
-                                    M3ETypeRole.labelMedium,
-                                  ).copyWith(color: scheme.primary),
+                                  // 1.9.73：人份是这张卡上和菜名一起要看的数，
+                                  // 原来 12（labelMedium），比旁边的时间小一档。
+                                  style: TextStyle(
+                                    fontSize: AppType.caption,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.primary,
+                                  ),
                                 ),
                                 _StepBtn(
                                   icon: Icons.add,
@@ -620,8 +635,10 @@ class _PickCard extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 recipe.servings.toString() + ' 人份',
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                                style: TextStyle(
+                                  fontSize: AppType.caption,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                     ),
