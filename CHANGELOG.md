@@ -3,6 +3,21 @@
 本文件按版本倒序记录每次发版的内容。发布到 GitHub Releases 时，
 对应版本的条目会作为发布说明正文（编号列表）。
 
+## 1.9.85
+
+1. **底栏浮起来了**：左右下各留 8、圆角 24、底色从纸面抬一档到 `surfaceContainerHigh`，
+   外面一根 `outlineVariant` 发丝。1.8.7 只解决了颜色（米色带 → 纸面同色 + 顶线），
+   可它仍然贴着屏幕下沿，左右下三边全压在边上，读到底就是一刀切
+2. 底部留白另外吃系统手势条（`MediaQuery.viewPaddingOf`），胶囊不会压到 home indicator
+3. **不做模糊、不加阴影**：底下是纯色和字，磨出来是灰雾；阴影在这一档底色上看不见，
+   反而把发丝线糊掉。浮起来只靠"底色高一档 + 四周留白"
+4. 联动跟着改：`AppSpace.navBarInset` = 80 + 8 = 88（提示条让位的那个值），
+   `AppSpace.listBottom` 96 → 104，列表最后一条不会从胶囊底下透出来
+5. 底栏抽成 `AppFloatingBottomBar`（`lib/widgets/bottom_bar.dart`），几何 / 圆角 / 底色
+   集中一处，测试直接对着它量
+6. 新增 6 条测试 `test/ui_1985_test.dart`：左右下各 8、有手势条再让 34、圆角 24、
+   底色 `surfaceContainerHigh` 且不等于纸面、无阴影、`navBarInset`/`listBottom` 的联动。基线 502 → 508
+
 ## 1.9.84
 
 1. **没封面的菜里，第一张顶成 16:9 的「菜系色卡」**：整块菜系色 + 菜名首字水印 + 左下

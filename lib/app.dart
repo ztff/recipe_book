@@ -13,6 +13,7 @@ import 'features/settings/settings_page.dart';
 import 'features/shopping/pick_tab_page.dart';
 import 'features/stats/stats_page.dart';
 import 'widgets/app_feedback.dart';
+import 'widgets/bottom_bar.dart';
 import 'widgets/paper_texture.dart';
 import 'widgets/tab_fade.dart';
 
@@ -193,29 +194,17 @@ class _HomeShellState extends State<HomeShell> {
           }
           // 底栏是导航栏时，提示条要让开它（1.7.42：提示条原来会压在导航栏上）。
           return AppBottomBarInset(
-            height: 80,
+            height: AppSpace.navBarInset,
             child: Scaffold(
             body: TabFade(
               index: index,
               child: IndexedStack(index: index, children: pages),
             ),
-            bottomNavigationBar: DecoratedBox(
-              // 1.8.7：底栏从"比纸深一档的米色带"改成和纸面同色 + 一根发丝顶线。
-              // 米色带把屏幕切成上下两块，同色之后导航栏像是浮在内容上，
-              // 只有那一根线在划边界。
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                    width: 1,
-                  ),
-                ),
-              ),
+            // 1.9.85 A3：底栏从"贴底一条带"变成"浮起来的一枚胶囊"。
+            // 细节（留白 / 圆角 / 底色 / 为什么不做模糊）都在 AppFloatingBottomBar 里。
+            bottomNavigationBar: AppFloatingBottomBar(
               child: M3ENavigationBar(
-                backgroundColor: Theme.of(context).colorScheme.surface,
+                backgroundColor: Colors.transparent,
                 selectedIndex: index,
                 onDestinationSelected: (i) =>
                     setState(() => _current = order[i]),

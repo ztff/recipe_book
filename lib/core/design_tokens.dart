@@ -35,8 +35,22 @@ abstract final class AppSpace {
   /// 列表最后一项离底栏的距离（原来各处 24/32 混用）。
   static const double pageBottom = 32;
 
-  /// 可滚动列表底部给 FAB 让出的高度。
-  static const double listBottom = 96;
+  /// 可滚动列表底部给底栏让出的高度。
+  ///
+  /// 1.9.85 从 96 提到 104：底栏浮起来之后下面多出 8 的留白，列表最后一行
+  /// 会从胶囊底下透出来——这一档必须跟着底栏一起动，不然就压着最后一条。
+  static const double listBottom = 104;
+
+  /// 底部导航栏内容高度（不含浮起留白，也不含系统手势条）。
+  static const double navBarHeight = 80;
+
+  /// 底栏浮起后与屏幕左 / 右 / 下三边留的空白。
+  ///
+  /// 四周同宽才像"浮起来的一片"，只留底下会变成贴在左右边缘的横条。
+  static const double barFloat = 8;
+
+  /// 底栏占掉的高度：内容 + 浮起留白。提示条 / 页面留白都按它算。
+  static const double navBarInset = navBarHeight + barFloat;
 }
 
 /// 阴影：全站只留这一条（1.9 P0）。
@@ -70,6 +84,10 @@ abstract final class AppRadius {
 
   /// 胶囊形（人数、标签）。
   static const double pill = 999;
+
+  /// 浮起来的底栏。比卡片（20）再圆一档：它四周都是屏幕边缘，
+  /// 20 在 8 的留白里看着还是"一条带"，24 才读得出是一枚胶囊。
+  static const double bar = 24;
 }
 
 /// 封面照片的比例：**全站唯一出处**（1.9.1）。

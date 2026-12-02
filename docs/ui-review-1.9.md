@@ -2486,3 +2486,51 @@ daemon 的 `Build operations` 线程卡在 TLS `socketRead`，CPU 不涨、`cach
 出包结果：`我的食谱-1.9.84-M3E测试包-arm64.apk`，56976679 B，versionCode 159，
 V2 证书 SHA-256 仍是 `949631304862ef19…13738d`（与 1.9.77–1.9.83 同一张）。
 `flutter build` 全程 84s（含换镜像），18 页巡检见 `D:\toolchains\sweep135\1.9.84\`。
+
+## 54. 1.9.85：底栏浮起来（A3）
+
+### 54.1 1.8.7 只解决了颜色
+
+1.8.7 把底栏从"比纸深一档的米色带"改成纸面同色 + 一根发丝顶线，理由写得很清楚：
+米色带把屏幕切成上下两块。可它只动了颜色，形状还是**贴底一条带**——左右下三边
+全压在屏幕边缘。于是每次滚到底，最后一条菜的内容直接顶到那条线上，读起来是
+"页面被切了一刀"，不是"有一块东西浮在上面"。
+
+这一版把形状也改了：四周各留 8、圆角 24、底色抬一档到 `surfaceContainerHigh`、
+外面一根 `outlineVariant`（α .9）。发丝从"顶线"变成"描边"，边界从一条线变成一枚
+有厚度的胶囊。
+
+### 54.2 为什么不做模糊、不加阴影
+
+模糊是 A3 最早的候选：底栏背后要是内容，磨砂确实高级。但这台 App 的底栏背后
+是纯色 + 字，磨出来就是一层灰雾，等于把纸弄脏。阴影同理——`surfaceContainerHigh`
+和纸面只差一档明度，5% 的投影在这档底色上根本看不见，反而把 1px 描边糊掉。
+"浮起来"这一版只靠两件事：底色高一档、四周留白。这也是全站唯一的层次手段。
+
+### 54.3 底部安全区必须吃进去
+
+`bottomNavigationBar` 里的 Padding 只按 8 算，胶囊会压到系统手势条上（这台机器
+是 34px 的 home indicator 区）。所以底部留白写成
+`AppSpace.barFloat + MediaQuery.viewPaddingOf(context).bottom`——用 `viewPadding`
+而不是 `padding`：后者会被键盘顶掉，浮起的底栏不该跟着输入法跳。
+
+### 54.4 留白必须跟着底栏一起动
+
+底栏从 80 变成 80 + 8，两个全局值要一起改，否则就是"底栏浮了、内容没让开"：
+
+- `AppSpace.navBarInset` = `navBarHeight + barFloat` = 88 — 提示条（SnackBar）让位用它
+- `AppSpace.listBottom` 96 → 104 — 列表最后一条离胶囊还有 16 的呼吸
+
+`AppBottomBarInset` 在 `app.dart` 里改成读 `navBarInset`；详情 / 选菜 / 采购清单三页
+自己的操作条不动（它们不在导航栏那一层，浮起的导航栏只在 4 个 tab 上出现）。
+
+### 54.5 抽成组件才测得住
+
+底栏原来是 `app.dart` build 里一段内联 Container，测试要 pump 整个 App（这台工程
+的 App 起来要读路径、建库、贴纸纹，一 pump 就是几十秒）。这版抽成
+`AppFloatingBottomBar`（`lib/widgets/bottom_bar.dart`），几何 / 圆角 / 底色三件事
+集中一处，测试直接 `pumpWidget(host(AppFloatingBottomBar(...)))` 量矩形与装饰。
+
+6 条测试：左右各 8、底 8；有手势条时底边再抬 34；圆角 24 + `surfaceContainerHigh`
+且不等于纸面；浅色主题同参数；`navBarInset` = 88；`listBottom` 比旧值多 8 且比
+`navBarInset` 多出 16。基线 502 → 508。

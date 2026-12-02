@@ -109,7 +109,11 @@
 - 验收：巡检 10 目检（封面下沿不再是一条硬线，正文第一行离图 ≥16）
 - 回滚：删这一层
 
-### A3 底栏悬浮（独立版，风险中等）
+### A3 底栏悬浮（1.9.85 已落地）
+
+> 落地时改了三处：底部留白吃 `viewPadding`（否则压手势条）；组件抽成
+> `AppFloatingBottomBar`（内联 Container 测不住）；`listBottom` 96→104 而不是"相关页
+> 各加 8"（只有一个全局值，不会漏）。详见 `ui-review-1.9.md` §54。
 
 - 改动点：`lib/app.dart:195` 那个 `AppBottomBarInset` 包着的底栏容器
   - 外：`Padding(horizontal: 8, bottom: 8 + safeArea.bottom)`
@@ -162,7 +166,11 @@
   加了一条护栏：**一屏只许出现一张占位卡**（紧跟今日卡后面那一张），其余没图的仍走紧凑行。
   实现落在 `placeholderIndexFor()` 一处；手机标准 16:9，宽屏高度封顶 220（否则 1440 算到
   810、首屏一条都露不出来，`ui_1957/1958` 实测塌过）
-- **1.9.85**：A3 底栏悬浮，做不做仍看 1.9.84 的目检结果；用户已说"不行就回滚"
+- **1.9.85**：A3 已落地（`docs/ui-review-1.9.md` §54、`ui-framework.md` §7.33）。底栏改成
+  浮起的胶囊：左右下各 8、圆角 24、`surfaceContainerHigh` + `outlineVariant` 描边；
+  **不模糊、不加阴影**（背后是纯色和字，磨出来是灰雾）。底部留白吃 `viewPadding`，
+  否则压手势条；`navBarInset` 80→88、`listBottom` 96→104 一起动。
+  组件抽成 `AppFloatingBottomBar`，6 条测试钉几何与底色
 
 ## 8. 1.11 候选（这批没排进来，先记在这里）
 
