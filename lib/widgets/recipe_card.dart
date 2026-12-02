@@ -132,6 +132,151 @@ class RecipeCard extends StatelessWidget {
   );
 }
 
+/// 没有封面的菜，顶在列表最前面那一张「色卡」（1.9.84）。
+///
+/// 为什么只给一张：1.9.83 给无封面的行加了 40 的菜系色章，首页终于有了色彩节奏；
+/// 但那还是"目录"。真正像图册的做法是让第一张没图的菜也占满 16:9 的版面——一整块
+/// 菜系色 + 一个淡淡的首字水印，第二屏往下仍然是紧凑行。
+///
+/// **一屏只许一张**（`placeholderIndexFor` 只返回第一个）：全是色块就成了贴纸墙，
+/// 而且一屏从 4 条降到 1.5 条，扫菜的速度会掉一半。给一张，是给"这一屏有个主角"，
+/// 不是给每道菜都做主视觉。
+///
+/// 和信息卡一致的三件事：16:9、点击进详情、长按弹同一个菜单；文字区同样是菜名 + 一行
+/// 元信息，所以和有图的卡并排时高度完全对齐。
+class DishPlaceholderCard extends StatelessWidget {
+  const DishPlaceholderCard({
+    super.key,
+    required this.recipe,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  final RecipeRow recipe;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final chip = _chipOf(recipe);
+    return AppCard(
+      clipBehavior: Clip.antiAlias,
+      child: AppTappable(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        semanticLabel: recipe.name,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                // 手机宽度下就是标准 16:9（390 宽 → 219）；但桌面 / 平板铺满
+                // 1440 会算出 810 高，一张纯色卡把首屏吃干净、列表一条都露不出来
+                // （ui_1957 / ui_1958 实测就是这么红的）。所以高度封顶 220：
+                // 一整块色没有"裁切"问题，宽了就成一条色带，版面照样稳。
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final h = (box.maxWidth * 9 / 16).clamp(0.0, 220.0);
+                    return SizedBox(
+                      key: const ValueKey<String>('placeholder-cover'),
+                      width: box.maxWidth,
+                      height: h,
+                      child: Container(
+                        color: DishGlyph.fillOf(scheme, recipe.cuisine),
+                        alignment: Alignment.center,
+                        // 水印不是信息：首字在行首那枚章里已经有了，这里只当纹理。
+                        // 所以对它 EXCLUDE，读屏不会把菜名读两遍。
+                        child: ExcludeSemantics(
+                          child: Text(
+                            _initial(recipe.name),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 96,
+                              height: 1,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface.withValues(alpha: 0.07),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                if (chip != null)
+                  Positioned(
+                    top: AppSpace.sm + 2,
+                    right: AppSpace.sm + 2,
+                    child: CoverBadge(text: chip, highlight: recipe.cookCount > 0),
+                  ),
+                // 右上角这枚只说一件事：这道菜还差一张照片。不用焦糖——焦糖只给
+                // "要你按的那一个"，这里没有动作。
+                Positioned(
+                  left: AppSpace.md,
+                  bottom: AppSpace.sm + 2,
+                  child: Text(
+                    '还没拍照片',
+                    style: TextStyle(
+                      fontSize: AppType.label,
+                      height: 1.2,
+                      letterSpacing: 0.2,
+                      color: scheme.onSurface.withValues(alpha: 0.55),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.md,
+                AppSpace.lg,
+                AppSpace.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recipe.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppType.title,
+                      height: 1.2,
+                      fontWeight: AppType.titleWeight,
+                      letterSpacing: -0.2,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs + 2),
+                  Text(
+                    _metaLine(recipe),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      height: 1.3,
+                      letterSpacing: 0.1,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 菜名首字，和 [DishGlyph] 取法一致（按 runes，不切半个字）。
+  static String _initial(String name) {
+    final t = name.trim();
+    if (t.isEmpty) return '·';
+    return String.fromCharCode(t.runes.first);
+  }
+}
+
 /// 无封面菜谱：纸面上的清单行（1.9.44）。
 ///
 /// 以前没封面的菜跟有图的一起走 [RecipeCompactTile]：96dp 白卡 + 72dp 米色占位块

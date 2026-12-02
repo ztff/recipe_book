@@ -133,7 +133,11 @@ void main() {
           find.byType(RecipeListRow),
         ))
           tester.getTopLeft(find.byWidget(w)).dy,
-        for (final w in tester.widgetList<RecipeCard>(
+        for (final w in tester.widgetList<DishPlaceholderCard>(
+        find.byType(DishPlaceholderCard),
+      ))
+        tester.getTopLeft(find.byWidget(w)).dy,
+      for (final w in tester.widgetList<RecipeCard>(
           find.byType(RecipeCard),
         ))
           tester.getTopLeft(find.byWidget(w)).dy,

@@ -101,6 +101,23 @@ class DishGlyph extends StatelessWidget {
     return String.fromCharCode(first);
   }
 
+  /// 同一份菜系色，放大成一整块版面时用（1.9.84 的 16:9 占位卡）。
+  ///
+  /// 面积比 40 的章大了二十多倍，同样的明度压上去纸面就被盖住了：深色收到
+  /// 明度 .12、饱和 .30（比章更沉），浅色翻成 .93 的极淡底。色相沿用同一张表，
+  /// 所以"行首那枚章"和"这块大色"永远是一家人。
+  static Color fillOf(ColorScheme scheme, String cuisine) {
+    final tone = _toneOf(cuisine);
+    final dark = scheme.brightness == Brightness.dark;
+    final neutral = !_tones.containsKey(cuisine.trim());
+    return HSLColor.fromAHSL(
+      1,
+      tone.$1,
+      neutral ? 0.06 : (dark ? 0.30 : 0.18),
+      dark ? 0.12 : 0.93,
+    ).toColor();
+  }
+
   /// 色相落在哪一档，给测试用：同菜系必须同值。
   @visibleForTesting
   static double hueOf(String cuisine) => _toneOf(cuisine).$1;

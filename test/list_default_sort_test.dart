@@ -69,6 +69,11 @@ void main() {
 /// 之前是紧凑行 `RecipeCompactTile`），所以按屏幕纵坐标把几种版式合并成一条顺序。
 List<String> _cardNames(WidgetTester tester) {
   final spots = <(double, String)>[];
+  for (final w in tester.widgetList<DishPlaceholderCard>(
+    find.byType(DishPlaceholderCard),
+  )) {
+    spots.add((tester.getTopLeft(find.byWidget(w)).dy, w.recipe.name));
+  }
   for (final w in tester.widgetList<RecipeCard>(find.byType(RecipeCard))) {
     spots.add((tester.getTopLeft(find.byWidget(w)).dy, w.recipe.name));
   }

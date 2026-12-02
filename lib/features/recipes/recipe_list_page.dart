@@ -401,6 +401,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
               }
             }
             final pick = today;
+            // 1.9.84：没有封面的菜里，只让**第一张**顶成 16:9 色卡，其余仍走
+            // 紧凑行。搜索态不掺和——那一屏的任务是"快速找到并点开"。
+            final phIdx = placeholderIndexFor(listRows, searching: searching);
             // 整页放在一条滚动视图里：1.8.7 的时候搜索栏和两行胶囊是钉住的，
             // 往下滚卡片会直接从胶囊底下被切掉，切口的边缘很脏。现在标题、搜索、
             // 筛选一起滚走，最后只剩大标题栏收成单行——视野干净，也更省地方。
@@ -602,12 +605,20 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         // 大图卡画，图区就是一块灰底 + 碗——那正是最难看的形态。
                         bool usesRow(int i) {
                           if (i < 0 || i >= listRows.length) return false;
+                          if (i == phIdx) return false;
                           if (searching) return true;
                           return !hasCoverImage(listRows[i].imagePath);
                         }
 
+                        final isPlaceholder = idx == phIdx;
                         final isRow = usesRow(idx);
-                        final card = isRow
+                        final card = isPlaceholder
+                            ? DishPlaceholderCard(
+                                recipe: r,
+                                onTap: onTap,
+                                onLongPress: onLong,
+                              )
+                            : isRow
                             ? RecipeListRow(
                                 recipe: r,
                                 onTap: onTap,
@@ -655,4 +666,19 @@ class _RecipeListPageState extends State<RecipeListPage> {
       ),
     );
   }
+}
+
+/// 首页那一张 16:9 色卡落给谁：列表里**第一个**没有可读封面的菜。
+///
+/// 返回 null = 这一屏不放色卡（每道菜都有图，或者正在搜索——搜索态的任务是
+/// 快速找到并点开，不该被一整块色块顶开一屏）。
+///
+/// 规则单独摘出来是因为这是 1.9.84 的护栏，得能被测试直接钉住，不用起整页：
+/// 一屏只许一张，多出来的没图菜继续走紧凑行。
+int? placeholderIndexFor(List<RecipeRow> rows, {required bool searching}) {
+  if (searching) return null;
+  for (var i = 0; i < rows.length; i++) {
+    if (!hasCoverImage(rows[i].imagePath)) return i;
+  }
+  return null;
 }

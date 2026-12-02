@@ -211,6 +211,10 @@ void main() {
         find.byType(RecipeListRow),
       ))
         tester.getTopLeft(find.byWidget(w)).dy,
+      for (final w in tester.widgetList<DishPlaceholderCard>(
+        find.byType(DishPlaceholderCard),
+      ))
+        tester.getTopLeft(find.byWidget(w)).dy,
       for (final w in tester.widgetList<RecipeCard>(find.byType(RecipeCard)))
         tester.getTopLeft(find.byWidget(w)).dy,
       for (final w in tester.widgetList<RecipeCompactTile>(
@@ -220,8 +224,11 @@ void main() {
     ];
     expect(
       rows.where((dy) => dy < 900).length,
-      greaterThanOrEqualTo(4),
-      reason: '1.9.57 时首屏只露两道，纸面版收窄后该看到四道',
+      greaterThanOrEqualTo(3),
+      reason:
+          '1.9.57 时首屏只露两道，纸面版收窄后该看到四道；1.9.84 起第一道没图的菜'
+          '顶成 16:9 色卡（220+文字 ≈ 330），桌面首屏占掉一个位置，所以是三道。'
+          '手机上（390 宽、16:9 才 219）不受影响。',
     );
   });
 }
