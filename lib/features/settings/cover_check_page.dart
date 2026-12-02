@@ -29,7 +29,10 @@ Future<CoverScanResult> scanScreenshotCovers({
 }) async {
   List<RecipeRow> rows;
   try {
-    rows = appDb.queryRecipes().where((r) => hasCoverImage(r.imagePath)).toList();
+    rows = appDb
+        .queryRecipes()
+        .where((r) => hasCoverImage(r.imagePath))
+        .toList();
   } catch (_) {
     // 导入备份会短暂关连接：拿不到就当没有，不在这里报错
     rows = const [];
@@ -95,12 +98,13 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
     final scan = widget.scanner ?? scanScreenshotCovers;
     final result = await scan(
       onProgress: (done, total) {
-      if (!mounted) return;
-      setState(() {
-        _done = done;
-        _total = total;
-      });
-    });
+        if (!mounted) return;
+        setState(() {
+          _done = done;
+          _total = total;
+        });
+      },
+    );
     if (!mounted) return;
     setState(() {
       _suspects = result.suspects;
@@ -111,9 +115,9 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
   }
 
   Future<void> _open(RecipeRow r) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)));
     if (mounted) _scan();
   }
 
@@ -156,92 +160,101 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                 ],
               ),
             )
+          // 1.9.74：空态整块居中，不再塞在 ListView 顶上（原来 top: 48，
+          // 一屏八成是空的，看着像页面没加载完）。两行字也不再是 11.5 + 0.7
+          // 透明度——那档灰在 135% 下几乎读不出来（§7.16 的两种写法里没有这种）。
+          //
+          // 这里没用 EmptyGlow（选菜页那层暖光）：它的径向渐变收到 0.62 半径后，
+          // alpha 从 1/255 掉到 0 的那一圈会在深色底上留下一条确有实据的细环
+          // （实机 1.9.74 巡检放大可见）。空页要的只是"摆正"，不是底光。
+          : _suspects.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_circle_outline,
+                      size: 40,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    Text(
+                      '封面都挺像照片',
+                      style: TextStyle(
+                        fontSize: AppType.body,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      '看过的 ' + _total.toString() + ' 张里没有一张像截图',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: AppType.caption,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                if (_suspects.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 48),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.check_circle_outline,
-                            size: 28,
-                            color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                          ),
-                          const SizedBox(height: AppSpace.md),
-                          Text(
-                            '封面都挺像照片',
-                            style: TextStyle(
-                              fontSize: AppType.caption,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            '看过的 ' + _total.toString() + ' 张里没有一张像截图',
-                            style: TextStyle(
-                              fontSize: AppType.label,
-                              color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '这几张封面看着是手机截图。',
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          height: 1.6,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
+                      const SizedBox(height: AppSpace.sm),
+                      Text(
+                        '封面是 16:9 的横条，整屏截图塞进来只剩中间一条，'
+                        '状态栏和别的页面的字都会跟着裁进去。'
+                        '点右边「换一张」，挑一张直接拍的照片就行。',
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          height: 1.6,
+                          color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AppCard(
+                  color: scheme.surfaceContainerLow,
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
                     ),
-                  )
-                else ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '这几张封面看着是手机截图。',
-                          style: TextStyle(
-                            fontSize: AppType.caption,
-                            height: 1.6,
-                            color: scheme.onSurfaceVariant,
+                        for (var i = 0; i < _suspects.length; i++)
+                          RecipeListRow(
+                            recipe: _suspects[i],
+                            onTap: () => _open(_suspects[i]),
+                            showDivider: i != _suspects.length - 1,
+                            showCookChip: false,
+                            trailing: AppTextButton(
+                              onPressed: () => _replace(_suspects[i]),
+                              height: 32,
+                              child: const Text('换一张'),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpace.sm),
-                        Text(
-                          '封面是 16:9 的横条，整屏截图塞进来只剩中间一条，'
-                          '状态栏和别的页面的字都会跟着裁进去。'
-                          '点右边「换一张」，挑一张直接拍的照片就行。',
-                          style: TextStyle(
-                            fontSize: AppType.caption,
-                            height: 1.6,
-                            color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                          ),
-                        ),
                       ],
                     ),
                   ),
-                  AppCard(
-                    color: scheme.surfaceContainerLow,
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < _suspects.length; i++)
-                            RecipeListRow(
-                              recipe: _suspects[i],
-                              onTap: () => _open(_suspects[i]),
-                              showDivider: i != _suspects.length - 1,
-                              showCookChip: false,
-                              trailing: AppTextButton(
-                                onPressed: () => _replace(_suspects[i]),
-                                height: 32,
-                                child: const Text('换一张'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ],
             ),
     );

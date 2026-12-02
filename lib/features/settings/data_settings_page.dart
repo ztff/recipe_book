@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+
 import '../../platform/material_bridge.dart';
 
 import '../../core/backup.dart';
@@ -18,7 +19,9 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_bars.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
@@ -53,19 +56,27 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   String _backupSubtitle() {
     if (_backupBusy) return '正在打包…';
     final t = BackupService.lastAt(_lastBackup);
-    final when = t == null
-        ? '还没备份过'
-        : '上次 ' + fmtTime(t) + '，每 ' + BackupService.intervalDays.toString() + ' 天自动一次';
-    if (_backupFiles.isEmpty) {
-      return when + '\n下载/recipe_book_backup 里暂无文件';
-    }
+    if (t == null) return '还没备份过';
+    // 一行放得下：上次 12-01 18:20 · 每 7 天一次
+    return '上次 ' +
+        fmtTimeShort(t) +
+        ' · 每 ' +
+        BackupService.intervalDays.toString() +
+        ' 天一次';
+  }
+
+  /// 备份文件那句从副标题挪到卡片下面（1.9.74）：这里整幅宽，多长都能换行。
+  String _backupNote() {
+    if (_backupBusy) return '';
+    if (_backupFiles.isEmpty) return '下载/recipe_book_backup 里暂无文件。';
     final total = _backupFiles.fold<int>(0, (a, b) => a + b.size);
-    final keep = '下载/recipe_book_backup 有 ' +
+    // 135% 下这行只剩 21 个字宽：「…共 8 KB（不限份数）。」的括号会甩到第二行
+    // 独占一行。份数本来就不设上限，这句省掉，让整行落在一条上。
+    return '下载/recipe_book_backup 有 ' +
         _backupFiles.length.toString() +
         ' 份，共 ' +
         fmtSize(total) +
-        '（不限份数）';
-    return when + '\n' + keep;
+        '。';
   }
 
   Future<void> _refreshBackup() async {
@@ -91,18 +102,16 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   }
 
   Future<void> _openMissingCovers() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const MissingCoversPage()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const MissingCoversPage()));
     _refreshMissingCover();
   }
 
   /// 封面体检（1.9.54）：进去才扫，回来顺手把缺图名单也刷新一遍
   /// ——体检里换封面会删掉旧文件，理论上不该制造缺图，但别赌。
   Future<void> _openCoverCheck() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const CoverCheckPage()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const CoverCheckPage()));
     _refreshMissingCover();
   }
 
@@ -127,7 +136,10 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       );
       await _refreshBackup();
       if (!mounted) return;
-      showSnack(context, '已备份到 ' + (r.where ?? '') + '（' + fmtSize(r.bytes) + '）');
+      showSnack(
+        context,
+        '已备份到 ' + (r.where ?? '') + '（' + fmtSize(r.bytes) + '）',
+      );
     } else {
       showSnack(context, '备份失败：' + (r.error ?? '未知原因'));
     }
@@ -203,12 +215,11 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       setState(() => _busy = false);
       final missing = result.missingImages.length;
       showSnack(
-          context,
-          missing == 0
-              ? '导入完成，已换成备份里的数据'
-              : '导入完成，但有 ' +
-                  missing.toString() +
-                  ' 张配图备份里没带上，这些菜会按「没有封面」显示');
+        context,
+        missing == 0
+            ? '导入完成，已换成备份里的数据'
+            : '导入完成，但有 ' + missing.toString() + ' 张配图备份里没带上，这些菜会按「没有封面」显示',
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -225,8 +236,14 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         title: const Text('重置为示例菜谱？'),
         content: const Text('会删掉现有全部菜谱、记录、采购清单和图片文件。'),
         actions: [
-          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('重置')),
+          AppTextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          AppFilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('重置'),
+          ),
         ],
       ),
     );
@@ -248,8 +265,14 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         title: const Text('清空全部数据？'),
         content: const Text('菜谱、做菜记录、采购清单都会被删除，图片文件也会清掉。'),
         actions: [
-          AppTextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-          AppFilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('清空')),
+          AppTextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          AppFilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('清空'),
+          ),
         ],
       ),
     );
@@ -275,6 +298,10 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                 AppListTile(
                   leading: const Icon(Icons.history),
                   title: const Text('备份到 Download'),
+                  // 1.9.74：副标题只留"上次什么时候备的"。原来这里还接了一句
+                  // 「下载/recipe_book_backup 里暂无文件」，两行塞不下——135%
+                  // 下第一行自己就折成两行，第二句被 maxLines:2 整条吃掉，
+                  // 屏幕上只剩「上次 …，每 7 天 / 自动一次」。文件数挪到卡片下面。
                   subtitle: Text(_backupSubtitle()),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy || _backupBusy ? null : _backupNow,
@@ -305,13 +332,17 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                 ),
                 const M3EDivider(),
                 AppListTile(
-                  leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
+                  leading: Icon(
+                    Icons.delete_forever_outlined,
+                    color: scheme.error,
+                  ),
                   title: Text('清空全部数据', style: TextStyle(color: scheme.error)),
                   onTap: _busy ? null : _wipe,
                 ),
               ],
             ),
           ),
+          if (_backupNote().isNotEmpty) AppNote(_backupNote()),
           const SizedBox(height: 12),
           if (_missingCover.isNotEmpty)
             AppCard(
