@@ -291,7 +291,6 @@ class _ShoppingPageState extends State<ShoppingPage> {
   /// （点一道进菜谱），再往下嵌一层清单（清单 x/y + 加一项 + 分组料）。
   Widget _billCard(BuildContext context, List<ShoppingRow> shop) {
     final scheme = Theme.of(context).colorScheme;
-    final done = shop.where((s) => s.checked).length;
     return StreamBuilder<List<PlanDish>>(
       stream: _plan,
       builder: (context, snap) {
@@ -412,11 +411,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             '清单',
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            done.toString() + ' / ' + shop.length.toString(),
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
+                          // 1.9.70：进度只在常驻底栏说一次（「已买 2 / 16」）。
+                          // 这里原来又写一遍同样的分数，滑到顶部时同一屏两个
+                          // 2 / 16，一个还随滚动消失。
                           const Spacer(),
                           AppTextButton.icon(
                             onPressed: _addItem,
@@ -577,10 +574,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     children: [
                       Text(
                         s.name,
+                        // 1.9.70：以前已勾的行把名字写到 `outline` 上——正是
+                        // 1.9.68 那条"outline 只画线、只画图标"要挡的写法，
+                        // 深色 135% 下名字几乎消失，可同一行的份量和铅笔还是
+                        // 正常灰，一半淡一半亮。现在整行同一个灰，靠删除线 +
+                        // 焦糖勾选框说"这条买了"。
                         style: s.checked
                             ? TextStyle(
                                 decoration: TextDecoration.lineThrough,
-                                color: scheme.outline,
+                                color: scheme.onSurfaceVariant,
                               )
                             : null,
                       ),
