@@ -110,11 +110,13 @@ class DishGlyph extends StatelessWidget {
     final tone = _toneOf(cuisine);
     final dark = scheme.brightness == Brightness.dark;
     final neutral = !_tones.containsKey(cuisine.trim());
+    // 1.9.84 首拍：明度 .12 压在 `#14100C` 上只剩"比卡片更黑的块"，看着像图没加载
+    // 出来而不是有意留白。抬到 .17、饱和 .34——色相才浮得出来，又没到"贴纸"。
     return HSLColor.fromAHSL(
       1,
       tone.$1,
-      neutral ? 0.06 : (dark ? 0.30 : 0.18),
-      dark ? 0.12 : 0.93,
+      neutral ? 0.06 : (dark ? 0.34 : 0.18),
+      dark ? 0.17 : 0.93,
     ).toColor();
   }
 

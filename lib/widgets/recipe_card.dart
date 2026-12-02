@@ -169,20 +169,26 @@ class DishPlaceholderCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              children: [
-                // 手机宽度下就是标准 16:9（390 宽 → 219）；但桌面 / 平板铺满
-                // 1440 会算出 810 高，一张纯色卡把首屏吃干净、列表一条都露不出来
-                // （ui_1957 / ui_1958 实测就是这么红的）。所以高度封顶 220：
-                // 一整块色没有"裁切"问题，宽了就成一条色带，版面照样稳。
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final h = (box.maxWidth * 9 / 16).clamp(0.0, 220.0);
-                    return SizedBox(
-                      key: const ValueKey<String>('placeholder-cover'),
-                      width: box.maxWidth,
-                      height: h,
-                      child: Container(
+            // 手机宽度下就是标准 16:9（390 宽 → 219）；但桌面 / 平板铺满
+            // 1440 会算出 810 高，一张纯色卡把首屏吃干净、列表一条都露不出来
+            // （ui_1957 / ui_1958 实测就是这么红的）。所以高度封顶 220：
+            // 一整块色没有"裁切"问题，宽了就成一条色带，版面照样稳。
+            //
+            // 角标和「还没拍照片」必须**长在色块里**：外面再套一层 Stack 时，
+            // 两个 Positioned 会把 Stack 撑得比色块高一截，字就掉到卡片底面上去了
+            // （1.9.84 首拍就是"标签浮在色块下方一条浅色带上"）。StackFit.expand
+            // 让它们永远贴着实色边缘。
+            LayoutBuilder(
+              builder: (context, box) {
+                final h = (box.maxWidth * 9 / 16).clamp(0.0, 220.0);
+                return SizedBox(
+                  key: const ValueKey<String>('placeholder-cover'),
+                  width: box.maxWidth,
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Container(
                         color: DishGlyph.fillOf(scheme, recipe.cuisine),
                         alignment: Alignment.center,
                         // 水印不是信息：首字在行首那枚章里已经有了，这里只当纹理。
@@ -200,31 +206,34 @@ class DishPlaceholderCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    );
-                  },
-                ),
-                if (chip != null)
-                  Positioned(
-                    top: AppSpace.sm + 2,
-                    right: AppSpace.sm + 2,
-                    child: CoverBadge(text: chip, highlight: recipe.cookCount > 0),
+                      if (chip != null)
+                        Positioned(
+                          top: AppSpace.sm + 2,
+                          right: AppSpace.sm + 2,
+                          child: CoverBadge(
+                            text: chip,
+                            highlight: recipe.cookCount > 0,
+                          ),
+                        ),
+                      // 这枚只说一件事：这道菜还差一张照片。不用焦糖——焦糖只给
+                      // "要你按的那一个"，这里没有动作。
+                      Positioned(
+                        left: AppSpace.md,
+                        bottom: AppSpace.sm + 2,
+                        child: Text(
+                          '还没拍照片',
+                          style: TextStyle(
+                            fontSize: AppType.label,
+                            height: 1.2,
+                            letterSpacing: 0.2,
+                            color: scheme.onSurface.withValues(alpha: 0.62),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                // 右上角这枚只说一件事：这道菜还差一张照片。不用焦糖——焦糖只给
-                // "要你按的那一个"，这里没有动作。
-                Positioned(
-                  left: AppSpace.md,
-                  bottom: AppSpace.sm + 2,
-                  child: Text(
-                    '还没拍照片',
-                    style: TextStyle(
-                      fontSize: AppType.label,
-                      height: 1.2,
-                      letterSpacing: 0.2,
-                      color: scheme.onSurface.withValues(alpha: 0.55),
-                    ),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
