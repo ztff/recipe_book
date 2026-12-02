@@ -2461,3 +2461,28 @@ myMusic 那套「内容定色」我们搬不动（没有封面就没有色可定
 现在深色 `.20 / 饱和 .36`、浅色 `.87 / 饱和 .30`，色相仍共用 `_tones`。
 另外补了一条几何测试：色块和「还没拍照片」的 rect 必须包含关系（标签底边离色块底至少 4），
 顺手把角标和标签改成 `StackFit.expand` 内的 `Positioned`，不再靠外层 Stack 撑尺寸。
+
+## 53. 1.9.84 出包：不是"网断了"，是那条到 Google 的连接挂住了
+
+`flutter build apk --release --target-platform android-arm64` 一直停在 `assembleRelease`，
+daemon 的 `Build operations` 线程卡在 TLS `socketRead`，CPU 不涨、`caches/modules-2` 不写。
+先验证网络本身：`dl.google.com` / `repo.maven.apache.org` / `maven.aliyun.com` 的 HEAD
+分别 549ms / 887ms / 65ms，全是 200——通，只是 Gradle 那条连接建完就再也不回字节。
+
+- 证据：`jstack` 里 `DownloadAction.execute` → `SocketInputStream.read`；`Get-NetTCPConnection`
+  显示 daemon 对 `142.250.69.187:443` 挂着一条 ESTABLISHED，创建时间就是卡住的时刻。
+- 第二个坑：真正缺的那个包不在 maven，而在 Flutter 的引擎仓库
+  （`storage.googleapis.com/download.flutter.io/...arm64_v8a_release...jar`，43MB）。
+  `-Pinfo` 日志才看得见这行；`FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`
+  一设，8MB/0.8s 就下来了。
+- maven 侧用本机 init 脚本（`GRADLE_USER_HOME/init.d/aliyun-mirror.gradle`）把阿里云三条
+  前置：关键是**重排而不是追加**——只追加的话 `google()` 还在前面，照样先撞墙；而往
+  `allprojects` 加仓库会被 `PREFER_SETTINGS` 直接判死（"repository 'maven' was added by
+  settings file"）。所以只动 `pluginManagement` / `dependencyResolutionManagement` 的列表。
+- 仓库里的 `android/settings.gradle.kts`、`android/build.gradle.kts` **没有改**：镜像属于这台
+  机器的事，不该进仓库。构建环境另外加了 HTTP 超时（连接 30s / 读 60s / 重试 3 次），
+  坏连接会快速失败并报出 URL，而不是永久挂着。
+
+出包结果：`我的食谱-1.9.84-M3E测试包-arm64.apk`，56976679 B，versionCode 159，
+V2 证书 SHA-256 仍是 `949631304862ef19…13738d`（与 1.9.77–1.9.83 同一张）。
+`flutter build` 全程 84s（含换镜像），18 页巡检见 `D:\toolchains\sweep135\1.9.84\`。
