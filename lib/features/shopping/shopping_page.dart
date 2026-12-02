@@ -1,6 +1,7 @@
 import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
+import '../../core/design_tokens.dart';
 import '../../core/theme.dart';
 import '../../core/units.dart';
 import '../../data/db.dart';
@@ -337,8 +338,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           const Spacer(),
                           Text(
                             _planOpen ? '收起' : '展开',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                                fontSize: AppType.caption,
+                                height: 1.3,
+                                color: scheme.onSurfaceVariant,
+                              ),
                           ),
                           Icon(
                             _planOpen ? Icons.expand_less : Icons.expand_more,
@@ -354,8 +358,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             names,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                                fontSize: AppType.caption,
+                                height: 1.3,
+                                color: scheme.onSurfaceVariant,
+                              ),
                           ),
                         ),
                     ],
@@ -384,8 +391,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           ),
                           Text(
                             d.servings.toString() + ' 人份',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                                fontSize: AppType.caption,
+                                height: 1.3,
+                                color: scheme.onSurfaceVariant,
+                              ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
@@ -487,8 +497,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   items.where((s) => s.checked).length.toString() +
                       '/' +
                       items.length.toString(),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                        fontSize: AppType.caption,
+                        height: 1.3,
+                        color: scheme.onSurfaceVariant,
+                      ),
                 ),
                 if (doneAll) ...[
                   const SizedBox(width: 6),
@@ -498,6 +511,17 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ],
+                // 1.9.72：整组可点这件事，原来只有读屏知道。补一个小字动作在行尾，
+                // 点它和点整行是同一件事（这行本来就是 AppTappable）。
+                const Spacer(),
+                Text(
+                  doneAll ? '取消' : '全勾',
+                  style: TextStyle(
+                    fontSize: AppType.caption,
+                    height: 1.2,
+                    color: scheme.onSurface,
+                  ),
+                ),
               ],
             ),
           ),
@@ -601,7 +625,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     padding: const EdgeInsets.only(left: 8, right: 2),
                     child: Text(
                       qty,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      // 1.9.72：份量是这页真正要读的数，原来跟 labelMedium（12）
+                      // 走，比组名小两档。收到 13，和页内其他小字同档。
+                      style: TextStyle(
+                        fontSize: AppType.caption,
+                        height: 1.3,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
