@@ -270,6 +270,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                           ),
                           // 没图的时候给一条能点的路，别让用户只能进编辑页
                           // （1.9.49）。有图就不出现，免得每次开菜谱都多一行。
+                          // 1.9.80：颜色从焦糖改墨灰——底下「开始烹饪」才是这屏
+                          // 唯一的焦糖，这里只是"顺手补一下"。
                           if (!hasImage) ...[
                             const SizedBox(height: AppSpace.xs),
                             AppTextButton.icon(
@@ -280,6 +282,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                               ),
                               label: const Text('补一张封面'),
                               height: 32,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ],
                         ],

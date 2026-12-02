@@ -76,7 +76,7 @@ class _StatsPageState extends State<StatsPage> {
             _emptyGuide(
               context,
               title: '还没有菜谱',
-              body: '记下第一道菜，做完一次之后这里就开始有数：'
+              body: '记下第一道菜，做完一次就有数：\n'
                   '做过几次、平均几分、最常做的是哪道。',
               action: '记第一道菜',
               onPressed: requestRecipesTab,
@@ -87,10 +87,11 @@ class _StatsPageState extends State<StatsPage> {
             _emptyGuide(
               context,
               title: '还没有做过菜',
-              body: '这本已经记了 ' +
-                  s.totalRecipes.toString() +
-                  ' 道。挑一道做完，这里就开始有数：做过几次、'
-                      '平均几分、最常做的是哪道。',
+              // 1.9.80：两句各占一行。写成一句 30 字时，135% 下折在
+              // 「平 / 均」中间，把"平均几分"劈成两行——中文没有词边界，
+              // 靠运气断不可控，这里直接按句子给硬换行。
+              body: '挑一道做完，这里就会记下：\n'
+                  '做过几次、平均几分、最常做的是哪道。',
               action: '去做第一道菜',
               onPressed: requestPickTab,
             ),
