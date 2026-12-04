@@ -232,16 +232,21 @@ List<Widget> stepTiles(BuildContext context, RecipeDetail d) {
             // 1.8.90：编号从"焦糖色实心圆"改成"灰数字 + 固定宽度"。
             // 实心圆一屏出现七八个，就成了背景里的色块；编号的作用只是
             // 让人数到第几步，不需要被看见。
+            //
+            // 1.9.87：编号的行盒必须和正文首行**等高**，否则字小的那个会
+            // 顶到上面去（原来两边各写 height: 1.55，11.5 与 15 的行盒差
+            // 7px，数字看着像浮在段落上沿）。这里按正文行盒反算倍数，
+            // 行盒同高之后基线只差不到 1px。
             SizedBox(
               width: 20,
               child: Text(
                 (i + 1).toString(),
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  fontSize: AppType.label,
-                  height: 1.55,
+                  fontSize: AppType.caption,
+                  height: AppType.body * AppType.stepHeight / AppType.caption,
                   fontWeight: FontWeight.w500,
-                  letterSpacing: 0.6,
+                  letterSpacing: 0.4,
                   color: scheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -374,7 +379,7 @@ class _StepTextState extends State<_StepText> {
     final scheme = Theme.of(context).colorScheme;
     final style = TextStyle(
       fontSize: AppType.body,
-      height: AppType.bodyHeight,
+      height: AppType.stepHeight,
       color: scheme.onSurface,
     );
     return LayoutBuilder(
@@ -400,7 +405,9 @@ class _StepTextState extends State<_StepText> {
                 onTap: () => setState(() => _open = !_open),
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  // 1.9.87：6 → 8。行盒从 23.25 抬到 24（15×1.62 取整）之后，6 看着贴着
+                  // 最后一行；8 才和行距同一个呼吸。
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     _open ? '收起' : '展开全文',
                     style: TextStyle(
@@ -418,3 +425,4 @@ class _StepTextState extends State<_StepText> {
     );
   }
 }
+

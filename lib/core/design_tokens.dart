@@ -123,6 +123,13 @@ abstract final class AppType {
 
   static const double titleHeight = 1.3;
   static const double bodyHeight = 1.55;
+
+  /// 步骤正文的行高（1.9.87）。
+  ///
+  /// 比 [bodyHeight] 松一档：步骤是一串连续动作句，读的时候眼睛要"顺着往下
+  /// 走"，1.55 在 15sp 上是 23.25 的行盒，两行之间离得太近。只给步骤用，
+  /// 别拿它替换 bodyHeight——用料表、说明段这些短句段落松了会散。
+  static const double stepHeight = 1.62;
 }
 
 /// 主题开关：1.7.39 期间保留一键退回旧观感的能力。
