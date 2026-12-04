@@ -30,6 +30,15 @@ abstract final class AppMotion {
   /// 状态切换曲线：两头都缓，选中/取消选中用它。
   static const Curve emphasize = Curves.easeInOutCubic;
 
+  /// 位移曲线：元素"落位"的那一段（M3 emphasized decelerate）。
+  ///
+  /// 和 [standard] 的差别全在收尾：easeOutCubic 到 80% 就把位移走完了，
+  /// 最后 20% 几乎是"停住等透明度"，看起来是先卡一下再显影。
+  /// `Cubic(0.05, 0.7, 0.1, 1.0)` 前段更急、尾巴更长，位移和透明度
+  /// 几乎同时收住，落位干净。1.9.86 起进场改用它，[standard] 仍留给
+  /// 不涉及位移的淡入淡出。
+  static const Curve slide = Cubic(0.05, 0.7, 0.1, 1.0);
+
   /// 按钮按下缩到 0.97。再小会有"陷进屏幕"的错觉。
   static const double pressScale = 0.97;
 
