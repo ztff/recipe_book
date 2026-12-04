@@ -14,7 +14,6 @@ import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/paths.dart';
 import 'package:recipe_book/core/theme.dart';
 import 'package:recipe_book/data/db.dart';
-import 'package:recipe_book/data/db_holder.dart';
 import 'package:recipe_book/features/recipes/lan_share_sheet.dart';
 import 'package:recipe_book/features/settings/data_settings_page.dart';
 import 'package:recipe_book/main.dart' as app;

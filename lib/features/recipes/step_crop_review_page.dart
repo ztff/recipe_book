@@ -165,10 +165,13 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 1.9.90：这页一屏能同时出现「封面」「第 N 步」两列标签、
+                  // 一列「调整」和右上「完成」，全都焦糖时"要你按的那一个"就没了。
+                  // 标签退回次级墨；焦糖只留给「完成」。
                   Text(
                     '封面',
                     style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: scheme.primary),
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 4),
                   // 1.9.82：这行从 12 号升到 13 号以后，34 个字在 135% 下要 4 行，
@@ -190,6 +193,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
             const SizedBox(width: 8),
             AppTextButton(
               onPressed: _busy ? null : _adjustCover,
+              color: scheme.onSurface,
               child: Text(name == null ? '框选' : '调整'),
             ),
           ],
@@ -334,7 +338,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                               Text(
                                 '第 ' + (idx + 1).toString() + ' 步',
                                 style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(color: scheme.primary),
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -357,6 +361,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                           children: [
                             AppTextButton(
                               onPressed: _busy ? null : () => _adjust(idx),
+                              color: scheme.onSurface,
                               child: Text(name == null ? '框选' : '调整'),
                             ),
                           ],
