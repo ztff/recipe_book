@@ -198,7 +198,7 @@ void main() {
       await tester.tap(find.text('红烧排骨'));
       await tester.pump();
       // 一级页底部数字 + 顶部菜名条：两边都要看得见这道菜
-      expect(find.text('已选 1 道 · 共 2 人份'), findsOneWidget);
+      expect(find.text('本单 1 道 · 共 2 人份'), findsOneWidget);
       expect(find.text('红烧排骨 · 2 人份'), findsOneWidget);
 
       await tester.tap(find.text('追加'));
@@ -209,8 +209,8 @@ void main() {
       expect(db.shoppingItems().isNotEmpty, isTrue);
 
       // 追加完已选要清掉，否则再点一次会把这批菜再加一遍、量直接翻倍
-      expect(find.text('已选 1 道 · 共 2 人份'), findsNothing);
-      expect(find.text('还没选菜'), findsOneWidget);
+      expect(find.text('本单 1 道 · 共 2 人份'), findsNothing);
+      expect(find.text('本单还没挑'), findsOneWidget);
     });
 
     testWidgets('选了「4 人份」再点菜，选中的菜直接按 4 人份算', (tester) async {
@@ -240,7 +240,7 @@ void main() {
 
       await tester.tap(find.text('红烧排骨'));
       await tester.pump();
-      expect(find.text('已选 1 道 · 共 4 人份'), findsOneWidget);
+      expect(find.text('本单 1 道 · 共 4 人份'), findsOneWidget);
     });
 
     testWidgets('窄屏 + 大字号：按人数那行和卡片都不溢出', (tester) async {
@@ -308,3 +308,4 @@ void main() {
     });
   });
 }
+

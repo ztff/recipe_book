@@ -105,6 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('红烧排骨'));
     await tester.pumpAndSettle();
-    expect(find.text('已选 1 道 · 共 4 人份'), findsOneWidget);
+    expect(find.text('本单 1 道 · 共 4 人份'), findsOneWidget);
   });
 }
+

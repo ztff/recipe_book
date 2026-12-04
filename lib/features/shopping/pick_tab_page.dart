@@ -240,9 +240,15 @@ class _PickTabPageState extends State<PickTabPage> {
                 children: [
                   Expanded(
                     child: Text(
+                      // 1.9.91：这里原来写「还没选菜 / 已选 N 道」，而顶部胶囊
+                      // 写的是「清单 2/16」——两个数一个叫清单一个叫已选，
+                      // 读起来像同一件事的两个答案。现在底栏一律说「本单」
+                      // （这一单要加的菜），「清单」只留给顶部那条料单进度；
+                      // 清单页的卡头用的也是「本单 N 道 · 共 M 人份」，
+                      // 选完提交过去，同一个说法接着用。
                       _servings.isEmpty
-                          ? '还没选菜'
-                          : '已选 ' +
+                          ? '本单还没挑'
+                          : '本单 ' +
                                 _servings.length.toString() +
                                 ' 道 · 共 ' +
                                 _totalServings.toString() +
@@ -469,7 +475,10 @@ class _PickTabPageState extends State<PickTabPage> {
           Padding(
             padding: const EdgeInsets.only(right: 6, top: 4),
             child: Text(
-              '已选',
+              // 1.9.91：和底栏、清单页卡头同一个名字。原来这里写「已选」，
+              // 底栏写「已选 N 道」，顶部胶囊写「清单 x/y」——同一批菜有三个
+              // 叫法，读者得自己对。
+              '本单',
               style: Theme.of(context).textTheme.labelSmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
