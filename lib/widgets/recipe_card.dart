@@ -150,11 +150,15 @@ class DishPlaceholderCard extends StatelessWidget {
     required this.recipe,
     required this.onTap,
     this.onLongPress,
+    this.onAddPhoto,
   });
 
   final RecipeRow recipe;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+
+  /// 就地补图（1.9.88）。传 null 时色卡退回 1.9.84 的纯标签形态。
+  final VoidCallback? onAddPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -215,21 +219,36 @@ class DishPlaceholderCard extends StatelessWidget {
                             highlight: recipe.cookCount > 0,
                           ),
                         ),
-                      // 这枚只说一件事：这道菜还差一张照片。不用焦糖——焦糖只给
-                      // "要你按的那一个"，这里没有动作。
-                      Positioned(
-                        left: AppSpace.md,
-                        bottom: AppSpace.sm + 2,
-                        child: Text(
-                          '还没拍照片',
-                          style: TextStyle(
-                            fontSize: AppType.label,
-                            height: 1.2,
-                            letterSpacing: 0.2,
-                            color: scheme.onSurface.withValues(alpha: 0.62),
+                      // 1.9.84 这里只有一行「还没拍照片」：它说清了缺什么，但那四个
+                      // 字是死的——想补图得点开菜谱，再点标题下面那行「补一张封面」，
+                      // 从首页走到快门要四次点击。这张色卡本身就是"这道菜还没照片"
+                      // 的那块空位（A4 的意义），空位上就该有快门（1.9.88）。
+                      //
+                      // 不做实心按钮：这一屏"要你按的那一个"是今日卡上的动作，
+                      // 这里只给一圈极淡的描边，按下去才有状态层。也不用焦糖。
+                      if (onAddPhoto != null)
+                        Positioned(
+                          left: AppSpace.md,
+                          bottom: AppSpace.sm + 2,
+                          child: _PhotoInvite(
+                            onTap: onAddPhoto!,
+                            scheme: scheme,
+                          ),
+                        )
+                      else
+                        Positioned(
+                          left: AppSpace.md,
+                          bottom: AppSpace.sm + 2,
+                          child: Text(
+                            '还没拍照片',
+                            style: TextStyle(
+                              fontSize: AppType.label,
+                              height: 1.2,
+                              letterSpacing: 0.2,
+                              color: scheme.onSurface.withValues(alpha: 0.62),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 );
@@ -283,6 +302,57 @@ class DishPlaceholderCard extends StatelessWidget {
     final t = name.trim();
     if (t.isEmpty) return '·';
     return String.fromCharCode(t.runes.first);
+  }
+}
+
+/// 色卡左下角那枚「拍一张」（1.9.88）。
+///
+/// 为什么是描边胶囊而不是文字：1.9.84 那行「还没拍照片」是陈述句，用户读完
+/// 只会去找"哪里能补"。给它一圈 1px 描边，它就从"说明"变成"这儿能按"，
+/// 而不用占掉焦糖——这一屏的主动作还在今日卡上。
+///
+/// 为什么不用 [AppPill]：那个是"选中/未选中"的切换语言（无底、选中才实心），
+/// 这里是一次性的动作，描边更接近 M3E 的 assist 形态，也不会被读成"已经选过了"。
+///
+/// 高度不写死：135% 字号下 13 会变成 17.55，写死 32 就压字；靠上下 6 的
+/// 内距自己长到 33 左右，字再大一档也不会切。
+class _PhotoInvite extends StatelessWidget {
+  const _PhotoInvite({required this.onTap, required this.scheme});
+
+  final VoidCallback onTap;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppTappable(
+      key: const ValueKey<String>('placeholder-photo-invite'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      // 读屏听到的是动作，不是那句"还没拍照片"
+      semanticLabel: '拍一张照片',
+      semanticButton: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(
+            color: scheme.onSurface.withValues(alpha: 0.22),
+            width: 1,
+          ),
+        ),
+        child: Text(
+          '拍一张',
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: AppType.caption,
+            height: 1.2,
+            letterSpacing: 0.2,
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurface.withValues(alpha: 0.82),
+          ),
+        ),
+      ),
+    );
   }
 }
 

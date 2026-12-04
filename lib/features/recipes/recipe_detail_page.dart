@@ -30,7 +30,6 @@ import '../../widgets/app_chips.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
-import '../../widgets/cover_actions.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/staggered_enter.dart';
 
@@ -127,32 +126,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   /// 以前补封面只有一条路：进编辑页 → 点封面。详情页本身是最容易发现
   /// "这道菜没图"的地方，却什么都不能做——1.9.48 在「封面缺失」页给到动作，
   /// 这一版把它补到用户真正停下来的这一页。有图时这枚按钮不出现。
+  ///
+  /// 1.9.88：链路收进 [addCoverInline]，这里只剩"补完刷新"。
   Future<void> _fixCover() async {
-    final action = await showCoverActions(
-      context,
-      allowCamera: Platform.isAndroid || Platform.isIOS,
-      // 没有图可移除
-      hasImage: false,
-    );
-    if (action == null || !mounted) return;
-    if (action == CoverAction.remove) return;
-
-    final name = await pickAndCropCover(
-      context,
-      camera: action == CoverAction.camera,
-    );
-    if (!mounted || name == null) return;
-    // 空串 = 裁剪页点了「不要这张」：本来就没图，当作取消
-    if (name.isEmpty) return;
-
-    try {
-      appDb.setRecipeCover(widget.recipeId, name);
-    } catch (_) {
-      if (mounted) appSnack('封面没存上，再试一次', context: context);
-      return;
-    }
-    _reload();
-    if (mounted) appSnack('封面补上了', context: context);
+    final ok = await addCoverInline(context, widget.recipeId);
+    if (ok && mounted) _reload();
   }
 
   Future<void> _delete() async {

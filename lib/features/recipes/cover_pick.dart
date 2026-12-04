@@ -11,7 +11,44 @@ import '../../core/pick_image.dart';
 import '../../core/screenshot_guess.dart';
 import '../../data/image_store.dart';
 import '../../widgets/cover_actions.dart';
+import '../../widgets/app_feedback.dart';
+import '../../data/db_holder.dart';
 import 'step_crop_page.dart';
+
+/// 从一个「本来就没有封面」的空位直接补一张，返回写库成功没有。
+///
+/// 这条链 1.9.48 在「封面缺失」页、1.9.49 在详情页各写了一份：弹菜单 → 选图 →
+/// 裁成 16:9 → 写回 → 提示一句。1.9.88 要让首页那块色卡也能就地补图，第三份
+/// 就没必要了——三处各自处理"库写失败"最容易长歪，收成一处之后，调用方只负责
+/// 刷新自己那一屏。
+///
+/// 只在「没有封面」的入口用：不给「移除图片」，也不接 [pickAndCropCover] 的
+/// `''`（裁剪页点了「不要这张」）——本来就没图，空串按取消处理。
+Future<bool> addCoverInline(BuildContext context, int recipeId) async {
+  final action = await showCoverActions(
+    context,
+    allowCamera: Platform.isAndroid || Platform.isIOS,
+    hasImage: false,
+  );
+  if (action == null || !context.mounted) return false;
+  if (action == CoverAction.remove) return false;
+
+  final name = await pickAndCropCover(
+    context,
+    camera: action == CoverAction.camera,
+  );
+  if (!context.mounted || name == null) return false;
+  if (name.isEmpty) return false;
+
+  try {
+    appDb.setRecipeCover(recipeId, name);
+  } catch (_) {
+    if (context.mounted) appSnack('封面没存上，再试一次', context: context);
+    return false;
+  }
+  if (context.mounted) appSnack('封面补上了', context: context);
+  return true;
+}
 
 /// 选一张图、裁成封面，返回落盘后的文件名（1.9.48 从编辑页抽出来）。
 ///

@@ -13,6 +13,7 @@ import '../../widgets/today_card.dart';
 import '../cook/cook_mode_page.dart';
 import '../shopping/shopping_actions.dart';
 import 'card_actions.dart';
+import 'cover_pick.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_edit_page.dart';
 import 'today_pick.dart';
@@ -617,6 +618,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
                                 recipe: r,
                                 onTap: onTap,
                                 onLongPress: onLong,
+                                // 1.9.88：色卡上就地补图。补完 setState 一次，
+                                // `placeholderIndexFor` 会把这屏的主角让给下一道
+                                // 没图的菜，这张卡自己长成真封面（Hero 也会跟着换）。
+                                onAddPhoto: () async {
+                                  final ok = await addCoverInline(context, r.id);
+                                  if (ok && mounted) setState(() {});
+                                },
                               )
                             : isRow
                             ? RecipeListRow(
