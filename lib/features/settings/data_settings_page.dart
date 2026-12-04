@@ -26,7 +26,15 @@ import '../../widgets/app_bars.dart';
 
 /// 数据与备份：备份、导出、导入、恢复示例、清空。
 class DataSettingsPage extends StatefulWidget {
-  const DataSettingsPage({super.key});
+  const DataSettingsPage({super.key, this.openLanReceive = false});
+
+  /// 从「发给附近设备」的空态跳过来时置 true（1.9.89）。
+  ///
+  /// 那条空态说明的是"发送方找不到对方"，按钮却落在**本机**的接收开关上——
+  /// 这不是同一个方向。所以这里给的是"反过来发"的备用路线：把本机变成
+  /// 接收端，让另一台发过来。开关由这次点击直接打开（用户按的就是"去打开接收"），
+  /// 面板上的说明和跳过来之后的提示条都写清了这一点。
+  final bool openLanReceive;
 
   @override
   State<DataSettingsPage> createState() => _DataSettingsPageState();
@@ -38,6 +46,10 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   String? _lastBackup;
   List<BackupItem> _backupFiles = const [];
 
+  /// 「接收附近设备发来的菜谱」那张卡。从空态跳过来时要滚到它，
+  /// 不然页面停在这一屏最上面，用户还得自己往下翻一屏。
+  final GlobalKey _lanCardKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +58,28 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     detectDeviceName().then((n) {
       if (mounted) setState(() => _deviceName = n);
     });
+    if (widget.openLanReceive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealLanReceive());
+    }
+  }
+
+  /// 打开接收并滚到那张卡（1.9.89）。已经在接收就只滚过去、不重复提示。
+  Future<void> _revealLanReceive() async {
+    if (!mounted) return;
+    final s = appSettings.value;
+    final wasOn = s.lanReceive;
+    if (!wasOn) updateSettings(s.copyWith(lanReceive: true));
+    final ctx = _lanCardKey.currentContext;
+    if (ctx != null) {
+      await Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+        alignment: 0.5,
+      );
+    }
+    if (!mounted) return;
+    showSnack(context, wasOn ? '这台已经在接收了' : '已打开接收：让另一台发过来试试');
   }
 
   String _deviceName = '';
@@ -370,6 +404,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
           ),
           const SizedBox(height: 12),
           AppCard(
+            key: _lanCardKey,
             color: scheme.surfaceContainerLow,
             child: ValueListenableBuilder<AppSettings>(
               valueListenable: appSettings,

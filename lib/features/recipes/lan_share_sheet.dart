@@ -1,8 +1,10 @@
 import '../../platform/material_bridge.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/lan_share.dart';
 import '../../data/lan_payload.dart';
 import '../../data/db_holder.dart';
+import '../settings/data_settings_page.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
@@ -55,6 +57,20 @@ class _LanShareSheetState extends State<_LanShareSheet> {
       _scanning = false;
       _devices = list;
     });
+  }
+
+  /// 空态里的「去打开接收」：收掉面板，跳到「数据与备份」并打开接收（1.9.89）。
+  ///
+  /// 先取到 navigator 再 pop：pop 之后 context 还在，但用 navigator 更稳——
+  /// 面板是被 pop 掉的那一层，不能拿它的 context 去 push 新页。
+  void _openReceive() {
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(
+      MaterialPageRoute(
+        builder: (_) => const DataSettingsPage(openLanReceive: true),
+      ),
+    );
   }
 
   Future<void> _send(FoundDevice d) async {
@@ -139,7 +155,15 @@ class _LanShareSheetState extends State<_LanShareSheet> {
                 ),
               )
             else if (_devices.isEmpty)
-              _EmptyBlock(onRetry: _scan)
+              // 1.9.89：本机接收关着时，空态多一条"反过来发"的出口。
+              ValueListenableBuilder<AppSettings>(
+                valueListenable: appSettings,
+                builder: (context, s, _) => LanEmptyBlock(
+                  onRetry: _scan,
+                  lanReceive: s.lanReceive,
+                  onOpenReceive: s.lanReceive ? null : _openReceive,
+                ),
+              )
             else
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 280),
@@ -209,14 +233,48 @@ class _DoneBlock extends StatelessWidget {
   }
 }
 
-class _EmptyBlock extends StatelessWidget {
-  const _EmptyBlock({required this.onRetry});
+/// 「没找到设备」这一块：四条排查 + 一条"反过来发"的出口（1.9.89）。
+///
+/// 1.9.59 把「接收附近设备」默认关掉之后，最常见的失败其实**不在这一屏**：
+/// 是对方那台没打开接收。以前这里只有四行字，用户读完还得自己去找设置在哪。
+///
+/// 但直接给一颗"去打开接收"会骗人——打开的是**本机**的接收，本机开了也不会
+/// 让对面出现。所以这颗按钮只在"本机接收还关着"时出现，配一行说明写明它是
+/// 反向路线：把本机变成接收端，让另一台发过来。本机已经在接收时它不出现，
+/// 那句话换成"这台在接收，问题多半在对面"。
+class LanEmptyBlock extends StatelessWidget {
+  const LanEmptyBlock({
+    super.key,
+    required this.onRetry,
+    required this.lanReceive,
+    this.onOpenReceive,
+  });
 
   final VoidCallback onRetry;
+
+  /// 本机是否已经在接收（`appSettings.value.lanReceive`）。
+  final bool lanReceive;
+
+  /// 跳去设置里打开接收；为 null 时（本机已开、或调用方不提供）按钮不出现。
+  final VoidCallback? onOpenReceive;
+
+  static const List<String> _checks = [
+    '两台设备连的是同一个 Wi-Fi（不是手机热点和 Wi-Fi 混着）',
+    '对方打开了「设置 → 数据与备份 → 接收附近设备发来的菜谱」',
+    '电脑上第一次开启时，Windows 防火墙要点「允许访问」',
+    '有些公共 Wi-Fi 会屏蔽设备之间互访，换成家里的路由试试',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final canOpen = onOpenReceive != null && !lanReceive;
+    // 三种状态三种话，别让"这台已经在接收"落到一台其实没开的机器上
+    final hint = lanReceive
+        ? '这台已经在接收，问题多半在对面那台。'
+        : canOpen
+        ? '实在找不到就反过来：在这台打开接收，让另一台发给你。'
+        : '接收开关在「设置 → 数据与备份」里，两边都可以开。';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -230,20 +288,41 @@ class _EmptyBlock extends StatelessWidget {
           const Text('没找到设备，检查这几点：'),
           const SizedBox(height: 8),
           Text(
-            '· 两台设备连的是同一个 Wi-Fi（不是手机热点和 Wi-Fi 混着）\n'
-            '· 对方打开了「设置 → 数据与备份 → 接收附近设备发来的菜谱」\n'
-            '· 电脑上第一次开启时，Windows 防火墙要点「允许访问」\n'
-            '· 有些公共 Wi-Fi 会屏蔽设备之间互访，换成家里的路由试试',
+            _checks.map((t) => '· ' + t).join('\n'),
             style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
           ),
           const SizedBox(height: 12),
+          Text(
+            hint,
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              height: 1.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 12),
+          // 两枚按钮在 135% 下会挤，用 Wrap 右对齐：放不下就换行，不截字
           Align(
             alignment: Alignment.centerRight,
-            child: AppFilledButton.icon(
-              tonal: true,
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('重新找'),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (canOpen)
+                  AppTextButton.icon(
+                    onPressed: onOpenReceive,
+                    icon: const Icon(Icons.wifi_tethering, size: 18),
+                    label: const Text('去打开接收'),
+                  ),
+                AppFilledButton.icon(
+                  tonal: true,
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('重新找'),
+                ),
+              ],
             ),
           ),
         ],
