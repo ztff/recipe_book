@@ -48,7 +48,7 @@ dependencies:
   lpinyin: ^2.0.3
   sqlite3: ^3.8.0
   package_info_plus: ^10.2.2
-  file_picker: ^13.3.2
+  file_picker: ^13.5.0
   url_launcher: ^6.3.1
   material_ui: ^1.11.1
   # 1.7.39 起全量换 Material 3 Expressive；1.7.40 起改为 vendor 在 third_party/（见其 VENDORED.md）
