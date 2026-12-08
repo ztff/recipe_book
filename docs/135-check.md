@@ -141,3 +141,38 @@ force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉
   再让脚本自己推两张夹具，顺序才稳定（竖版菜谱图后推 → 第 1 格；16:9 封面 → 第 2 格）
 - `Get-UiXml` 不认 `uiautomator dump` 的退出码：这台模拟上它成功也返回 1，只看 xml 里
   有没有 `<hierarchy>`
+### 1.9.93 起：第 16 页要看的第三件事——封面缩略图是不是一块纯色
+
+`16-检查配图` 除了「有没有…」「三处说明是不是同一个灰」，现在还要看**封面卡里的
+缩略图是不是真照片**：
+
+| 看到 | 含义 |
+| --- | --- |
+| 缩略图是番茄牛腩汤的成品照，下面三步都是「无图 / 框选」 | 正常。夹具顶部有图、文字里没有步骤配图 |
+| 缩略图是一块纯白（深色底上看是一块浅灰白） | `isBlankImage` 没生效，或夹具被换回纯文字版 |
+| 三步里有任一格出现图 | 夹具里混进了别的图，先清图库再推一次 |
+
+顶部提示这时应该是「只截到封面，步骤图没找到。想补哪一步就点「框选」。」
+——写成「这张图没截到配图」就说明 `kept` 又把封面漏掉了。
+
+夹具结构（`tool/fixtures/recipe-shot.png`，1080×2400）：顶部 0..640 是成品照，
+标题 660、副标题 730，1560 以下是留白。重画脚本不在仓库里
+（`D:\toolchains\preview\fx1993\draw-fixture.ps1`），改完直接覆盖仓库那张，
+跑 Stage 4 前记得先清图库，否则 photopicker 里第 1 格会被上一次的副本占掉。
+
+### 装包报「签名不一致」时，先看包名
+
+这台机器上 `flutter build apk` 的包名由 `RECIPE_TEST_APP=1` 决定。PowerShell 每次
+调用是新进程，变量不会留到下一次——漏设就会打出正式包名 `com.yg.recipe_book`，
+装到模拟器上撞见那里留着的旧正式包，报
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match`，而两边 APK 的 V2
+指纹其实完全一样，`apksigner verify` 也验得通。
+
+所以装包前先跑一句：
+
+```powershell
+& 'D:\toolchains\android-sdk\build-tools\37.0.0\aapt2.exe' dump badging `
+  build\app\outputs\flutter-apk\app-release.apk | Select-String '^package'
+```
+
+`name='com.yg.recipe_book.test'` 才对。

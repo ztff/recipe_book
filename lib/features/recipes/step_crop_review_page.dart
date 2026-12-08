@@ -248,7 +248,17 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final kept = _crops.where((c) => c != null).length;
+    final stepKept = _crops.where((c) => c != null).length;
+    // 封面单独算一张：只截到封面、步骤一张都没有，也是"截到了配图"（1.9.93）。
+    // 以前只数步骤，这种情形会写成「这张图没截到配图」，跟上面那张封面自相矛盾。
+    final coverKept =
+        widget.coverBox != null && widget.coverBox!.isNotEmpty && widget.coverBox![0] != null;
+    final kept = stepKept + (coverKept ? 1 : 0);
+    final hint = kept == 0
+        ? '这张图没截到配图，可以直接完成'
+        : (stepKept == 0
+            ? '只截到封面，步骤图没找到。想补哪一步就点「框选」。'
+            : '截了 ' + kept.toString() + ' 张。不满意就点「调整」，四条边都能拖。');
     return Scaffold(
       appBar: appTopBar(
         context,
@@ -268,9 +278,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
             color: scheme.surfaceContainerLow,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Text(
-              kept == 0
-                  ? '这张图没截到配图，可以直接完成'
-                  : '截了 ' + kept.toString() + ' 张。不满意就点「调整」，四条边都能拖。',
+              hint,
               style: TextStyle(
                 fontSize: AppType.caption,
                 height: 1.4,

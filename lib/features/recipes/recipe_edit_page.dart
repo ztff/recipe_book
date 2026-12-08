@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/constants.dart';
 import '../../core/dish_kind.dart';
 import '../../core/image_tool.dart';
+import '../../core/image_stats.dart';
 import '../../core/ocr.dart';
 import '../../core/ocr_progress.dart';
 import 'recipe_edit_widgets.dart';
@@ -425,6 +426,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
             crops[i] = reviewed[i];
           }
         }
+      } else {
+        // 纯文字长截图：字读到了、结构也认出来了，但一张能裁的图都没有。
+        // 以前这里一声不响地回编辑页，用户会以为"识别没成功"（1.9.93）。
+        _snack('菜谱填好了。这张图里没有能裁下来的配图，需要的话自己补一张');
       }
 
       // 直接覆盖表单，不再弹确认框；同时留一份快照给「撤销」。
@@ -582,6 +587,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       sourceHeight: sourceHeight,
     );
     if (!ok) return null;
+    // 1.9.93：自动框常框到长截图的留白，裁出来是纯色一块（第 16 页封面缩略图
+    // 是一块白就是这么来的）。纯色块不占图位，复核页显示「无图 / 框选」。
+    if (await isBlankImage(File(tmp))) {
+      deleteTempFile(tmp);
+      return null;
+    }
     final n = await shrinkToJpeg(tmp, finalPath);
     if (n == null) {
       // 转码失败就把 PNG 留下，图不能丢

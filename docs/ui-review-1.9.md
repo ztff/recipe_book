@@ -2934,3 +2934,81 @@ B6 是 §47.5 留的"暂时接受"：135% 下「数据库：/data/user/0/…」�
   两个标签各一枚且旧的「数据库：」「图片目录：」不再出现、不抛 overflow
 - 基线 544 → 549，`flutter analyze` 0 issue
 
+
+### 63. 裁出来的纯色块占着图位，比没图更让人以为坏了（1.9.93）
+
+1.9.92 第 16 页出图时就看见了：封面卡里是一块**纯白**缩略图，第 3 步也是。
+当时只说「记着，另一版的事」——因为那一版的巡检夹具本身就是纯文字长截图，
+顶部就是留白，`coverRect` 按「第一行文字上方」取，取到的当然是一片白。
+
+#### 63.1 为什么不能只在夹具上打补丁
+
+夹具补一张成品照，这一页就好看；但真机上「长截图最上面是状态栏 + 大片留白、
+第一行菜名在 600 多像素处」是常态，用户导入一张这样的图，照样会得到一块白封面。
+所以修在裁切那一头：**裁完先判这张图是不是纯色，是就当没裁到。**
+
+#### 63.2 `isBlankImage`
+
+`lib/core/image_stats.dart`，`Future<bool> isBlankImage(File f, {int maxStdDev = 10})`：
+
+- 不用 `decodeImageFromList`（整张解码，1080×2400 的 PNG 要 10MB 内存），
+  走 `ui.ImmutableBuffer.fromFilePath` + `ui.instantiateImageCodecWithSize`，
+  用 `TargetImageSize(width: 32)` 让引擎在解码阶段就缩到 32 宽；
+- 取 `toByteData(format: rawRgba)` 后按亮度 `0.299R + 0.587G + 0.114B` 算标准差，
+  跳过 alpha 为 0 的像素（透明按黑算会把「整张透明」算成纯黑，标准差 0，正好也判空）；
+- 读不出来（文件被删、格式坏）返回 **false**：宁可留一张难看的图，也不能因为统计
+  失败把用户的图丢掉。
+
+阈值 10 的来源：真照片哪怕是很淡的白瓷盘特写，32×32 下标准差也有几十；纯色块
+带 JPEG 噪声一般在 3 以内。
+
+#### 63.3 接进裁切流程
+
+`recipe_edit_page._saveStepCrop`：`cropRegionToFile` 成功之后、`shrinkToJpeg` 之前，
+先 `await isBlankImage(File(tmp))`；为真就 `deleteTempFile(tmp)` 并返回 `null`。
+返回 `null` 在上游本来就是「这一步没图」的语义，所以复核页那一格自动变成
+「无图 / 框选」，不用另加状态。
+
+#### 63.4 一张图都没裁到时，别一声不响
+
+同一次导入里 `crops` 全空、封面也没取到时，以前直接回编辑页，用户看到的是
+「识别完成但什么都没发生」。现在补一句 `_snack('菜谱填好了。这张图里没有能裁下来
+的配图，需要的话自己补一张')`——文字已经填进去了，说清楚缺的只是图。
+
+#### 63.5 提示语要说跟卡片一致的话
+
+第 16 页顶部那句以前只数步骤图：封面明明有图、三步都没框到时，写的还是
+「这张图没截到配图」，跟下面那张封面卡自相矛盾。现在 `kept = stepKept + coverKept`，
+三态：
+
+- 0 张 → 「这张图没截到配图，可以直接完成」
+- 只有封面 → 「只截到封面，步骤图没找到。想补哪一步就点「框选」。」
+- 有步骤图 → 「截了 N 张。不满意就点「调整」，四条边都能拖。」
+
+#### 63.6 夹具
+
+`tool/fixtures/recipe-shot.png` 改了两次：
+
+- 第一版把生成的成品照贴在顶部 0..640，文字整体平移 700 起——结果第 2、3 步被
+  顶出图片外，识别只剩一步（PowerShell 重画时 `$cover` 变量名撞上 `param` 里的
+  同名参数，踩了半小时，见下）；
+- 第二版改成整张重画：白底 1080×2400，贴图 0..640，标题 660、副标题 730，
+  1560 以下留白。文字上移是因为 700 起时封面框会多带 60px 白边，缩略图底部一条白带。
+
+#### 63.7 这一版最容易踩的坑：装包报签名不一致
+
+`flutter build apk` 复用了上一条命令的 shell 环境？不是——**PowerShell 每次调用是
+新进程，`$env:RECIPE_TEST_APP` 不会留**。漏了这一个变量，`applicationId` 就回落成
+正式包名 `com.yg.recipe_book`，装到模拟器上撞见那里留着的 1.9.60 正式包，
+报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match`——而两侧 APK 的
+V2 指纹其实一模一样（都是 94963130…e13738d），`apksigner verify` 也验得通，
+只有 `aapt2 dump badging` 才看得出包名根本不是 `.test`。
+
+排查顺序留给下一次：先 `aapt2 dump badging | Select-String '^package'`，再
+`dumpsys package <包名> | grep versionName`，最后才怀疑 keystore。
+
+#### 63.8 测试
+
+- `test/image_blank_test.dart` +5：纯白、纯黑、渐变、全透明、读不出来的文件。
+  造图用 `ui.PictureRecorder` + `toImage` + `toByteData(png)` 写临时文件
+- 基线 549 → 554，`flutter analyze` 0 issue
