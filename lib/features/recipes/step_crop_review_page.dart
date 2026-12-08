@@ -26,6 +26,7 @@ class StepCropReviewPage extends StatefulWidget {
     this.coverBox,
     this.coverRect,
     this.onCoverChanged,
+    this.onPickStepImage,
   });
 
   final File source;
@@ -49,6 +50,13 @@ class StepCropReviewPage extends StatefulWidget {
 
   /// 封面被换掉/去掉之后通知调用方（编辑页据此更新封面卡片）。
   final ValueChanged<String?>? onCoverChanged;
+
+  /// 从相册另选一张照片当某一步的配图，返回存好的文件名（1.9.94）。
+  ///
+  /// 和 [onRecrop] 的区别是：那个在这张长截图里重新框一块，这个换一张图。
+  /// 长截图里本来就没有某一步的图时（纯文字食谱、只截了封面），框十次也框
+  /// 不出来——以前这页只有「框选」，等于承诺了一个做不到的动作。
+  final Future<String?> Function()? onPickStepImage;
 
   @override
   State<StepCropReviewPage> createState() => _StepCropReviewPageState();
@@ -108,6 +116,29 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
           deleteImage(old);
         }
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 从相册另选一张照片，直接当这一步的配图（1.9.94）。
+  ///
+  /// 不做裁切：用户补的就是他想放的那张，再让他框一遍是加戏。存图交给调用方
+  /// （`pickAndStoreImage(forStep: true)`，等比缩到 kStepMaxSide 的 JPEG）。
+  Future<void> _pickStep(int i) async {
+    final pick = widget.onPickStepImage;
+    if (pick == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final name = await pick();
+      if (!mounted || name == null) return;
+      final old = _crops[i];
+      setState(() {
+        _crops[i] = name;
+        // 新图不是从这张长截图里框出来的，旧框对它没有意义
+        _rects[i] = null;
+      });
+      if (old != null && old != name) deleteImage(old);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -254,10 +285,16 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
     final coverKept =
         widget.coverBox != null && widget.coverBox!.isNotEmpty && widget.coverBox![0] != null;
     final kept = stepKept + (coverKept ? 1 : 0);
+    // 1.9.94：有没有"换一张"这条路，决定提示语能不能这么许诺
+    final canPick = widget.onPickStepImage != null;
     final hint = kept == 0
-        ? '这张图没截到配图，可以直接完成'
+        ? (canPick
+            ? '这张图没截到配图。可以「补一张」，也可以直接完成'
+            : '这张图没截到配图，可以直接完成')
         : (stepKept == 0
-            ? '只截到封面，步骤图没找到。想补哪一步就点「框选」。'
+            ? (canPick
+                ? '只截到封面，步骤图没找到。原图里有就「框选」，没有就「补一张」'
+                : '只截到封面，步骤图没找到。想补哪一步就点「框选」。')
             : '截了 ' + kept.toString() + ' 张。不满意就点「调整」，四条边都能拖。');
     return Scaffold(
       appBar: appTopBar(
@@ -365,13 +402,23 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        // 1.9.94：没图的时候给两条真能走的路——在原图里框一块，
+                        // 或者换一张照片。只给「框选」时，原图里本来就没有这
+                        // 一步的图的人怎么点都是白框。
                         Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             AppTextButton(
                               onPressed: _busy ? null : () => _adjust(idx),
                               color: scheme.onSurface,
                               child: Text(name == null ? '框选' : '调整'),
                             ),
+                            if (name == null && widget.onPickStepImage != null)
+                              AppTextButton(
+                                onPressed: _busy ? null : () => _pickStep(idx),
+                                color: scheme.onSurfaceVariant,
+                                child: const Text('补一张'),
+                              ),
                           ],
                         ),
                       ],

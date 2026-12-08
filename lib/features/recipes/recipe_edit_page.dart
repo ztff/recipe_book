@@ -417,6 +417,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               },
               onRecrop: (rect, index) =>
                   _saveStepCrop(src, rect, index, layout.height),
+              // 1.9.94：长截图里没有这一步的图时，从相册另选一张。存图走
+              // pickAndStoreImage(forStep: true)：等比缩到长边 1600 的 JPEG，
+              // 不像封面那样从中心裁方块（竖图会上下截断）。
+              onPickStepImage: () => pickAndStoreImage(forStep: true),
             ),
           ),
         );
