@@ -134,10 +134,16 @@
 
 ## 四、等一句话
 
-### B8 推送与 Release
+### B8 推送与 Release　✅ v1.9.95（2026-12-08）
 
-- 本地已 26 个 commit 未推，`origin/main` 停在 `4e7bc69`（1.9.57）
-- 用户 1.9.60 后明确"先不发"；要发的时候说一句「发」即可
+- 49 个 commit 推到 `origin/main`（`4e7bc69..7171053`），除了 tag
+- tag `v1.9.95` 打在 `7171053` 上，CI build #98 全绿并出 Release
+- 核对过：正式包名 `com.yg.recipe_book`、label「我的食谱」、versionName 1.9.95、
+  arm64 的 versionCode 2170（AGP 的 ABI 分割偏移，基数是 170）、
+  V2 SHA-256 `94963130…3738d` 与历史恒定值一致
+- 附件四个：arm64 54.3 MB / v7a 47.9 MB / x86_64 58.3 MB / windows-x64 14.4 MB
+- 没做：Release 正文只取 `## 1.9.95` 那节，1.9.96 的巡检工具链改动没写进去
+  （不是用户可见变化）；要补就下次发版时在 CHANGELOG 里带上
 
 ### B9 桌面版
 
