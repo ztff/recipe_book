@@ -124,6 +124,76 @@ function Tap-DescLike {
   throw ("没找到含「$Needle」的元素，当前屏幕：`n" + ((Get-DescList $xml) -join ' / '))
 }
 
+# 1.9.96：Tap-DescLike 是"点一下就算数"——候选可能落在屏外的文字节点上，也可能落在
+# 两行之间的空隙里，页面纹丝不动，一路等到 Wait-Desc 超时才报错，只能人工补拍。
+# 「关于」这一行 1.9.93 / 1.9.94 / 1.9.95 三代都是这么补出来的。
+# 这里把两件事拆开：候选先按"能不能点"筛，点完再按"进没进页面"验，不对就换下一个。
+function Test-Desc {
+  param([string]$Prefix, [int]$TimeoutSeconds = 4)
+  $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+  while ((Get-Date) -lt $deadline) {
+    try {
+      # 转场中间 dump 偶尔整块失败，这一拍跳过就行
+      if (@(Find-DescPoints -Xml (Get-UiXml) -Prefix $Prefix).Count -gt 0) { return $true }
+    } catch { }
+    Start-Sleep -Milliseconds 400
+  }
+  return $false
+}
+
+function Get-TapCandidates {
+  param([string]$Xml, [string]$Needle)
+  # 屏 1080×2400：状态栏以下、导航条以上才算能点。落在这两头的节点点了没有任何反应，
+  # 而它们往往面积最小，正好被"面积最小优先"选中——这就是「关于」被点空的实际原因
+  # （文字节点中心 y≈2004，已经贴着底栏了）。
+  $lo = 260
+  $hi = 2100
+  $screenArea = 1080 * 2400
+  $cands = @()
+  foreach ($m in [regex]::Matches($Xml, '<node[^>]*/?>')) {
+    $node = $m.Value
+    $desc = [regex]::Match($node, 'content-desc="([^"]*)"').Groups[1].Value
+    if ($desc -eq '' -or -not $desc.Contains($Needle)) { continue }
+    $b = [regex]::Match($node, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+    if (-not $b.Success) { continue }
+    $x1 = [int]$b.Groups[1].Value; $y1 = [int]$b.Groups[2].Value
+    $x2 = [int]$b.Groups[3].Value; $y2 = [int]$b.Groups[4].Value
+    $cy = [int](($y1 + $y2) / 2)
+    if ($cy -lt $lo -or $cy -gt $hi) { continue }
+    $area = ($x2 - $x1) * ($y2 - $y1)
+    $cands += [pscustomobject]@{
+      X    = [int](($x1 + $x2) / 2)
+      Y    = $cy
+      Area = $area
+      # 盖住小半个屏的容器，中心多半落在两行之间，排到最后再试
+      Huge = ($area -gt $screenArea * 0.25)
+    }
+  }
+  # 先点"整行那一块"（这一行真正的可点区域），再退到行里的小节点
+  return @($cands | Sort-Object @{ Expression = { if ($_.Huge) { 1 } else { 0 } } },
+    @{ Expression = { - $_.Area } })
+}
+
+function Tap-DescUntil {
+  param([string]$Needle, [string]$Expect, [int]$WaitSeconds = 15, [int]$Rounds = 2)
+  for ($r = 1; $r -le $Rounds; $r++) {
+    $cands = Get-TapCandidates -Xml (Get-UiXml) -Needle $Needle
+    if ($cands.Count -eq 0) {
+      throw ("屏内找不到含「$Needle」的可点元素，当前屏幕：`n" +
+        ((Get-DescList (Get-UiXml)) -join ' / '))
+    }
+    foreach ($p in $cands) {
+      Invoke-Adb @('shell', 'input', 'tap', "$($p.X)", "$($p.Y)") | Out-Null
+      Start-Sleep -Milliseconds 400
+      if (Test-Desc -Prefix $Expect -TimeoutSeconds $WaitSeconds) { return }
+      Write-Host ("    点 ($($p.X),$($p.Y)) 没进「$Expect」（面积 $($p.Area)），换下一个候选")
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  throw ("试了 $Rounds 轮还是没进「$Expect」，当前屏幕：`n" +
+    ((Get-DescList (Get-UiXml)) -join ' / '))
+}
+
 function Shot {
   param([string]$Name)
   $path = Join-Path $OutDir ($Name + '.png')
@@ -445,10 +515,23 @@ if ($runAll -or $Stage -eq 5) {
     Start-Sleep -Milliseconds 700
     $swiped++
   }
-  # 惯性还没停就 dump，拿到的 bounds 和真正落点差一截（1.9.92 实测点空两次）
-  Start-Sleep -Milliseconds 800
-  Tap-DescLike '关于'
-  Wait-Desc -Prefix '获取更新' | Out-Null
+  # 惯性还没停就 dump，拿到的 bounds 和真正落点差一截（1.9.92 实测点空两次）。
+  # 1.9.96：改成"连续两次 dump 的「关于」bounds 一模一样"才算停稳，比固定等 800ms 可靠。
+  $prev = ''
+  for ($i = 0; $i -lt 6; $i++) {
+    Start-Sleep -Milliseconds 350
+    $cur = ''
+    foreach ($m in [regex]::Matches((Get-UiXml), '<node[^>]*/?>')) {
+      if (-not $m.Value.Contains('关于')) { continue }
+      $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+      if ($b.Success) { $cur += ($b.Groups[0].Value + ';') }
+    }
+    if ($cur -ne '' -and $cur -eq $prev) { break }
+    $prev = $cur
+  }
+
+  # 点完必须真的进了关于页：候选点空是这条链上唯一的失败点，交回给人补拍就等于没修
+  Tap-DescUntil -Needle '关于' -Expect '获取更新' -WaitSeconds 15
   Add-Shot '09-关于' '关于'
 }
 
