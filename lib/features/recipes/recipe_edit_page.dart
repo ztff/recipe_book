@@ -421,6 +421,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               // pickAndStoreImage(forStep: true)：等比缩到长边 1600 的 JPEG，
               // 不像封面那样从中心裁方块（竖图会上下截断）。
               onPickStepImage: () => pickAndStoreImage(forStep: true),
+              // 1.9.95：封面补一张走封面那条链——16:9 框裁完再存，不能整张塞
+              onPickCover: () => pickAndCropCover(context),
             ),
           ),
         );

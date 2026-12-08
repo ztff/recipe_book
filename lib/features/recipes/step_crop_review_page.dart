@@ -27,6 +27,7 @@ class StepCropReviewPage extends StatefulWidget {
     this.coverRect,
     this.onCoverChanged,
     this.onPickStepImage,
+    this.onPickCover,
   });
 
   final File source;
@@ -57,6 +58,12 @@ class StepCropReviewPage extends StatefulWidget {
   /// 长截图里本来就没有某一步的图时（纯文字食谱、只截了封面），框十次也框
   /// 不出来——以前这页只有「框选」，等于承诺了一个做不到的动作。
   final Future<String?> Function()? onPickStepImage;
+
+  /// 封面也换一张（1.9.95），返回同上：null 取消、空串不要、其它是文件名。
+  ///
+  /// 实现方要走 `pickAndCropCover`——封面在列表卡里是 16:9 的一条，整张照片
+  /// 塞进去会被裁得莫名其妙，必须让用户自己框。
+  final Future<String?> Function()? onPickCover;
 
   @override
   State<StepCropReviewPage> createState() => _StepCropReviewPageState();
@@ -144,6 +151,28 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
     }
   }
 
+  /// 封面换一张（1.9.95）。
+  ///
+  /// 回调里已经做完「选图 → 16:9 裁 → 存 JPEG」，这里只负责落位：
+  /// null 表示取消，空串表示用户在裁切页点了「不要这张」。
+  Future<void> _pickCover() async {
+    final pick = widget.onPickCover;
+    final box = widget.coverBox;
+    if (pick == null || box == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final name = await pick();
+      if (!mounted || name == null) return;
+      final old = box[0];
+      final next = name.isEmpty ? null : name;
+      setState(() => box[0] = next);
+      widget.onCoverChanged?.call(next);
+      if (old != null && old != next) deleteImage(old);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// 封面那一行。放在最前面，因为它通常就是长截图最上面的成品大图。
   Widget _coverCard(ColorScheme scheme) {
     final box = widget.coverBox;
@@ -222,10 +251,24 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
               ),
             ),
             const SizedBox(width: 8),
-            AppTextButton(
-              onPressed: _busy ? null : _adjustCover,
-              color: scheme.onSurface,
-              child: Text(name == null ? '框选' : '调整'),
+            // 1.9.95：封面和步骤卡对齐——原图里没有成品图时，「框选」框不出来，
+            // 得能换一张。封面不能像步骤图那样整张塞进去（列表卡是 16:9），
+            // 走的是 pickAndCropCover：选图 → 缩到 1400 → 16:9 框 → 存 JPEG。
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                AppTextButton(
+                  onPressed: _busy ? null : _adjustCover,
+                  color: scheme.onSurface,
+                  child: Text(name == null ? '框选' : '调整'),
+                ),
+                if (name == null && widget.onPickCover != null)
+                  AppTextButton(
+                    onPressed: _busy ? null : _pickCover,
+                    color: scheme.onSurfaceVariant,
+                    child: const Text('补一张'),
+                  ),
+              ],
             ),
           ],
         ),
