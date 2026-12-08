@@ -463,6 +463,14 @@ if (($runAll -or $Stage -eq 4) -and -not $SkipCropPages) {
     Tap-Desc '菜谱'
     Wait-Desc -Prefix '我的食谱' | Out-Null
     Tap-DescLike '番茄牛腩汤'
+    # 1.9.96：这条链原来假设"点一下卡片就进编辑页"。实测它会看落点——点在卡片主体上
+    # 进的是详情页（元素里有「编辑 / 删除 / 开始烹饪」），这时得先点一下「编辑」
+    # 才到带「补一张封面」的编辑页。先探一下，不对就补一刀，别整段跳过去。
+    if (-not (Test-Desc -Prefix '补一张封面' -TimeoutSeconds 4)) {
+      if (Test-Desc -Prefix '编辑' -TimeoutSeconds 3) {
+        Tap-Desc '编辑'
+      }
+    }
     Wait-Desc -Prefix '补一张封面' | Out-Null
     Tap-Desc '补一张封面'
     Wait-Desc -Prefix '从相册' | Out-Null

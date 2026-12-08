@@ -84,10 +84,12 @@ android {
         }
     }
 
-    // .onnx 模型不需要二次压缩：压缩后 R8 打包会被解压到临时目录，
-    // 首次加载会多花时间，且体积几乎压不动。
+    // 1.9.96：原来这里对 .onnx 加了 noCompress，理由是"压了会被解压到临时目录"。
+    // 实际加载路径是 assets.open() → 复制到 filesDir → 从文件建 session
+    // （OcrEngine.kt 的 model()），压缩存储只影响首次解包（三个模型共 15 MB，
+    // 解压多花不到半秒），之后都读 filesDir。实测能省 1.26 MB，就让它压了。
     androidResources {
-        noCompress += listOf("onnx")
+        noCompress += listOf()
     }
 
     buildTypes {
@@ -101,6 +103,17 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+    }
+
+    // 1.9.96：让 .so 也参与压缩（extractNativeLibs=true）。
+    // 默认不压是为了"从 APK 直接 mmap so、启动更快"，代价是 APK 里 37.5 MB 的
+    // native 库原样躺着。实测 deflate 能压到 16 MB（省 21.4 MB），全花在安装时
+    // 一次性解压上：APK 54.3 MB → 约 33 MB，设备上多占约 37 MB 解压副本。
+    // 取舍是"下载小"对"装了以后占地"，离线侧载场景以前者为主。
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 }

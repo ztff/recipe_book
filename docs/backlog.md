@@ -125,8 +125,24 @@
   19 页全部脚本直出（`135-check.md` 新增一节、`ui-review-1.9.md` §66、
   `ui-framework.md` §7.44）
 
-## 三、已判"不改"，只备案
+### B14 arm64 安装包 54 MB，对一个离线菜谱 App 太胖　✅ 1.9.96
 
+- 来源：v1.9.95 发版后量了一遍，`libonnxruntime.so` 16.76 MB、`libflutter.so`
+  10.82 MB、三个 `.onnx` 15.44 MB、`libapp.so` 8.06 MB
+- 判据：arm64 单包含体积进 35 MB 以内，且识别、巡检、签名全部照旧
+- **落地（1.9.96）**：54.34 → **30.95 MB**（−23.4 MB）
+  - 主力是 `packaging { jniLibs { useLegacyPackaging = true } }`：`.so` 参与 deflate
+    压缩（实测 37.5 MB → 16.1 MB），代价是安装时解压一次、设备上多占约 37 MB
+    解压副本。`AndroidManifest` 里 `extractNativeLibs` 跟着变成 true
+  - 去掉 `noCompress += listOf("onnx")`（−1.26 MB）。加载路径本来就是
+    `assets.open()` → 复制到 `filesDir` → 从文件建 session，压缩只影响首次解包
+  - **模型量化没做**：int8 动态量化把 15.44 MB 压到 4.28 MB，但 Conv 量化后
+    识别直接失效（输出全空）；只量化 MatMul 省 2.9 MB，6 行里还有 1 行标点错。
+    拿识别准确率换体积不划算，留档备查
+  - onnxruntime mobile 包也是一条路（省约 10 MB），但制品停在 1.18.0、退版 + 算子
+    覆盖要另验，这轮没动
+
+## 三、已判"不改"，只备案
 ### B7 采购清单行尾铅笔是 32 点击区
 
 - 来源：1.9.70 `inflateHitTarget` 撤回后逐个量过
