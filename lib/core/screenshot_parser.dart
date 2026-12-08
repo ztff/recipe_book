@@ -125,7 +125,9 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   if (usable.isEmpty) return ScreenRecipe(droppedLines: dropped);
 
   double? tipsTop;
-  final stepHeads = <MapEntry<double, int>>[];
+  // 步骤头只记「行顶 + 号后面那截」。手机长截图里「第1步 牛腩冷水下锅焯水…」
+  // 通常是一整行，号后面的正文不能再丢（1.9.92）。
+  final stepHeads = <({double top, String rest, OcrLine line})>[];
   for (final line in usable) {
     final t = line.text.trim();
     if (ingTop == null && _ingredientHeaders.any((h) => t == h || t.startsWith(h))) {
@@ -137,9 +139,13 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       continue;
     }
     final m = _stepHeader.firstMatch(t);
-    if (m != null && t.length <= 12) {
-      final n = int.tryParse(m.group(2) ?? '') ?? (stepHeads.length + 1);
-      stepHeads.add(MapEntry(line.top, n));
+    if (m != null) {
+      // 号后面可能直接跟正文，也可能只有个冒号，还可能什么都没有。
+      final rest = t
+          .substring(m.end)
+          .replaceFirst(RegExp(r'^[\s：:、,，.．·—\-]+'), '')
+          .trim();
+      stepHeads.add((top: line.top, rest: rest, line: line));
     }
   }
 
@@ -309,8 +315,9 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   // 步骤
   final steps = <ScreenStep>[];
   for (var i = 0; i < stepHeads.length; i++) {
-    final startY = stepHeads[i].key;
-    final nextTop = i + 1 < stepHeads.length ? stepHeads[i + 1].key : null;
+    final head = stepHeads[i];
+    final startY = head.top;
+    final nextTop = i + 1 < stepHeads.length ? stepHeads[i + 1].top : null;
     final endY = math.min(
       nextTop ?? (tipsTop ?? layout.height.toDouble()),
       tipsTop != null && tipsTop > startY ? tipsTop : double.infinity,
@@ -318,15 +325,18 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
     final rows = usable
         .where((e) => e.top > startY && e.top < endY)
         .toList();
-    final body = rows
-        .map((e) => e.text.trim())
-        .where((e) => e.isNotEmpty && !_isPunctuationNoise(e))
-        .toList();
+    final body = <String>[
+      if (head.rest.isNotEmpty && !_isPunctuationNoise(head.rest)) head.rest,
+      ...rows
+          .map((e) => e.text.trim())
+          .where((e) => e.isNotEmpty && !_isPunctuationNoise(e)),
+    ];
     final rect = _findImageBlock(layout, startY, endY, body);
     steps.add(ScreenStep(
       text: _joinBySentence(body),
       imageRect: rect,
-      low: rows.any(_isLowScore),
+      low: rows.any(_isLowScore) ||
+          (head.rest.isNotEmpty && _isLowScore(head.line)),
     ));
   }
 
@@ -381,13 +391,13 @@ String _joinBySentence(List<String> lines) {
 }
 
 double _firstAfter(
-  List<MapEntry<double, int>> stepHeads,
+  List<({double top, String rest, OcrLine line})> stepHeads,
   double? tipsTop,
   double fallback,
   double afterY,
 ) {
   final candidates = <double>[
-    if (stepHeads.isNotEmpty) stepHeads.first.key,
+    if (stepHeads.isNotEmpty) stepHeads.first.top,
     ?tipsTop,
   ].where((e) => e > afterY).toList()
     ..sort();

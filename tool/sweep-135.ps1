@@ -95,18 +95,29 @@ function Tap-Desc {
 
 # 「关于」这一行的 content-desc 是「其他\n关于\n版本…」，不以「关于」开头（分组名在前），
 # 所以按"包含"找，点它所在那行的中心。
+# 1.9.92：有多个节点都含同一个词时（外层分组 + 里面那行），点**面积最小的**那个。
+# 取第一个匹配会点到外层容器，落点常常在两行之间的空隙里，页面纹丝不动。
 function Tap-DescLike {
   param([string]$Needle)
   $xml = Get-UiXml
+  $cands = @()
   foreach ($m in [regex]::Matches($xml, '<node[^>]*/?>')) {
     $node = $m.Value
     $desc = [regex]::Match($node, 'content-desc="([^"]*)"').Groups[1].Value
     if ($desc -eq '' -or -not $desc.Contains($Needle)) { continue }
     $b = [regex]::Match($node, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
     if (-not $b.Success) { continue }
-    $x = ([int]$b.Groups[1].Value + [int]$b.Groups[3].Value) / 2
-    $y = ([int]$b.Groups[2].Value + [int]$b.Groups[4].Value) / 2
-    Invoke-Adb @('shell', 'input', 'tap', "$([int]$x)", "$([int]$y)") | Out-Null
+    $x1 = [int]$b.Groups[1].Value; $y1 = [int]$b.Groups[2].Value
+    $x2 = [int]$b.Groups[3].Value; $y2 = [int]$b.Groups[4].Value
+    $cands += [pscustomobject]@{
+      X = [int](($x1 + $x2) / 2)
+      Y = [int](($y1 + $y2) / 2)
+      Area = ($x2 - $x1) * ($y2 - $y1)
+    }
+  }
+  if ($cands.Count -gt 0) {
+    $p = ($cands | Sort-Object Area)[0]
+    Invoke-Adb @('shell', 'input', 'tap', "$($p.X)", "$($p.Y)") | Out-Null
     Start-Sleep -Milliseconds 900
     return
   }
@@ -119,8 +130,11 @@ function Shot {
   # 1.9.83：从 exec-out 改成"先落到 /sdcard 再 pull"。
   # 这版模拟器（swiftshader）在连续拍八九张之后会把整个 qemu 带崩，adb 从 offline
   # 到进程消失都见过；exec-out 的二进制管道是已知的触发点之一，先换这条稳的写法。
-  Invoke-Adb @('shell', 'screencap', '-p', '/sdcard/sweep-shot.png') | Out-Null
-  Invoke-Adb @('pull', '/sdcard/sweep-shot.png', $path) | Out-Null
+  # 1.9.92：落点从 /sdcard 挪到 /data/local/tmp。根目录下的 png 会被 MediaStore
+  # 收进图库，而第 4 段要靠 photopicker 里的**位置**取夹具图——截图一插到最前面，
+  # 「第一张」就变成了刚拍的裁切页，识别出来的是界面本身（见 §62.4）。
+  Invoke-Adb @('shell', 'screencap', '-p', '/data/local/tmp/sweep-shot.png') | Out-Null
+  Invoke-Adb @('pull', '/data/local/tmp/sweep-shot.png', $path) | Out-Null
   if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -lt 1000) {
     throw "截图失败：$path"
   }
@@ -160,6 +174,13 @@ function Tap-PhotoTile {
 # photopicker 里排第一。裁切页取第二张、识别取第一张，靠的就是这个顺序。
 function Push-Fixtures {
   $dir = Join-Path $PSScriptRoot 'fixtures'
+  # 1.9.92：先删再推。覆盖同名文件时 MediaStore 往往不更新 date_added，
+  # 图库排序就还按旧时间排，截图或旧图会插到前面；删掉重建才是新条目。
+  foreach ($n in @('cover16x9.png', 'recipe-shot.png')) {
+    Invoke-Adb @('shell', 'rm', '-f', "/sdcard/Pictures/$n") | Out-Null
+  }
+  Invoke-Adb @('shell', 'rm', '-f', '/sdcard/sweep-shot.png') | Out-Null
+  Start-Sleep -Milliseconds 500
   foreach ($n in @('cover16x9.png', 'recipe-shot.png')) {
     $f = Join-Path $dir $n
     if (-not (Test-Path -LiteralPath $f)) { throw "缺夹具：$f" }
@@ -187,7 +208,8 @@ function Reset-App {
 # 1.9.83：这台模拟器（swiftshader）连续拍八九页就会把整个 qemu 带崩——adb 从
 # device offline 到进程直接消失都见过，重开一次就好。所以巡检拆成五段，每段单独
 # 起 App、拍完就退；每段都不会撑到崩溃那个时长。-Stage 0 仍是"一口气全拍"。
-#   1 = 00–08（设置九页）  2 = 10 详情、11 编辑  3 = 12 选菜、12b 弹层、13 清单、14 统计
+#   1 = 00–08（设置九页）  2 = 10 详情、10b 烹饪、11 编辑
+#   3 = 12 选菜、12b 弹层、13 清单、14 统计
 #   4 = 15 裁切、16 检查配图  5 = 09 关于（单独一段，拍完不返回）
 # 段与段之间不重启 App：App 已经在跑就只切到首页，强停再拉起是这台模拟器最容易崩的一下。
 Write-Host "输出目录：$OutDir  阶段：$Stage"
@@ -204,6 +226,7 @@ $CapOf = @{
   '08-识别规则' = '识别规则'
   '09-关于' = '关于'
   '10-详情' = '详情（葱油拌面，有封面）'
+  '10b-烹饪步骤' = '烹饪步骤（全屏一张纸）'
   '11-编辑菜谱' = '编辑菜谱'
   '12-选菜' = '选菜'
   '12b-今天吃什么' = '今天吃什么（弹层）'
@@ -299,6 +322,15 @@ if ($runAll -or $Stage -eq 2) {
   Tap-DescLike '葱油拌面'
   Wait-Desc -Prefix '返回' | Out-Null
   Add-Shot '10-详情' '详情（葱油拌面，有封面）'
+
+  # 1.9.92：烹饪模式以前没进过巡检。它是全屏一张纸——没有标题栏、正文 28 号起、
+  # 底下两颗胶囊，跟其他页不是同一套写法，135% 下最容易出事的就是这一步正文。
+  # 从详情页底栏进去（「开始烹饪」），拍完用左上角的叉退回来，再继续拍编辑页。
+  Tap-Desc '开始烹饪'
+  Wait-Desc -Prefix '退出烹饪' | Out-Null
+  Add-Shot '10b-烹饪步骤' '烹饪步骤（全屏一张纸）'
+  Tap-Desc '退出烹饪'
+  Wait-Desc -Prefix '返回' | Out-Null
 
   Tap-Desc '编辑'
   Wait-Desc -Prefix '编辑菜谱' | Out-Null
@@ -413,6 +445,8 @@ if ($runAll -or $Stage -eq 5) {
     Start-Sleep -Milliseconds 700
     $swiped++
   }
+  # 惯性还没停就 dump，拿到的 bounds 和真正落点差一截（1.9.92 实测点空两次）
+  Start-Sleep -Milliseconds 800
   Tap-DescLike '关于'
   Wait-Desc -Prefix '获取更新' | Out-Null
   Add-Shot '09-关于' '关于'

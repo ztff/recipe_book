@@ -87,17 +87,16 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                     style: TextStyle(color: scheme.onSurfaceVariant, height: 1.45),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    '数据库：' + (appDb.dbFilePath ?? '内存库'),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  _PathBlock(
+                    label: '数据库',
+                    path: appDb.dbFilePath ?? '内存库',
+                    scheme: scheme,
                   ),
-                  Text(
-                    '图片目录：' + appImageDir.path,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  const SizedBox(height: 10),
+                  _PathBlock(
+                    label: '图片目录',
+                    path: appImageDir.path,
+                    scheme: scheme,
                   ),
                 ],
               ),
@@ -105,6 +104,72 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// U+2060 零宽 word joiner：跟着前一个字符走，不允许在它和下一个字符之间断行。
+const String _wordJoiner = '\u2060';
+
+/// 路径里每个 `/` 后面塞一个 word joiner。
+///
+/// 135% 字号下「数据库：/data/user/0/…」会在 `/` 后面折行，行尾悬着一撇
+/// 像路径被截断了（1.9.92）。绑住以后段内不再断。
+String noBreakPath(String path) => path.replaceAll('/', '/$_wordJoiner');
+
+/// 按 `/` 切段，斜杠留在段尾。
+///
+/// 只插 word joiner 还不够：整条路径仍然是一个"没有空格的超长词"，引擎
+/// 会在任意字符间硬切（`ima` / `ges` 那种）。切成段交给 [Wrap]，换行点就
+/// 只会落在斜杠后面，读起来像一条路径而不是几截碎片。
+List<String> pathSegments(String path) {
+  final out = <String>[];
+  var start = 0;
+  for (var i = 0; i < path.length; i++) {
+    if (path[i] == '/') {
+      out.add(path.substring(start, i + 1));
+      start = i + 1;
+    }
+  }
+  if (start < path.length) out.add(path.substring(start));
+  return out.isEmpty ? <String>[path] : out;
+}
+
+/// 标签一行、路径一行（按斜杠分段换行）。
+///
+/// 挤成「标签：路径」一行时，标签先吃掉十几字符的宽度，长路径更早折行；
+/// 分开以后路径从行首开始。
+class _PathBlock extends StatelessWidget {
+  const _PathBlock({
+    required this.label,
+    required this.path,
+    required this.scheme,
+  });
+
+  final String label;
+  final String path;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.45,
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: style),
+        const SizedBox(height: 1),
+        Wrap(
+          spacing: 0,
+          runSpacing: 0,
+          children: [
+            for (final seg in pathSegments(path))
+              Text(noBreakPath(seg), style: style),
+          ],
+        ),
+      ],
     );
   }
 }

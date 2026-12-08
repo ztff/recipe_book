@@ -92,6 +92,53 @@ void main() {
     expect(r.description, isNot(contains('R2')));
   });
 
+  test('步骤号和正文挤在同一行时也要切成步骤', () {
+    // 1.9.92：手机长截图里「第1步 牛腩冷水下锅焯水…」常常是一整行，
+    // 原来的标题正则只认长度 ≤ 12 的短行，于是整段被丢掉，步骤为空。
+    final layout = OcrLayout(
+      width: 848,
+      height: 3000,
+      lines: [
+        line('番茄牛腩汤', 40),
+        line('用料', 300),
+        line('牛腩 600克', 380),
+        line('番茄 4个', 460),
+        line('第1步 牛腩冷水下锅焯水，撇掉浮沫', 700),
+        line('第2步 番茄切块，洋葱切丝，姜切片', 900),
+        line('第3步 小火炒香，加水炖40分钟，出锅。', 1100),
+      ],
+    );
+    final r = parseScreenRecipe(layout);
+
+    expect(r.steps.length, 3);
+    expect(r.steps[0].text, contains('焯水'));
+    expect(r.steps[1].text, contains('洋葱'));
+    expect(r.steps[2].text, contains('炖40分钟'));
+    // 标题那截不能跟着正文一起留下
+    expect(r.steps[0].text, isNot(contains('第1步')));
+    expect(r.steps[0].text, isNot(contains('步 ')));
+  });
+
+  test('步骤号独占一行时行为和以前一样', () {
+    final layout = OcrLayout(
+      width: 848,
+      height: 2000,
+      lines: [
+        line('清炒红薯叶', 40),
+        line('用料', 300),
+        line('红薯叶 1把', 380),
+        line('步骤 1', 700),
+        line('择好洗净。', 800),
+        line('步骤 2', 1000),
+        line('大火快炒。', 1100),
+      ],
+    );
+    final r = parseScreenRecipe(layout);
+    expect(r.steps.length, 2);
+    expect(r.steps[0].text, '择好洗净。');
+    expect(r.steps[1].text, '大火快炒。');
+  });
+
   test('步骤之间检测出配图区域', () {
     final layout = OcrLayout(
       width: 848,
