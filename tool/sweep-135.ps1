@@ -174,6 +174,23 @@ function Get-TapCandidates {
     @{ Expression = { - $_.Area } })
 }
 
+# 等页面滑稳：连续两次 dump 里含 $Needle 的节点 bounds 完全一致才算停。
+function Wait-DescStable {
+  param([string]$Needle, [int]$Tries = 6)
+  $prev = ''
+  for ($i = 0; $i -lt $Tries; $i++) {
+    Start-Sleep -Milliseconds 350
+    $cur = ''
+    foreach ($m in [regex]::Matches((Get-UiXml), '<node[^>]*/?>')) {
+      if (-not $m.Value.Contains($Needle)) { continue }
+      $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+      if ($b.Success) { $cur += ($b.Groups[0].Value + ';') }
+    }
+    if ($cur -ne '' -and $cur -eq $prev) { return }
+    $prev = $cur
+  }
+}
+
 function Tap-DescUntil {
   param([string]$Needle, [string]$Expect, [int]$WaitSeconds = 15, [int]$Rounds = 2)
   for ($r = 1; $r -le $Rounds; $r++) {
@@ -496,42 +513,36 @@ if ($runAll -or $Stage -eq 5) {
   Tap-Desc '设置'
   Wait-Desc -Prefix '外观与列表' | Out-Null
 
-  # 「关于」在最后一组，135% 下这一行会掉到屏外。节点一直存在（被合并进「其他」
-  # 那个大节点的 desc 里），所以不能按"找不找得到文字"判断，要看 bounds 是否在屏内。
-  $swiped = 0
-  while ($swiped -lt 3) {
-    $xml = Get-UiXml
-    $visible = $false
-    foreach ($m in [regex]::Matches($xml, '<node[^>]*/?>')) {
-      if (-not $m.Value.Contains('关于')) { continue }
-      $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
-      if (-not $b.Success) { continue }
-      $y1 = [int]$b.Groups[2].Value
-      $y2 = [int]$b.Groups[4].Value
-      if ($y1 -ge 250 -and $y2 -le 2100) { $visible = $true; break }
-    }
-    if ($visible) { break }
-    Invoke-Adb @('shell', 'input', 'swipe', '540', '1800', '540', '900', '300') | Out-Null
+  # 「关于」在最后一组，135% 下这一行会掉到屏外。
+  # 1.9.96 实测：按"bounds 落在 250..2100 就算看见了"判断会骗自己——Flutter 给屏外
+  # 节点也编了坐标（`[53,1987][1028,2022]`），第 1 轮就判定"已看见"、一次都不滚，
+  # 结果点在底栏下方的空白里，页面纹丝不动。设置页总共就两屏多一点，直接滚到底最省事。
+  for ($i = 0; $i -lt 2; $i++) {
+    Invoke-Adb @('shell', 'input', 'swipe', '540', '1700', '540', '700', '350') | Out-Null
     Start-Sleep -Milliseconds 700
-    $swiped++
   }
   # 惯性还没停就 dump，拿到的 bounds 和真正落点差一截（1.9.92 实测点空两次）。
+  # 惯性还没停就 dump，拿到的 bounds 和真正落点差一截（1.9.92 实测点空两次）。
   # 1.9.96：改成"连续两次 dump 的「关于」bounds 一模一样"才算停稳，比固定等 800ms 可靠。
-  $prev = ''
-  for ($i = 0; $i -lt 6; $i++) {
-    Start-Sleep -Milliseconds 350
-    $cur = ''
-    foreach ($m in [regex]::Matches((Get-UiXml), '<node[^>]*/?>')) {
-      if (-not $m.Value.Contains('关于')) { continue }
-      $b = [regex]::Match($m.Value, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
-      if ($b.Success) { $cur += ($b.Groups[0].Value + ';') }
-    }
-    if ($cur -ne '' -and $cur -eq $prev) { break }
-    $prev = $cur
-  }
+  Wait-DescStable -Needle '关于'
 
-  # 点完必须真的进了关于页：候选点空是这条链上唯一的失败点，交回给人补拍就等于没修
-  Tap-DescUntil -Needle '关于' -Expect '获取更新' -WaitSeconds 15
+  # 点完必须真的进了关于页：候选点空是这条链上唯一的失败点，交回给人补拍就等于没修。
+  # 1.9.96 实测又补一刀：滚到底时行容器节点会散掉，只剩行内那行文字（中心贴着底栏，
+  # 点不动）。这时往回滚一小段让整行完整进屏，容器才会重新出现——所以点空一次就
+  # 回滚重来，而不是直接抛错。
+  $entered = $false
+  for ($try = 1; $try -le 3; $try++) {
+    try {
+      Tap-DescUntil -Needle '关于' -Expect '获取更新' -WaitSeconds 15 -Rounds 1
+      $entered = $true
+      break
+    } catch {
+      Write-Host ("  第 $try 次没点进去，回滚 280 再来：" + $_.Exception.Message.Split("`n")[0])
+      Invoke-Adb @('shell', 'input', 'swipe', '540', '1300', '540', '1580', '280') | Out-Null
+      Wait-DescStable -Needle '关于'
+    }
+  }
+  if (-not $entered) { throw '关于页点了三次都没进去' }
   Add-Shot '09-关于' '关于'
 }
 
