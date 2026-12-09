@@ -657,9 +657,41 @@ bool _isThinStep(String text) {
 }
 
 /// 食材名：只要不是乱码（中文占比过低）就收。
+/// 段落小标题：认出来的时候意味着「下面换内容了」，本身不是一条用料。
+///
+/// 1.9.105：真机留档里 B1–B7 六张都把「做法」当成了一条用料（分组还猜成
+/// 「主料」），编辑页上就多出一行「做法 ——」。这类词在菜谱正文里只当分隔用，
+/// 不会有人真的往里放「做法」这两个字当食材。
+const _sectionWords = {
+  '做法',
+  '步骤',
+  '烹饪步骤',
+  '制作步骤',
+  '小贴士',
+  '提示',
+  '备注',
+  '用料',
+  '食材',
+  '食材清单',
+  '准备材料',
+};
+
+/// 只有数量、没有名字的行。它们单独出现时是上一行的「数量列」掉下来了，
+/// 不是一条新用料；真机上见过「适量」「少许」被当成用料名。
+const _vagueOnly = {
+  '适量',
+  '少许',
+  '少量',
+  '若干',
+  '按口味',
+  '适量即可',
+  '随意',
+};
+
 bool _isJunkName(String text) {
   final t = text.trim();
   if (t.length < 2) return true;
+  if (_sectionWords.contains(t) || _vagueOnly.contains(t)) return true;
   final chinese = RegExp(r'[\u4e00-\u9fa5]').allMatches(t).length;
   return chinese < t.length * 0.5;
 }

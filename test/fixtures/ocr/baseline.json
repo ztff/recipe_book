@@ -137,7 +137,7 @@
   },
   "B1-合成-标准长截图": {
     "name": "封面测试图16：9",
-    "ingredients": 7,
+    "ingredients": 5,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -147,18 +147,14 @@
       "番茄",
       "洋葱",
       "4",
-      "适量",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
       "主料",
-      "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -171,7 +167,7 @@
   },
   "B2-合成-超长12步": {
     "name": "封面测试图16：9",
-    "ingredients": 7,
+    "ingredients": 5,
     "steps": 12,
     "fallback": false,
     "tips": false,
@@ -181,18 +177,14 @@
       "番茄",
       "洋葱",
       "4",
-      "适量",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
       "主料",
-      "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -211,7 +203,7 @@
   },
   "B3-合成-深色底": {
     "name": "封面测试图16：9",
-    "ingredients": 4,
+    "ingredients": 3,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -219,14 +211,12 @@
     "ingredientNames": [
       "牛腩",
       "番茄",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -239,7 +229,7 @@
   },
   "B4-合成-低清480": {
     "name": "封面测试图16:9",
-    "ingredients": 7,
+    "ingredients": 6,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -250,8 +240,7 @@
       "洋葱",
       "4月",
       "适量目",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
@@ -259,8 +248,7 @@
       "辅料",
       "主料",
       "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -273,7 +261,7 @@
   },
   "B5-合成-无封面纯文字": {
     "name": "番茄牛腩汤",
-    "ingredients": 7,
+    "ingredients": 5,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -283,18 +271,14 @@
       "番茄 ３",
       "洋葱",
       "4",
-      "适量",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
       "主料",
-      "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -307,7 +291,7 @@
   },
   "B6-合成-两屏拼接": {
     "name": "封面测试图16：9",
-    "ingredients": 7,
+    "ingredients": 5,
     "steps": 12,
     "fallback": false,
     "tips": false,
@@ -317,18 +301,14 @@
       "番茄",
       "洋葱",
       "4",
-      "适量",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
       "主料",
-      "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -347,7 +327,7 @@
   },
   "B7-合成-三屏拼接": {
     "name": "封面测试图16：9",
-    "ingredients": 7,
+    "ingredients": 5,
     "steps": 18,
     "fallback": false,
     "tips": false,
@@ -357,18 +337,14 @@
       "番茄",
       "洋葱",
       "4",
-      "适量",
-      "白胡椒粉",
-      "做法"
+      "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
       "主料",
-      "主料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "牛腩冷水下锅焯水，撇#S",
@@ -434,7 +410,7 @@
   },
   "C2-下厨房-辣椒炒肉": {
     "name": "正宗辣椒炒肉",
-    "ingredients": 10,
+    "ingredients": 9,
     "steps": 10,
     "fallback": false,
     "tips": false,
@@ -448,8 +424,7 @@
       "生抽",
       "老抽",
       "蚝油",
-      "料酒",
-      "少许"
+      "料酒"
     ],
     "ingredientGroups": [
       "主料",
@@ -460,8 +435,7 @@
       "调料",
       "调料",
       "调料",
-      "调料",
-      "主料"
+      "调料"
     ],
     "stepDigests": [
       "因为不喜欢吃肥肉，所#L",

@@ -113,6 +113,38 @@ void main() {
     expect(diffs, isEmpty, reason: diffs.join('\n'));
   });
 
+  // 1.9.105：段落小标题和纯数量词都不许变成一条用料。
+  // 这条比基线更硬——基线只保证「跟上次一样」，这条保证「不许是这类词」，
+  // 换样本、重建基线都绕不过它。
+  test('没有样本把段落标题或纯数量词当成用料', () {
+    const junk = {
+      '做法',
+      '步骤',
+      '烹饪步骤',
+      '制作步骤',
+      '小贴士',
+      '提示',
+      '备注',
+      '用料',
+      '食材',
+      '食材清单',
+      '准备材料',
+      '适量',
+      '少许',
+      '少量',
+      '若干',
+      '按口味',
+      '随意',
+    };
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
+        if (junk.contains(n.trim())) bad.add('${e.key}：$n');
+      }
+    }
+    expect(bad, isEmpty, reason: '这些行不是用料：\n${bad.join('\n')}');
+  });
+
   // 这一条单独钉住「det 侧吞掉行首编号」的现状。
   // A5 回锅肉那张：8 条编号在原始行里只剩 4 个（1、3、5、6、8 五个，其中 8 有），
   // 2/4/7 的数字压根没进 OcrLayout。哪天 Kotlin 侧修好了，这里会红，提醒更新基线。
