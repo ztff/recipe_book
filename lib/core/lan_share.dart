@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
@@ -383,15 +384,19 @@ class LanReceiver {
   ///
   /// 1.7.48 把上限从 32MB 收到 8MB：一份正常菜谱（含几张压过的图）远用不到，
   /// 而 32MB 会让「一次请求」就能把低端机的内存顶穿。
-  Future<List<int>?> _readBody(HttpRequest req) async {
+  ///
+  /// 1.9.101：原来用 `List<int>` 累加，每来一块就 `addAll` 到末尾——一块
+  /// 64KB 的 chunk 进来要搬一遍已有数据，8MB 的成品会被反复搬几百次。
+  /// 换成 `BytesBuilder` 分块堆放，最后一次性拼成 `Uint8List`。
+  Future<Uint8List?> _readBody(HttpRequest req) async {
     const max = 8 * 1024 * 1024;
-    final chunks = <int>[];
+    final buf = BytesBuilder(copy: false);
     var total = 0;
     await for (final c in req) {
       total += c.length;
       if (total > max) return null;
-      chunks.addAll(c);
+      buf.add(c);
     }
-    return chunks;
+    return buf.takeBytes();
   }
 }

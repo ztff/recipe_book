@@ -143,6 +143,38 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _current = NavPage.recipes);
   }
 
+  /// 1.9.101：整个 build 挂在 `ValueListenableBuilder<AppSettings>` 下面，
+  /// 也就是说拖一次字号滑块（每跨一档就 notify 一次）都会把四个 tab 的包装层
+  /// 重新构造一遍。页面自己都是 `const`、Element 会被复用，但
+  /// `TabVisibility` / `KeyedSubtree` 这两层每帧都是新对象。
+  /// 把「页面 + 固定 key」这一层缓存住，只有导航顺序真的变了才重建。
+  List<NavPage>? _pagesOrder;
+  List<Widget>? _pagesCache;
+
+  List<Widget> _buildPages(List<NavPage> order, int index) {
+    final cached = _pagesCache;
+    if (cached == null || !_sameOrder(_pagesOrder!, order)) {
+      _pagesOrder = List<NavPage>.of(order);
+      _pagesCache = [
+        for (final p in order)
+          KeyedSubtree(key: ValueKey(p.name), child: _pageFor(p)),
+      ];
+    }
+    final pages = _pagesCache!;
+    return [
+      for (var i = 0; i < pages.length; i++)
+        TabVisibility(visible: i == index, child: pages[i]),
+    ];
+  }
+
+  bool _sameOrder(List<NavPage> a, List<NavPage> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppSettings>(
@@ -153,16 +185,7 @@ class _HomeShellState extends State<HomeShell> {
         // 每个页面挂固定 key：调完顺序换了位置，状态（搜索词、已选菜）也能接上。
         // 外面再套一层 TabVisibility：IndexedStack 里切走的页面不 dispose，
         // 页面深处的动画（统计数字）靠它判断"用户刚进来"。
-        final pages = [
-          for (var i = 0; i < order.length; i++)
-            TabVisibility(
-              visible: i == index,
-              child: KeyedSubtree(
-                key: ValueKey(order[i].name),
-                child: _pageFor(order[i]),
-              ),
-            ),
-        ];
+        final pages = _buildPages(order, index);
         return LayoutBuilder(builder: (context, constraints) {
           final wide = constraints.maxWidth >= 900;
           if (wide) {

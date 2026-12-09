@@ -56,6 +56,13 @@ class _CookModePageState extends State<CookModePage>
   /// 剩余时间本身是从截止时间戳现算的，不会因为 tick 间隔累积误差。
   Timer? _ticker;
 
+  /// 1.9.101：ticker 每 500ms 响一次，但真正需要重画的只有两处读数——
+  /// 其它步骤的剩余时间、当前步的计时胶囊。原来直接 `setState` 整页重建，
+  /// 做菜页那棵子树（PageView + 每步正文 + 两个胶囊 + 底部按钮）每半秒重跑
+  /// 一遍 build/layout。改成只推一个计数器，读数外面套
+  /// `ValueListenableBuilder`，页面主体不再参与。
+  final ValueNotifier<int> _tick = ValueNotifier<int>(0);
+
   /// 应用是不是在前台。切到后台后到点提醒交给系统通知，
   /// 这里就不再响铃震动，免得到点响两遍。
   bool _foreground = true;
@@ -228,6 +235,7 @@ class _CookModePageState extends State<CookModePage>
     WakelockPlus.disable();
     _pc.dispose();
     _focus.dispose();
+    _tick.dispose();
     super.dispose();
   }
 
@@ -291,7 +299,14 @@ class _CookModePageState extends State<CookModePage>
       _onTimerDone(t);
     }
     _stopTickerIfIdle();
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (fired.isEmpty) {
+      // 平时只让读数重取时间，页面主体不动。
+      _tick.value++;
+    } else {
+      // 到点了：扫光动画的 key、底部按钮的可用态都可能变，这时候才整页重建。
+      setState(() {});
+    }
   }
 
   /// 到点了。
@@ -419,35 +434,39 @@ class _CookModePageState extends State<CookModePage>
     final others = _timers.steps.where((s) => s != _index).toList();
     if (others.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 42,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-        children: [
-          for (final s in others)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: AppAssistChip(
-                leading: Icon(
-                  _timers.of(s)!.running
-                      ? Icons.timer_outlined
-                      : Icons.pause_circle_outline,
-                  size: 16,
-                  // 1.8.91：这排是"别的步骤还在计时"的提示条，属于背景信息，
-                  // 不上焦糖——整页的强调色只留给进度条和正在跑的那颗计时胶囊。
-                  color: scheme.onSurfaceVariant,
+    // 只有这里的「还剩几分几秒」随时间变，横条自己重画就够。
+    return ValueListenableBuilder<int>(
+      valueListenable: _tick,
+      builder: (context, _, __) => SizedBox(
+        height: 42,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          children: [
+            for (final s in others)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: AppAssistChip(
+                  leading: Icon(
+                    _timers.of(s)!.running
+                        ? Icons.timer_outlined
+                        : Icons.pause_circle_outline,
+                    size: 16,
+                    // 1.8.91：这排是"别的步骤还在计时"的提示条，属于背景信息，
+                    // 不上焦糖——整页的强调色只留给进度条和正在跑的那颗计时胶囊。
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  label: Text(
+                    '第 ' +
+                        (s + 1).toString() +
+                        ' 步 ' +
+                        _fmt(_timers.of(s)!.remainingAt(_nowMs)),
+                  ),
+                  onPressed: () => _goto(s),
                 ),
-                label: Text(
-                  '第 ' +
-                      (s + 1).toString() +
-                      ' 步 ' +
-                      _fmt(_timers.of(s)!.remainingAt(_nowMs)),
-                ),
-                onPressed: () => _goto(s),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -716,9 +735,6 @@ class _CookModePageState extends State<CookModePage>
     if (t == null && (preset == null || preset <= 0)) {
       return const SizedBox.shrink();
     }
-    final running = t?.running ?? false;
-    final shown = t == null ? preset! : t.remainingAt(_nowMs);
-    final expired = t != null && shown <= 0;
     void toggle() {
       final cur = _timers.of(i);
       if (cur == null) {
@@ -730,7 +746,15 @@ class _CookModePageState extends State<CookModePage>
       }
     }
 
-    return Padding(
+    // 整颗胶囊随时间变：读数、边框色（跑起来才上焦糖）、状态字。让这一颗
+    // 自己订阅 ticker，页面主体和步骤正文都不跟着动。
+    return ValueListenableBuilder<int>(
+      valueListenable: _tick,
+      builder: (context, _, __) {
+        final liveRunning = _timers.of(i)?.running ?? false;
+        final liveShown = t == null ? preset! : t.remainingAt(_nowMs);
+        final liveExpired = t != null && liveShown <= 0;
+        return Padding(
       padding: const EdgeInsets.only(top: 28),
       child: _withDing(
         i,
@@ -739,7 +763,7 @@ class _CookModePageState extends State<CookModePage>
           child: AppTappable(
             onTap: toggle,
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            semanticLabel: '计时 ' + _fmt(shown),
+            semanticLabel: '计时 ' + _fmt(liveShown),
             semanticButton: true,
             child: Container(
               height: 48,
@@ -747,8 +771,9 @@ class _CookModePageState extends State<CookModePage>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 border: Border.all(
-                  color: running ? scheme.primary : scheme.outlineVariant,
-                  width: running ? 1.5 : 1,
+                  color:
+                      liveRunning ? scheme.primary : scheme.outlineVariant,
+                  width: liveRunning ? 1.5 : 1,
                 ),
               ),
               child: Row(
@@ -757,11 +782,12 @@ class _CookModePageState extends State<CookModePage>
                   Icon(
                     Icons.timer_outlined,
                     size: 20,
-                    color: running ? scheme.primary : scheme.onSurfaceVariant,
+                    color:
+                        liveRunning ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    _fmt(shown),
+                    _fmt(liveShown),
                     style: TextStyle(
                       fontSize: 17,
                       height: 1.2,
@@ -773,9 +799,11 @@ class _CookModePageState extends State<CookModePage>
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    expired
+                    liveExpired
                         ? '时间到'
-                        : (t == null ? '开始计时' : (running ? '暂停' : '继续')),
+                        : (t == null
+                            ? '开始计时'
+                            : (liveRunning ? '暂停' : '继续')),
                     style: TextStyle(
                       fontSize: AppType.caption,
                       height: 1.2,
@@ -808,6 +836,8 @@ class _CookModePageState extends State<CookModePage>
           ),
         ),
       ),
+    );
+      },
     );
   }
 

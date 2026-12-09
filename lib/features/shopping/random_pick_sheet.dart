@@ -82,6 +82,12 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
       _result = picked;
       _lastIds = picked.map((r) => r.id).toSet();
     });
+    // 1.9.101：荤素判定要读用料（一条同步 SQL）。原来第一次是在 build 里
+    // 被 `_kindOf` 顺手触发的，等于让一帧的绘制去等磁盘。这里在 setState
+    // 之前先判完，build 全程只读缓存。
+    for (final r in picked) {
+      _kindOf(r);
+    }
   }
 
   /// 池子里某类不够时说明一声，别让人以为「荤素搭配」失效了。
