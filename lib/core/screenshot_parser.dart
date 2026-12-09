@@ -428,6 +428,34 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
     final endY = _firstAfter(stepHeads, tipsTop, layout.height.toDouble(), ingTop);
     final ingLines = usable.where((e) => e.top >= ingTop! && e.top < endY).toList();
     var curGroup = '';
+
+    // 1.9.107：「4片」「半个」这种只剩数量的一行，是数量列掉下来了。
+    //
+    // 用料区是两列排的：左边菜名、右边数量。两列的 y 只差一两像素，
+    // 排序后谁先谁后是随机的。原来的处理只在「上一行还缺数量」时才合并，
+    // 于是上一行已经齐了的时候（B1 的洋葱已经拿到「半个」），
+    // 下一个数量行 `4片` 就没人接，掉到下面被当成用料名，
+    // 再被 `_finalizeIngredient` 把「片」剥成单位，最后留下一条叫「4」的用料。
+    // B1 / B2 / B5 / B6 / B7 五张合成样本全中。
+    //
+    // 现在挂不上的数量先攥在手里（pending），等下一行菜名来认领；
+    // 窗口只有一个行高多一点——数量列和它的菜名是同一行的两列，
+    // 跨不过去。过窗口就丢掉：宁可少一条数量，也别把「4片」挂到三道菜之后的白胡椒粉上。
+    final medH = _medianLineHeight(ingLines) <= 0
+        ? 40.0
+        : _medianLineHeight(ingLines);
+    (double?, String?)? pendingQty;
+    double? pendingTop;
+
+    (double?, String?) takePending(double top) {
+      final p = pendingQty;
+      final pt = pendingTop;
+      if (p == null || pt == null) return (null, null);
+      if ((top - pt).abs() > medH * 1.6) return (null, null);
+      pendingQty = null;
+      pendingTop = null;
+      return p;
+    }
     for (var i = 0; i < ingLines.length; i++) {
       final t = ingLines[i].text.trim();
       // 「主料」「调料」这类小标题单独占一行，切换后面几行的归属。
@@ -460,15 +488,27 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
           ));
           continue;
         }
+        // 上一行已经齐了：这多半是同一行左边的菜名还没到。攥住，等它来认领。
+        // 认领不到就在窗口外自动作废，绝不会落成一条用料。
+        pendingQty = q;
+        pendingTop = ingLines[i].top;
+        continue;
+      }
+      if (q != null) {
+        // 一条用料都还没有时也一样：先攥着，「牛腩」马上就到。
+        pendingQty = q;
+        pendingTop = ingLines[i].top;
+        continue;
       }
 
       if (t.length < 2) continue;
       final parsed = _parseAmount(t);
       if (parsed != null) {
+        final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: parsed.name,
-          qty: parsed.qty,
-          unit: parsed.unit,
+          qty: parsed.qty ?? p.$1,
+          unit: parsed.unit ?? p.$2,
           group: curGroup,
           low: _isLowScore(ingLines[i]),
         ));
@@ -478,10 +518,11 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       final cn = _cnAmount.firstMatch(tq);
       if (cn != null && (cn.group(1) ?? '').trim().isNotEmpty) {
         final split = _splitCnAmount(cn.group(2) ?? '');
+        final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: (cn.group(1) ?? '').trim(),
-          qty: split.$1,
-          unit: split.$2.isEmpty ? null : split.$2,
+          qty: split.$1 ?? p.$1,
+          unit: split.$2.isEmpty ? p.$2 : split.$2,
           group: curGroup,
           low: _isLowScore(ingLines[i]),
         ));
@@ -489,17 +530,22 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       }
       final vague = _vagueAmount.firstMatch(t);
       if (vague != null && (vague.group(1) ?? '').trim().isNotEmpty) {
+        final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: (vague.group(1) ?? '').trim(),
-          unit: vague.group(2),
+          qty: p.$1,
+          unit: vague.group(2) ?? p.$2,
           group: curGroup,
           low: _isLowScore(ingLines[i]),
         ));
         continue;
       }
       if (t.length <= 20 && !_isJunkName(t)) {
+        final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: t,
+          qty: p.$1,
+          unit: p.$2,
           group: curGroup,
           low: _isLowScore(ingLines[i]),
         ));
@@ -705,6 +751,11 @@ bool _isJunkName(String text) {
   final t = text.trim();
   if (t.length < 2) return true;
   if (_sectionWords.contains(t) || _vagueOnly.contains(t)) return true;
+  // 1.9.107：`4片` `3个` `4月` 这种「一位数字 + 至多一个字」的整行，
+  // 是用料区右列的数量掉下来了，不是菜名。菜名不会只有一个字
+  //（「3杯鸡」三个字符，不在此列）。低清样本里「片」被认成「月」，
+  // 靠词表救不回来，只能靠这个形状判据。
+  if (RegExp(r'^\d+(?:\.\d+)?[\u4e00-\u9fa5]?$').hasMatch(t)) return true;
   final chinese = RegExp(r'[\u4e00-\u9fa5]').allMatches(t).length;
   return chinese < t.length * 0.5;
 }

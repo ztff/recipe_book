@@ -145,6 +145,21 @@ void main() {
     expect(bad, isEmpty, reason: '这些行不是用料：\n${bad.join('\n')}');
   });
 
+  // 1.9.107：数量列掉下来的时候不许变成一条用料。
+  // 真机反例：B1/B2/B5/B6/B7 那五张，右列的「4片」没人接，
+  // 被当成用料名「4片」，再被 `_finalizeIngredient` 把「片」剥成单位，
+  // 最后菜谱里多一条叫「4」的用料。
+  test('没有样本把纯数量当成用料名', () {
+    final numish = RegExp(r'^\d+(\.\d+)?[\u4e00-\u9fa5]{0,2}$');
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
+        if (numish.hasMatch(n.trim())) bad.add('${e.key}：$n');
+      }
+    }
+    expect(bad, isEmpty, reason: '这些不是用料名，是数量列：\n${bad.join('\n')}');
+  });
+
   // 这一条单独钉住「det 侧吞掉行首编号」的现状。
   // A5 回锅肉那张：8 条编号在原始行里只剩 4 个（1、3、5、6、8 五个，其中 8 有），
   // 2/4/7 的数字压根没进 OcrLayout。哪天 Kotlin 侧修好了，这里会红，提醒更新基线。

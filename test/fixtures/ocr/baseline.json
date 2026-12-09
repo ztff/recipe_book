@@ -137,7 +137,7 @@
   },
   "B1-合成-标准长截图": {
     "name": "封面测试图16：9",
-    "ingredients": 5,
+    "ingredients": 4,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -146,14 +146,12 @@
       "牛腩",
       "番茄",
       "洋葱",
-      "4",
       "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
-      "主料",
       "调料"
     ],
     "stepDigests": [
@@ -167,7 +165,7 @@
   },
   "B2-合成-超长12步": {
     "name": "封面测试图16：9",
-    "ingredients": 5,
+    "ingredients": 4,
     "steps": 12,
     "fallback": false,
     "tips": false,
@@ -176,14 +174,12 @@
       "牛腩",
       "番茄",
       "洋葱",
-      "4",
       "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
-      "主料",
       "调料"
     ],
     "stepDigests": [
@@ -229,7 +225,7 @@
   },
   "B4-合成-低清480": {
     "name": "封面测试图16:9",
-    "ingredients": 6,
+    "ingredients": 5,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -238,7 +234,6 @@
       "牛腩",
       "番茄",
       "洋葱",
-      "4月",
       "适量目",
       "白胡椒粉"
     ],
@@ -246,7 +241,6 @@
       "主料",
       "主料",
       "辅料",
-      "主料",
       "主料",
       "调料"
     ],
@@ -261,7 +255,7 @@
   },
   "B5-合成-无封面纯文字": {
     "name": "番茄牛腩汤",
-    "ingredients": 5,
+    "ingredients": 4,
     "steps": 6,
     "fallback": false,
     "tips": false,
@@ -270,14 +264,12 @@
       "牛腩",
       "番茄 ３",
       "洋葱",
-      "4",
       "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
-      "主料",
       "调料"
     ],
     "stepDigests": [
@@ -291,7 +283,7 @@
   },
   "B6-合成-两屏拼接": {
     "name": "封面测试图16：9",
-    "ingredients": 5,
+    "ingredients": 4,
     "steps": 12,
     "fallback": false,
     "tips": false,
@@ -300,14 +292,12 @@
       "牛腩",
       "番茄",
       "洋葱",
-      "4",
       "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
-      "主料",
       "调料"
     ],
     "stepDigests": [
@@ -327,7 +317,7 @@
   },
   "B7-合成-三屏拼接": {
     "name": "封面测试图16：9",
-    "ingredients": 5,
+    "ingredients": 4,
     "steps": 18,
     "fallback": false,
     "tips": false,
@@ -336,14 +326,12 @@
       "牛腩",
       "番茄",
       "洋葱",
-      "4",
       "白胡椒粉"
     ],
     "ingredientGroups": [
       "主料",
       "主料",
       "辅料",
-      "主料",
       "调料"
     ],
     "stepDigests": [
