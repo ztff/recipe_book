@@ -24,6 +24,14 @@ import 'package:recipe_book/core/screenshot_parser.dart';
 ///
 /// 断言口径刻意选「稳的」：菜名、用料条数、步骤条数、是否退化、小贴士有无。
 /// 正文逐字比对不放进基线 —— 识别层一动就会全红，反而没人看。
+///
+/// 1.9.104：口径从「只数条数」加深到「条目骨架」。原来只比 `ingredients`
+/// 和 `steps` 的**长度**，用料名从「细面条」变成「面条」、两步被并成一段
+/// 但总数恰好没变，这类错法一条都抓不到。现在补两样同样稳的东西：
+///   - `ingredientNames` / `ingredientGroups`：每条用料的名字和分组，逐字比。
+///     名字是识别层最该稳住的东西，而且改动它一定是 bug。
+///   - `stepDigests`：每步「前 10 个字 + 长度档（S/M/L）」。既不会因为多认
+///     出一个标点就红，又能抓住「两步合并」「一步被拆」「行首错位」。
 void main() {
   const update = bool.fromEnvironment('UPDATE_BASELINE');
   final dir = Directory(p.join('test', 'fixtures', 'ocr'));
@@ -59,6 +67,9 @@ void main() {
       'fallback': r.stepsFallback,
       'tips': r.tips != null,
       'lines': layout.lines.length,
+      'ingredientNames': [for (final i in r.ingredients) i.name],
+      'ingredientGroups': [for (final i in r.ingredients) i.group],
+      'stepDigests': [for (final s in r.steps) _digest(s.text)],
     };
   }
 
@@ -92,8 +103,10 @@ void main() {
         continue;
       }
       for (final field in want.keys) {
-        final a = want[field];
-        final b = got[field];
+        // 逐字段比要过一道 jsonEncode：`ingredientNames` 这些是 List，
+        // 直接 `!=` 比的是引用，永远为真。
+        final a = jsonEncode(want[field]);
+        final b = jsonEncode(got[field]);
         if (a != b) diffs.add('$k.$field：基线 $a → 现在 $b');
       }
     }
@@ -133,8 +146,19 @@ void main() {
   });
 }
 
-OcrLayout _loadLayout(File f) {
-  final map = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+/// 一步正文的「骨架」：前 10 个字 + 长度档。
+///
+/// 只取前 10 字是为了扛住识别层的小改动（多一个标点、少一个空格不该红）；
+/// 长度用 S/M/L 三档而不是精确值，同理。但「两步并成一 步」「一步被拆成
+/// 两段」「行首被别的内容顶掉」这三种真错法，一定会改到这里。
+String _digest(String text) {
+  final t = text.replaceAll(RegExp(r'\s+'), '');
+  final head = t.length <= 10 ? t : t.substring(0, 10);
+  final band = t.length < 25 ? 'S' : (t.length <= 60 ? 'M' : 'L');
+  return head + '#' + band;
+}
+
+OcrLayout _loadLayout(File f) {  final map = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
   OcrLine line(Map<String, dynamic> m) => OcrLine(
     text: (m['text'] ?? '') as String,
     top: (m['top'] as num).toDouble(),
