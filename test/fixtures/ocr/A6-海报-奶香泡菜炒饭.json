@@ -1,0 +1,348 @@
+{
+  "savedAt": "2026-12-09T12:05:13.127148",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A6-海报-奶香泡菜炒饭.png",
+  "recipeName": "韩式食谱",
+  "width": 1122,
+  "height": 1402,
+  "downscaled": false,
+  "lineCount": 32,
+  "lines": [
+    {
+      "text": "2/3",
+      "left": 1039.7,
+      "top": 23.5,
+      "right": 1130.4,
+      "bottom": 78.3,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:2/3=0.92"
+    },
+    {
+      "text": "韩式食谱",
+      "left": 171.2,
+      "top": 111.4,
+      "right": 321.8,
+      "bottom": 173.8,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:韩式食谱=0.99"
+    },
+    {
+      "text": "奶香泡菜炒饭",
+      "left": 254.2,
+      "top": 171.8,
+      "right": 1012.7,
+      "bottom": 321.8,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "怎么做",
+      "left": 508.7,
+      "top": 326.7,
+      "right": 702.3,
+      "bottom": 386.3,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:怎么做=0.99"
+    },
+    {
+      "text": "政",
+      "left": 682.1,
+      "top": 344.2,
+      "right": 739.8,
+      "bottom": 376.0,
+      "score": 0.7,
+      "tile": 0,
+      "alt": "pad2:改=0.80"
+    },
+    {
+      "text": "约20分钟·2人份·一锅完成",
+      "left": 396.0,
+      "top": 402.0,
+      "right": 777.0,
+      "bottom": 435.0,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "准备食材",
+      "left": 624.0,
+      "top": 479.0,
+      "right": 792.0,
+      "bottom": 527.0,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:准备食材=1.00"
+    },
+    {
+      "text": "刀碎泡菜、切丁午餐肉、",
+      "left": 624.1,
+      "top": 537.2,
+      "right": 898.9,
+      "bottom": 571.2,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "切葱花。",
+      "left": 621.4,
+      "top": 573.4,
+      "right": 719.6,
+      "bottom": 610.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:切葱花。=1.00"
+    },
+    {
+      "text": "2",
+      "left": 182.9,
+      "top": 662.9,
+      "right": 216.1,
+      "bottom": 704.1,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:2=0.93"
+    },
+    {
+      "text": "小贴士",
+      "left": 902.2,
+      "top": 668.8,
+      "right": 1009.9,
+      "bottom": 718.3,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:小贴士=0.99"
+    },
+    {
+      "text": "，煎香午餐肉",
+      "left": 623.3,
+      "top": 672.2,
+      "right": 808.7,
+      "bottom": 719.5,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:煎香午餐肉=1.00"
+    },
+    {
+      "text": "先把泡菜炒香，",
+      "left": 907.5,
+      "top": 722.0,
+      "right": 1087.3,
+      "bottom": 764.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:先把泡菜炒香，=1.00"
+    },
+    {
+      "text": "将午餐肉煎至微脆，",
+      "left": 624.2,
+      "top": 730.2,
+      "right": 851.8,
+      "bottom": 762.8,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "味道更浓郁。",
+      "left": 907.9,
+      "top": 762.4,
+      "right": 1065.1,
+      "bottom": 802.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:味道更浓郁。=1.00"
+    },
+    {
+      "text": "再加入葱花。",
+      "left": 622.9,
+      "top": 767.9,
+      "right": 775.1,
+      "bottom": 802.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:再加入葱花。=1.00"
+    },
+    {
+      "text": "炒香泡菜",
+      "left": 623.8,
+      "top": 843.8,
+      "right": 778.2,
+      "bottom": 889.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:炒香泡菜=1.00"
+    },
+    {
+      "text": "3",
+      "left": 183.5,
+      "top": 856.5,
+      "right": 214.5,
+      "bottom": 894.5,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad0:③=0.51"
+    },
+    {
+      "text": "）加入泡菜、泡菜汁、",
+      "left": 625.9,
+      "top": 894.9,
+      "right": 847.1,
+      "bottom": 925.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:加入泡菜、泡菜汁、=1.00"
+    },
+    {
+      "text": "韩式辣酱和糖，",
+      "left": 625.4,
+      "top": 929.4,
+      "right": 792.6,
+      "bottom": 961.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:韩式辣酱和糖，=1.00"
+    },
+    {
+      "text": "翻炒均匀。",
+      "left": 624.8,
+      "top": 963.0,
+      "right": 745.2,
+      "bottom": 998.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:翻炒均匀。=0.98"
+    },
+    {
+      "text": "，加入米饭",
+      "left": 622.7,
+      "top": 1029.7,
+      "right": 781.3,
+      "bottom": 1075.3,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:加入米饭=1.00"
+    },
+    {
+      "text": "4",
+      "left": 184.2,
+      "top": 1041.2,
+      "right": 215.8,
+      "bottom": 1081.8,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:4=0.92"
+    },
+    {
+      "text": "小贴士",
+      "left": 901.5,
+      "top": 1045.3,
+      "right": 1009.5,
+      "bottom": 1097.3,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:小贴士=0.99"
+    },
+    {
+      "text": "加入米饭、酱油、",
+      "left": 626.0,
+      "top": 1084.0,
+      "right": 816.0,
+      "bottom": 1114.0,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:加入米饭、酱油、=1.00"
+    },
+    {
+      "text": "隔夜饭口感更好。",
+      "left": 909.7,
+      "top": 1095.6,
+      "right": 1084.2,
+      "bottom": 1141.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:隔夜饭口感更好。=0.99"
+    },
+    {
+      "text": "蛋黄酱或牛奶，",
+      "left": 626.4,
+      "top": 1118.4,
+      "right": 792.6,
+      "bottom": 1150.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:蛋黄酱或牛奶，=1.00"
+    },
+    {
+      "text": "翻炒均匀。",
+      "left": 625.2,
+      "top": 1152.2,
+      "right": 743.8,
+      "bottom": 1185.8,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:翻炒均匀。=0.99"
+    },
+    {
+      "text": "5",
+      "left": 182.7,
+      "top": 1224.4,
+      "right": 211.6,
+      "bottom": 1266.7,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:5=0.99"
+    },
+    {
+      "text": "加入配料完成",
+      "left": 618.1,
+      "top": 1229.1,
+      "right": 844.9,
+      "bottom": 1268.9,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "最后加入香油、海苔碎、",
+      "left": 610.7,
+      "top": 1279.3,
+      "right": 859.4,
+      "bottom": 1307.7,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "芝麻、芝士和唐心蛋。",
+      "left": 611.3,
+      "top": 1318.6,
+      "right": 830.2,
+      "bottom": 1346.9,
+      "score": 0.9,
+      "tile": 1,
+      "alt": "pad2:芝麻、芝士和心蛋。=0.99"
+    }
+  ],
+  "plainText": "2/3\n韩式食谱\n奶香泡菜炒饭\n怎么做\n政\n约20分钟·2人份·一锅完成\n准备食材\n刀碎泡菜、切丁午餐肉、\n切葱花。\n2\n小贴士\n，煎香午餐肉\n先把泡菜炒香，\n将午餐肉煎至微脆，\n味道更浓郁。\n再加入葱花。\n炒香泡菜\n3\n）加入泡菜、泡菜汁、\n韩式辣酱和糖，\n翻炒均匀。\n，加入米饭\n4\n小贴士\n加入米饭、酱油、\n隔夜饭口感更好。\n蛋黄酱或牛奶，\n翻炒均匀。\n5\n加入配料完成\n最后加入香油、海苔碎、\n芝麻、芝士和唐心蛋。",
+  "droppedCount": 2,
+  "droppedLines": [
+    {
+      "text": "recEmpty",
+      "left": 799.8,
+      "top": 317.8,
+      "right": 840.2,
+      "bottom": 352.2,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "recEmpty",
+      "left": 723.8,
+      "top": 344.8,
+      "right": 792.2,
+      "bottom": 387.2,
+      "score": 0.0,
+      "tile": 0
+    }
+  ]
+}

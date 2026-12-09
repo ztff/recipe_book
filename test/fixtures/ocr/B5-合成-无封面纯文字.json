@@ -1,0 +1,247 @@
+{
+  "savedAt": "2026-12-09T12:06:22.939230",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/B5-合成-无封面纯文字.png",
+  "recipeName": "番茄牛腩汤",
+  "width": 1080,
+  "height": 1342,
+  "downscaled": false,
+  "lineCount": 23,
+  "lines": [
+    {
+      "text": "番茄牛腩汤",
+      "left": 70.7,
+      "top": 81.7,
+      "right": 385.3,
+      "bottom": 143.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "汤羹·2人份·90分钟",
+      "left": 65.6,
+      "top": 152.8,
+      "right": 388.4,
+      "bottom": 191.8,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "用料",
+      "left": 62.1,
+      "top": 223.1,
+      "right": 148.9,
+      "bottom": 270.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:用料=1.00"
+    },
+    {
+      "text": "600克",
+      "left": 901.6,
+      "top": 267.3,
+      "right": 1027.4,
+      "bottom": 318.4,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:　600克=0.85"
+    },
+    {
+      "text": "牛腩",
+      "left": 62.1,
+      "top": 269.1,
+      "right": 147.9,
+      "bottom": 316.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:牛腩=1.00"
+    },
+    {
+      "text": "３个",
+      "left": 943.2,
+      "top": 314.2,
+      "right": 1026.8,
+      "bottom": 361.8,
+      "score": 0.7,
+      "tile": 0,
+      "alt": "pad2:　３个=0.73"
+    },
+    {
+      "text": "番茄",
+      "left": 63.6,
+      "top": 315.6,
+      "right": 147.4,
+      "bottom": 361.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:番茄=1.00"
+    },
+    {
+      "text": "半个",
+      "left": 939.9,
+      "top": 359.0,
+      "right": 1027.2,
+      "bottom": 411.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:半个=1.00"
+    },
+    {
+      "text": "洋葱",
+      "left": 61.7,
+      "top": 359.7,
+      "right": 148.3,
+      "bottom": 409.3,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:洋葱=1.00"
+    },
+    {
+      "text": "4片",
+      "left": 943.0,
+      "top": 406.0,
+      "right": 1025.0,
+      "bottom": 455.0,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:4片=1.00"
+    },
+    {
+      "text": "适量",
+      "left": 939.5,
+      "top": 453.5,
+      "right": 1025.5,
+      "bottom": 499.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:适量=1.00"
+    },
+    {
+      "text": "白胡椒粉",
+      "left": 63.6,
+      "top": 497.6,
+      "right": 221.4,
+      "bottom": 547.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:白胡椒粉=1.00"
+    },
+    {
+      "text": "少许",
+      "left": 940.8,
+      "top": 497.8,
+      "right": 1026.2,
+      "bottom": 547.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:少许=1.00"
+    },
+    {
+      "text": "做法",
+      "left": 61.5,
+      "top": 573.5,
+      "right": 148.5,
+      "bottom": 619.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:做法=1.00"
+    },
+    {
+      "text": "第1步牛腩冷水下锅焯水，撇掉浮沫，捞出用温水冲",
+      "left": 63.9,
+      "top": 619.9,
+      "right": 989.1,
+      "bottom": 666.1,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "洗干净。",
+      "left": 63.3,
+      "top": 679.3,
+      "right": 207.7,
+      "bottom": 726.7,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:洗干净。=1.00"
+    },
+    {
+      "text": "第2步番茄切块，洋葱切丝，姜切片，备用。",
+      "left": 65.8,
+      "top": 753.8,
+      "right": 841.2,
+      "bottom": 802.2,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "第3步锅里放少许油，下洋葱和姜片炒香，再放番茄",
+      "left": 65.9,
+      "top": 830.9,
+      "right": 990.1,
+      "bottom": 877.1,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "炒到出汁。",
+      "left": 62.9,
+      "top": 888.9,
+      "right": 240.1,
+      "bottom": 937.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:炒到出汁。=0.99"
+    },
+    {
+      "text": "第4步倒入牛腩，加热水没过食材，大火烧开转小火",
+      "left": 66.5,
+      "top": 965.5,
+      "right": 987.5,
+      "bottom": 1011.5,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "第5步小火炖四十分钟，出锅前加盐和白胡椒粉调味",
+      "left": 66.7,
+      "top": 1100.7,
+      "right": 989.3,
+      "bottom": 1144.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "即可。",
+      "left": 63.4,
+      "top": 1157.4,
+      "right": 166.6,
+      "bottom": 1206.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:即可。=1.00"
+    },
+    {
+      "text": "第6步盛出装碗，撒一点葱花，趁热吃。",
+      "left": 65.6,
+      "top": 1233.6,
+      "right": 759.4,
+      "bottom": 1278.4,
+      "score": 1.0,
+      "tile": 0
+    }
+  ],
+  "plainText": "番茄牛腩汤\n汤羹·2人份·90分钟\n用料\n600克\n牛腩\n３个\n番茄\n半个\n洋葱\n4片\n适量\n白胡椒粉\n少许\n做法\n第1步牛腩冷水下锅焯水，撇掉浮沫，捞出用温水冲\n洗干净。\n第2步番茄切块，洋葱切丝，姜切片，备用。\n第3步锅里放少许油，下洋葱和姜片炒香，再放番茄\n炒到出汁。\n第4步倒入牛腩，加热水没过食材，大火烧开转小火\n第5步小火炖四十分钟，出锅前加盐和白胡椒粉调味\n即可。\n第6步盛出装碗，撒一点葱花，趁热吃。",
+  "droppedCount": 1,
+  "droppedLines": [
+    {
+      "text": "recEmpty",
+      "left": 59.6,
+      "top": 403.6,
+      "right": 112.4,
+      "bottom": 504.4,
+      "score": 0.0,
+      "tile": 0
+    }
+  ]
+}

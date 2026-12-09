@@ -523,16 +523,38 @@ class OcrEngine(
     private fun cropQuad(full: Bitmap, points: List<FloatArray>, tileTop: Int): Bitmap? {
         val w = hypot((points[1][0] - points[0][0]).toDouble(), (points[1][1] - points[0][1]).toDouble())
         val h = hypot((points[3][0] - points[0][0]).toDouble(), (points[3][1] - points[0][1]).toDouble())
-        val ow = w.toInt().coerceIn(4, 2000)
+
+        // 窄框左边补一段。
+        //
+        // 分片检测时框会整体右移：540 宽的图切成 1400 高，检测要先放大到 960 宽、
+        // 再被 2000 长边压回 771，净放大 1.43 倍，数字笔画在插值里糊掉一截，
+        // 框左边界从 339 挪到 351 —— 正好越过「200克」的「2」。
+        // 同一块内容不切片时（净放大 1.78 倍）全部认得对，所以差的只是这十几个像素。
+        // 用料的数量列、序号这类短词左边通常是一片空白或列间空隙，补回来是安全的。
+        // 但不能碰到贴边的框：页面左边距只有二十来个像素，补出去会把边框线、
+        // 噪点一起裁进来，认成「東淀粉水」这种。所以只在框离左边缘够远时才补。
+        val padL = if (w < 250 && points[0][0] > 120) min(24.0, w * 0.35) else 0.0
+        val padLX = min(padL, max(0.0, points[0][0].toDouble())).toFloat()
+
+        val ow = (w + padLX).toInt().coerceIn(4, 2000)
         val oh = h.toInt().coerceIn(4, 2000)
         if (ow < 4 || oh < 4) return null
         val out = Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888)
+        // 补出来的左条是空白，先刷白：透明像素在识别输入里会变成 RGB(0,0,0)
+        out.eraseColor(0xFFFFFFFF.toInt())
         val src = FloatArray(8)
         for (i in 0 until 4) {
-            src[i * 2] = points[i][0]
+            // 左边两个点（0 左上、3 左下）向左挪，其余不动
+            val shift = if (i == 0 || i == 3) padLX else 0f
+            src[i * 2] = points[i][0] - shift
             src[i * 2 + 1] = points[i][1] + tileTop
         }
-        val dst = floatArrayOf(0f, 0f, ow.toFloat(), 0f, ow.toFloat(), oh.toFloat(), 0f, oh.toFloat())
+        val dst = floatArrayOf(
+            padLX, 0f,
+            padLX + w.toFloat(), 0f,
+            padLX + w.toFloat(), oh.toFloat(),
+            padLX, oh.toFloat(),
+        )
         val matrix = android.graphics.Matrix()
         matrix.setPolyToPoly(src, 0, dst, 0, 4)
         val canvas = android.graphics.Canvas(out)
@@ -660,11 +682,29 @@ class OcrEngine(
             }
             if (idx < 0) {
                 out.add(l)
-            } else if (l.score > out[idx].score) {
+            } else if (betterThan(l, out[idx])) {
                 out[idx] = l
             }
         }
         return out
+    }
+
+    /**
+     * 重叠区里的同一行，两片各出一次，选哪一条。
+     *
+     * 不能只看平均置信度。贴着片边缘的那次识别经常少吃一两个字，
+     * 而字越少平均分越高：C1 那张的「200克」在上一片末尾只剩「00克」，
+     * 0.95 分；下一片完整认出「200克」只有 0.88 分。按分数选就把首位数字丢了，
+     * 解析层拿到的 qty 是 0。
+     *
+     * 改成按「字数 × 平均分」比，完整的那条赢；打平时才退回平均分。
+     * 与 recognizeLine 里短框择优选法的口径一致。
+     */
+    private fun betterThan(a: OcrLine, b: OcrLine): Boolean {
+        val ta = a.text.length * a.score
+        val tb = b.text.length * b.score
+        if (abs(ta - tb) > 1e-4f) return ta > tb
+        return a.score > b.score
     }
 
     fun close() {

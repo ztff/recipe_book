@@ -1,0 +1,159 @@
+{
+  "savedAt": "2026-12-09T12:04:50.811029",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A4-海报-番茄炒鸡蛋.png",
+  "recipeName": "准备食材②处理食材",
+  "width": 768,
+  "height": 1024,
+  "downscaled": false,
+  "lineCount": 13,
+  "lines": [
+    {
+      "text": "②处理食材",
+      "left": 441.0,
+      "top": 326.6,
+      "right": 531.8,
+      "bottom": 353.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:②处理食材=0.96"
+    },
+    {
+      "text": "准备食材",
+      "left": 63.1,
+      "top": 327.9,
+      "right": 152.1,
+      "bottom": 352.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:准备食材=1.00"
+    },
+    {
+      "text": "番茄2个，鸡蛋3个，盐，糖，葱花，食用油",
+      "left": 31.5,
+      "top": 354.0,
+      "right": 339.7,
+      "bottom": 377.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "番茄切块，鸡蛋打散加少许盐",
+      "left": 412.2,
+      "top": 355.4,
+      "right": 626.2,
+      "bottom": 375.8,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:番茄切块，鸡蛋打散加少许盐=1.00"
+    },
+    {
+      "text": "炒鸡蛋",
+      "left": 60.7,
+      "top": 542.0,
+      "right": 132.9,
+      "bottom": 570.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:炒鸡蛋=1.00"
+    },
+    {
+      "text": "4炒番茄",
+      "left": 437.3,
+      "top": 543.7,
+      "right": 509.9,
+      "bottom": 569.9,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:4炒番茄=0.96"
+    },
+    {
+      "text": "少许油下番茄翻炒，加少许盐和糖炒出汁",
+      "left": 410.6,
+      "top": 572.2,
+      "right": 690.2,
+      "bottom": 592.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "热锅冷油，倒入蛋液，炒至凝固盛出",
+      "left": 29.8,
+      "top": 572.2,
+      "right": 287.8,
+      "bottom": 592.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "出锅装盘",
+      "left": 440.7,
+      "top": 753.5,
+      "right": 532.1,
+      "bottom": 778.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:出锅装盘=1.00"
+    },
+    {
+      "text": "混合翻炒",
+      "left": 62.3,
+      "top": 753.5,
+      "right": 152.9,
+      "bottom": 778.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:混合翻炒=1.00"
+    },
+    {
+      "text": "撒上葱花即可",
+      "left": 409.6,
+      "top": 780.8,
+      "right": 509.6,
+      "bottom": 802.4,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:撒上葱花即可=0.92"
+    },
+    {
+      "text": "倒回鸡蛋，与番茄一起快速翻炒均匀",
+      "left": 30.6,
+      "top": 781.0,
+      "right": 287.8,
+      "bottom": 801.4,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "小贴士：番茄炒出汁是关键，喜欢酸甜口可多加一点糖，汤汁拌饭超级好吃！",
+      "left": 129.9,
+      "top": 978.7,
+      "right": 642.1,
+      "bottom": 1001.3,
+      "score": 1.0,
+      "tile": 0
+    }
+  ],
+  "plainText": "②处理食材\n准备食材\n番茄2个，鸡蛋3个，盐，糖，葱花，食用油\n番茄切块，鸡蛋打散加少许盐\n炒鸡蛋\n4炒番茄\n少许油下番茄翻炒，加少许盐和糖炒出汁\n热锅冷油，倒入蛋液，炒至凝固盛出\n出锅装盘\n混合翻炒\n撒上葱花即可\n倒回鸡蛋，与番茄一起快速翻炒均匀\n小贴士：番茄炒出汁是关键，喜欢酸甜口可多加一点糖，汤汁拌饭超级好吃！",
+  "droppedCount": 2,
+  "droppedLines": [
+    {
+      "text": "recEmpty",
+      "left": 40.9,
+      "top": 39.3,
+      "right": 91.9,
+      "bottom": 278.3,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "recEmpty",
+      "left": 115.1,
+      "top": 111.9,
+      "right": 150.9,
+      "bottom": 292.9,
+      "score": 0.0,
+      "tile": 0
+    }
+  ]
+}

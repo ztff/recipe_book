@@ -307,6 +307,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     });
     try {
       final file = await _pickSourceImage();
+      debugPrint('ocr pick: ' +
+          (file == null
+              ? 'null(未选到图)'
+              : file.path + ' size=' + file.lengthSync().toString()));
       if (file == null) {
         // 选图期间页面可能已经被销毁（返回、被系统回收），这一处以前漏了判断
         if (mounted) setState(() => _ocrBusy = false);
@@ -323,6 +327,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       );
       _ocrWatch?.stop();
       if (layout == null) {
+        debugPrint('ocr layout null');
         if (!mounted) return;
         setState(() {
           _ocrBusy = false;

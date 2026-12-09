@@ -1,0 +1,317 @@
+{
+  "savedAt": "2026-12-09T12:04:39.057839",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A2-下厨房步骤页-咖喱牛肉.png",
+  "recipeName": "09:30Q6565",
+  "width": 600,
+  "height": 1326,
+  "downscaled": false,
+  "lineCount": 28,
+  "lines": [
+    {
+      "text": "Q6565",
+      "left": 409.0,
+      "top": 12.6,
+      "right": 579.9,
+      "bottom": 53.0,
+      "score": 0.5,
+      "tile": 0,
+      "alt": "pad0:Qa多E=0.24"
+    },
+    {
+      "text": "09:30",
+      "left": 32.0,
+      "top": 20.0,
+      "right": 101.9,
+      "bottom": 44.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:09:30=0.99"
+    },
+    {
+      "text": "用料",
+      "left": 32.4,
+      "top": 167.0,
+      "right": 94.8,
+      "bottom": 201.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:用料=1.00"
+    },
+    {
+      "text": "换算",
+      "left": 501.7,
+      "top": 169.0,
+      "right": 553.5,
+      "bottom": 198.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:换算=1.00"
+    },
+    {
+      "text": "500g",
+      "left": 511.4,
+      "top": 233.1,
+      "right": 583.8,
+      "bottom": 272.0,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:500g=1.00"
+    },
+    {
+      "text": "牛腩肉",
+      "left": 32.3,
+      "top": 235.8,
+      "right": 112.8,
+      "bottom": 266.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:牛腩肉=1.00"
+    },
+    {
+      "text": "土豆",
+      "left": 32.2,
+      "top": 309.9,
+      "right": 87.7,
+      "bottom": 340.3,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:土豆=0.96"
+    },
+    {
+      "text": "2个中等大小",
+      "left": 435.4,
+      "top": 310.7,
+      "right": 580.1,
+      "bottom": 340.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:2个中等大小=1.00"
+    },
+    {
+      "text": "1根",
+      "left": 537.5,
+      "top": 384.4,
+      "right": 581.9,
+      "bottom": 415.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:電1根=0.68"
+    },
+    {
+      "text": "胡萝卜",
+      "left": 32.1,
+      "top": 385.3,
+      "right": 111.1,
+      "bottom": 414.7,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:胡萝卜=0.98"
+    },
+    {
+      "text": "洋葱",
+      "left": 31.2,
+      "top": 458.7,
+      "right": 88.1,
+      "bottom": 490.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:洋葱=1.00"
+    },
+    {
+      "text": "1个",
+      "left": 541.4,
+      "top": 461.8,
+      "right": 577.5,
+      "bottom": 485.3,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:个=0.99"
+    },
+    {
+      "text": "100g",
+      "left": 514.0,
+      "top": 531.1,
+      "right": 583.9,
+      "bottom": 569.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:100g=1.00"
+    },
+    {
+      "text": "好侍百梦多咖喱",
+      "left": 32.7,
+      "top": 534.4,
+      "right": 214.6,
+      "bottom": 562.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:好侍百梦多咖喱=1.00"
+    },
+    {
+      "text": "步骤1",
+      "left": 31.3,
+      "top": 632.4,
+      "right": 113.9,
+      "bottom": 667.3,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:步骤1=1.00"
+    },
+    {
+      "text": "烹饪模式",
+      "left": 459.0,
+      "top": 634.7,
+      "right": 552.4,
+      "bottom": 663.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:烹饪模式=1.00"
+    },
+    {
+      "text": "将切好块的牛肉放在凉水锅里煮，水里放",
+      "left": 34.3,
+      "top": 746.1,
+      "right": 557.0,
+      "bottom": 775.0,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "入姜片，葱段，开锅后捞去浮沫在连肉带",
+      "left": 34.9,
+      "top": 787.2,
+      "right": 556.3,
+      "bottom": 816.1,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "水放入高压锅炳30分钟",
+      "left": 34.9,
+      "top": 829.6,
+      "right": 327.6,
+      "bottom": 856.6,
+      "score": 0.9,
+      "tile": 0
+    },
+    {
+      "text": "步骤2",
+      "left": 31.5,
+      "top": 898.5,
+      "right": 116.3,
+      "bottom": 932.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:步骤2=0.99"
+    },
+    {
+      "text": "洋葱切小块，胡萝下丢皮切滚刀小块，王",
+      "left": 34.0,
+      "top": 998.1,
+      "right": 556.5,
+      "bottom": 1028.5,
+      "score": 0.9,
+      "tile": 0
+    },
+    {
+      "text": "豆去皮切块（泡入水中，否则会变色)备用！",
+      "left": 34.3,
+      "top": 1039.9,
+      "right": 564.9,
+      "bottom": 1069.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "步骤3",
+      "left": 31.5,
+      "top": 1109.9,
+      "right": 116.3,
+      "bottom": 1143.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:步骤3=1.00"
+    },
+    {
+      "text": "放少量油，将洋葱，王豆，胡罗下一起放",
+      "left": 34.9,
+      "top": 1210.1,
+      "right": 557.0,
+      "bottom": 1239.0,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "4.7万",
+      "left": 81.9,
+      "top": 1279.6,
+      "right": 145.5,
+      "bottom": 1309.4,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:4.7万=0.94"
+    },
+    {
+      "text": "156",
+      "left": 208.3,
+      "top": 1280.1,
+      "right": 256.3,
+      "bottom": 1309.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:156=1.00"
+    },
+    {
+      "text": "交作业",
+      "left": 318.4,
+      "top": 1280.2,
+      "right": 395.4,
+      "bottom": 1309.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:①交作业=0.81"
+    },
+    {
+      "text": "说点什么..",
+      "left": 428.3,
+      "top": 1280.4,
+      "right": 547.3,
+      "bottom": 1309.6,
+      "score": 0.8,
+      "tile": 0,
+      "alt": "pad2:说点什么..=0.82"
+    }
+  ],
+  "plainText": "Q6565\n09:30\n用料\n换算\n500g\n牛腩肉\n土豆\n2个中等大小\n1根\n胡萝卜\n洋葱\n1个\n100g\n好侍百梦多咖喱\n步骤1\n烹饪模式\n将切好块的牛肉放在凉水锅里煮，水里放\n入姜片，葱段，开锅后捞去浮沫在连肉带\n水放入高压锅炳30分钟\n步骤2\n洋葱切小块，胡萝下丢皮切滚刀小块，王\n豆去皮切块（泡入水中，否则会变色)备用！\n步骤3\n放少量油，将洋葱，王豆，胡罗下一起放\n4.7万\n156\n交作业\n说点什么..",
+  "droppedCount": 3,
+  "droppedLines": [
+    {
+      "text": "为",
+      "left": 107.2,
+      "top": 26.4,
+      "right": 126.8,
+      "bottom": 39.9,
+      "score": 0.3,
+      "tile": 0
+    },
+    {
+      "text": "N",
+      "left": 397.2,
+      "top": 26.7,
+      "right": 408.2,
+      "bottom": 38.3,
+      "score": 0.4,
+      "tile": 0
+    },
+    {
+      "text": "detScore",
+      "left": 375.8,
+      "top": 29.8,
+      "right": 379.1,
+      "bottom": 31.8,
+      "score": 0.4,
+      "tile": -1
+    }
+  ]
+}

@@ -65,7 +65,10 @@ void main() {
       expect(text.contains('"score"'), isTrue);
     });
 
-    test('只留最近 10 份', () async {
+    // 1.9.98 起 keep 从 10 提到 200（建识别回归网要一次留下 15 张压测样本）。
+    // 跑满 200 份太慢，这里验证「上限常量对、没超上限不删、latest 正确」；
+    // 超出裁剪的路径在 keep=10 时代验证过，逻辑没动。
+    test('留档上限 200 份，未超上限一份不删', () async {
       for (final f in OcrRawStore.list()) {
         f.deleteSync();
       }
@@ -74,7 +77,8 @@ void main() {
         // 文件名精确到秒，隔开一点避免同名覆盖
         await Future<void>.delayed(const Duration(milliseconds: 1100));
       }
-      expect(OcrRawStore.count, 10);
+      expect(OcrRawStore.keep, 200);
+      expect(OcrRawStore.count, 13);
       final latest = OcrRawStore.latest();
       expect(latest, isNotNull);
       expect(latest!.readAsStringSync().contains('第12次'), isTrue);

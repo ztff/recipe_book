@@ -1,0 +1,432 @@
+{
+  "savedAt": "2026-12-09T12:06:15.442955",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/B4-合成-低清480.png",
+  "recipeName": "封面测试图16:9",
+  "width": 480,
+  "height": 1849,
+  "downscaled": false,
+  "lineCount": 35,
+  "lines": [
+    {
+      "text": "封面测试图16:9",
+      "left": 135.8,
+      "top": 122.4,
+      "right": 338.1,
+      "bottom": 151.0,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:封面测试图16:9=0.98"
+    },
+    {
+      "text": "番茄牛腩汤",
+      "left": 31.8,
+      "top": 316.9,
+      "right": 355.9,
+      "bottom": 379.8,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "汤囊·2人份·90分钟",
+      "left": 29.5,
+      "top": 392.8,
+      "right": 356.2,
+      "bottom": 424.8,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "用料",
+      "left": 28.5,
+      "top": 461.1,
+      "right": 111.5,
+      "bottom": 505.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:用料=1.00"
+    },
+    {
+      "text": "牛腩",
+      "left": 26.3,
+      "top": 506.4,
+      "right": 112.3,
+      "bottom": 553.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:牛腩=1.00"
+    },
+    {
+      "text": "600克",
+      "left": 345.2,
+      "top": 509.0,
+      "right": 433.9,
+      "bottom": 548.7,
+      "score": 0.8,
+      "tile": 0,
+      "alt": "pad2:600弓=0.85"
+    },
+    {
+      "text": "番茄",
+      "left": 28.0,
+      "top": 553.1,
+      "right": 112.0,
+      "bottom": 599.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:番茄=0.99"
+    },
+    {
+      "text": "3",
+      "left": 389.7,
+      "top": 557.7,
+      "right": 423.0,
+      "bottom": 595.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:3=0.99"
+    },
+    {
+      "text": "洋葱",
+      "left": 27.9,
+      "top": 599.1,
+      "right": 112.1,
+      "bottom": 646.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:洋葱=1.00"
+    },
+    {
+      "text": "半个",
+      "left": 386.0,
+      "top": 601.6,
+      "right": 435.8,
+      "bottom": 644.4,
+      "score": 0.8,
+      "tile": 0,
+      "alt": "pad2:半个=0.98"
+    },
+    {
+      "text": "4月",
+      "left": 388.6,
+      "top": 647.6,
+      "right": 431.8,
+      "bottom": 685.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:4F=0.78"
+    },
+    {
+      "text": "目",
+      "left": 431.7,
+      "top": 682.1,
+      "right": 451.4,
+      "bottom": 705.5,
+      "score": 0.4,
+      "tile": 0,
+      "alt": "pad2:旦=0.22"
+    },
+    {
+      "text": "适量",
+      "left": 382.9,
+      "top": 688.1,
+      "right": 464.8,
+      "bottom": 738.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:适量=1.00"
+    },
+    {
+      "text": "少许",
+      "left": 383.5,
+      "top": 739.1,
+      "right": 464.9,
+      "bottom": 783.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:少许=1.00"
+    },
+    {
+      "text": "白胡椒粉",
+      "left": 30.6,
+      "top": 739.7,
+      "right": 185.7,
+      "bottom": 783.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:白胡椒粉=0.99"
+    },
+    {
+      "text": "做法",
+      "left": 27.0,
+      "top": 813.1,
+      "right": 112.3,
+      "bottom": 857.8,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:做法=1.00"
+    },
+    {
+      "text": "第1步牛腩冷水下锅焯",
+      "left": 29.8,
+      "top": 861.4,
+      "right": 435.0,
+      "bottom": 904.0,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "水，撇掉浮沫，捞出用",
+      "left": 30.3,
+      "top": 920.7,
+      "right": 438.0,
+      "bottom": 962.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "温水冲洗干净。",
+      "left": 30.1,
+      "top": 980.3,
+      "right": 289.1,
+      "bottom": 1020.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "第2步番茄切块，洋葱",
+      "left": 28.6,
+      "top": 1053.4,
+      "right": 436.2,
+      "bottom": 1097.7,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "切丝，姜切片，备用。",
+      "left": 29.7,
+      "top": 1113.4,
+      "right": 411.2,
+      "bottom": 1158.2,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "第3步锅里放少许油，",
+      "left": 29.9,
+      "top": 1189.8,
+      "right": 409.0,
+      "bottom": 1232.2,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "下洋葱和姜片炒香，再",
+      "left": 31.3,
+      "top": 1242.8,
+      "right": 428.2,
+      "bottom": 1282.7,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "放番加炒到出汁。",
+      "left": 31.1,
+      "top": 1309.6,
+      "right": 326.6,
+      "bottom": 1348.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "第4步倒入牛腩，加热",
+      "left": 27.8,
+      "top": 1375.8,
+      "right": 425.2,
+      "bottom": 1421.2,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "，加热",
+      "left": 349.9,
+      "top": 1383.1,
+      "right": 436.9,
+      "bottom": 1412.7,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:，加热=0.99"
+    },
+    {
+      "text": "水没过食材，大火烧升",
+      "left": 30.1,
+      "top": 1439.6,
+      "right": 427.9,
+      "bottom": 1478.9,
+      "score": 0.9,
+      "tile": 1
+    },
+    {
+      "text": "转小火。",
+      "left": 25.9,
+      "top": 1493.7,
+      "right": 163.2,
+      "bottom": 1544.3,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:转小火。=0.99"
+    },
+    {
+      "text": "第5步小火炖四十分钟",
+      "left": 29.0,
+      "top": 1573.5,
+      "right": 423.0,
+      "bottom": 1616.5,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "，出锅前加盐和白胡椒",
+      "left": 35.9,
+      "top": 1635.9,
+      "right": 428.1,
+      "bottom": 1674.6,
+      "score": 0.9,
+      "tile": 1
+    },
+    {
+      "text": "粉调味即可。",
+      "left": 29.7,
+      "top": 1693.7,
+      "right": 239.8,
+      "bottom": 1735.8,
+      "score": 0.9,
+      "tile": 1,
+      "alt": "pad2:粉调味即可。=0.96"
+    },
+    {
+      "text": "第6步",
+      "left": 26.4,
+      "top": 1766.8,
+      "right": 159.6,
+      "bottom": 1817.9,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:第6步=1.00"
+    },
+    {
+      "text": "盛出装碗，撤一",
+      "left": 140.4,
+      "top": 1770.9,
+      "right": 424.1,
+      "bottom": 1811.1,
+      "score": 0.9,
+      "tile": 1
+    },
+    {
+      "text": "，杉拟艺",
+      "left": 187.1,
+      "top": 1829.3,
+      "right": 310.9,
+      "bottom": 1863.4,
+      "score": 0.6,
+      "tile": 1,
+      "alt": "pad2:，杉拟,=0.64"
+    },
+    {
+      "text": "点葱化",
+      "left": 34.0,
+      "top": 1830.0,
+      "right": 150.5,
+      "bottom": 1862.5,
+      "score": 0.8,
+      "tile": 1,
+      "alt": "pad2:点葱化=0.83"
+    }
+  ],
+  "plainText": "封面测试图16:9\n番茄牛腩汤\n汤囊·2人份·90分钟\n用料\n牛腩\n600克\n番茄\n3\n洋葱\n半个\n4月\n目\n适量\n少许\n白胡椒粉\n做法\n第1步牛腩冷水下锅焯\n水，撇掉浮沫，捞出用\n温水冲洗干净。\n第2步番茄切块，洋葱\n切丝，姜切片，备用。\n第3步锅里放少许油，\n下洋葱和姜片炒香，再\n放番加炒到出汁。\n第4步倒入牛腩，加热\n，加热\n水没过食材，大火烧升\n转小火。\n第5步小火炖四十分钟\n，出锅前加盐和白胡椒\n粉调味即可。\n第6步\n盛出装碗，撤一\n，杉拟艺\n点葱化",
+  "droppedCount": 9,
+  "droppedLines": [
+    {
+      "text": "recEmpty",
+      "left": 409.5,
+      "top": 503.9,
+      "right": 471.2,
+      "bottom": 697.2,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "recEmpty",
+      "left": 27.6,
+      "top": 643.6,
+      "right": 71.8,
+      "bottom": 738.1,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "recEmpty",
+      "left": 398.8,
+      "top": 648.0,
+      "right": 408.3,
+      "bottom": 651.2,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "recEmpty",
+      "left": 400.2,
+      "top": 650.8,
+      "right": 409.7,
+      "bottom": 654.0,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "px<20",
+      "left": 416.5,
+      "top": 574.7,
+      "right": 417.9,
+      "bottom": 576.1,
+      "score": 0.0,
+      "tile": -1
+    },
+    {
+      "text": "px<20",
+      "left": 416.5,
+      "top": 577.5,
+      "right": 417.9,
+      "bottom": 578.9,
+      "score": 0.0,
+      "tile": -1
+    },
+    {
+      "text": "hit<6",
+      "left": 427.0,
+      "top": 619.5,
+      "right": 428.4,
+      "bottom": 624.4,
+      "score": 0.0,
+      "tile": -1
+    },
+    {
+      "text": "hit<6",
+      "left": 402.5,
+      "top": 642.6,
+      "right": 404.6,
+      "bottom": 646.8,
+      "score": 0.0,
+      "tile": -1
+    },
+    {
+      "text": "hit<6",
+      "left": 424.2,
+      "top": 665.0,
+      "right": 425.6,
+      "bottom": 669.2,
+      "score": 0.0,
+      "tile": -1
+    }
+  ]
+}

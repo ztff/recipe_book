@@ -1,0 +1,136 @@
+{
+  "savedAt": "2026-12-09T12:05:22.278219",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A7-拼图-照烧肥牛饭.png",
+  "recipeName": "照烧汁（一人份）：2勺生抽|1勺蚝油",
+  "width": 1440,
+  "height": 1920,
+  "downscaled": false,
+  "lineCount": 13,
+  "lines": [
+    {
+      "text": "照烧汁（一人份）：2勺生抽|1勺蚝油",
+      "left": 729.0,
+      "top": 507.0,
+      "right": 1429.0,
+      "bottom": 553.0,
+      "score": 0.9,
+      "tile": 0
+    },
+    {
+      "text": "洋葱切条",
+      "left": 249.8,
+      "top": 547.8,
+      "right": 455.2,
+      "bottom": 603.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:洋葱切条=1.00"
+    },
+    {
+      "text": "1勺蜂蜜|大半勺老抽|少许黑胡椒",
+      "left": 758.9,
+      "top": 550.0,
+      "right": 1398.2,
+      "bottom": 594.1,
+      "score": 0.9,
+      "tile": 0
+    },
+    {
+      "text": "1勺玉米淀粉|半碗温水",
+      "left": 861.9,
+      "top": 591.9,
+      "right": 1297.1,
+      "bottom": 635.1,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "烧锅水煮开加姜片料酒",
+      "left": 115.2,
+      "top": 1165.2,
+      "right": 595.7,
+      "bottom": 1205.5,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "油热下入洋葱炒软",
+      "left": 903.5,
+      "top": 1176.8,
+      "right": 1271.2,
+      "bottom": 1220.8,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "下入肥牛变色捞出备用",
+      "left": 122.8,
+      "top": 1209.9,
+      "right": 590.5,
+      "bottom": 1254.2,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "装盘添个温泉蛋",
+      "left": 907.7,
+      "top": 1780.4,
+      "right": 1249.6,
+      "bottom": 1826.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "倒入肥牛淋上料汁",
+      "left": 138.8,
+      "top": 1782.6,
+      "right": 557.9,
+      "bottom": 1835.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "小红书",
+      "left": 1306.5,
+      "top": 1792.0,
+      "right": 1386.8,
+      "bottom": 1824.8,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:小红书=0.96"
+    },
+    {
+      "text": "美美完成V超简单快速",
+      "left": 832.3,
+      "top": 1829.1,
+      "right": 1326.6,
+      "bottom": 1879.4,
+      "score": 0.9,
+      "tile": 1
+    },
+    {
+      "text": "大火收汁",
+      "left": 244.9,
+      "top": 1837.2,
+      "right": 447.8,
+      "bottom": 1887.2,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:大火收汁=0.97"
+    },
+    {
+      "text": "送4762",
+      "left": 1329.1,
+      "top": 1848.6,
+      "right": 1407.7,
+      "bottom": 1882.9,
+      "score": 0.9,
+      "tile": 1,
+      "alt": "pad2:速4762=0.87"
+    }
+  ],
+  "plainText": "照烧汁（一人份）：2勺生抽|1勺蚝油\n洋葱切条\n1勺蜂蜜|大半勺老抽|少许黑胡椒\n1勺玉米淀粉|半碗温水\n烧锅水煮开加姜片料酒\n油热下入洋葱炒软\n下入肥牛变色捞出备用\n装盘添个温泉蛋\n倒入肥牛淋上料汁\n小红书\n美美完成V超简单快速\n大火收汁\n送4762",
+  "droppedCount": 0,
+  "droppedLines": []
+}

@@ -1,0 +1,162 @@
+{
+  "A1-豆包对话-孜然土豆炒牛肉": {
+    "name": "豆包〉",
+    "ingredients": 0,
+    "steps": 6,
+    "fallback": false,
+    "tips": false,
+    "lines": 32
+  },
+  "A2-下厨房步骤页-咖喱牛肉": {
+    "name": "09:30Q6565",
+    "ingredients": 5,
+    "steps": 3,
+    "fallback": false,
+    "tips": false,
+    "lines": 28
+  },
+  "A3-下厨房详情-虾仁": {
+    "name": "步骤4",
+    "ingredients": 0,
+    "steps": 1,
+    "fallback": false,
+    "tips": false,
+    "lines": 14
+  },
+  "A4-海报-番茄炒鸡蛋": {
+    "name": "准备食材②处理食材",
+    "ingredients": 0,
+    "steps": 3,
+    "fallback": true,
+    "tips": false,
+    "lines": 13
+  },
+  "A5-纯文字-回锅肉": {
+    "name": "回锅肉美味做法",
+    "ingredients": 0,
+    "steps": 5,
+    "fallback": false,
+    "tips": false,
+    "lines": 12
+  },
+  "A6-海报-奶香泡菜炒饭": {
+    "name": "韩式食谱",
+    "ingredients": 0,
+    "steps": 4,
+    "fallback": false,
+    "tips": false,
+    "lines": 32
+  },
+  "A7-拼图-照烧肥牛饭": {
+    "name": "照烧汁（一人份）：2勺生抽|1勺蚝油",
+    "ingredients": 0,
+    "steps": 3,
+    "fallback": true,
+    "tips": false,
+    "lines": 13
+  },
+  "A8-英文-虾捞面": {
+    "name": "HowtoMakeShrimp",
+    "ingredients": 0,
+    "steps": 3,
+    "fallback": true,
+    "tips": false,
+    "lines": 12
+  },
+  "B1-合成-标准长截图": {
+    "name": "封面测试图16：9",
+    "ingredients": 7,
+    "steps": 6,
+    "fallback": false,
+    "tips": false,
+    "lines": 24
+  },
+  "B2-合成-超长12步": {
+    "name": "封面测试图16：9",
+    "ingredients": 7,
+    "steps": 12,
+    "fallback": false,
+    "tips": false,
+    "lines": 31
+  },
+  "B3-合成-深色底": {
+    "name": "封面测试图16：9",
+    "ingredients": 4,
+    "steps": 6,
+    "fallback": false,
+    "tips": false,
+    "lines": 19
+  },
+  "B4-合成-低清480": {
+    "name": "封面测试图16:9",
+    "ingredients": 7,
+    "steps": 6,
+    "fallback": false,
+    "tips": false,
+    "lines": 35
+  },
+  "B5-合成-无封面纯文字": {
+    "name": "番茄牛腩汤",
+    "ingredients": 7,
+    "steps": 6,
+    "fallback": false,
+    "tips": false,
+    "lines": 23
+  },
+  "B6-合成-两屏拼接": {
+    "name": "封面测试图16：9",
+    "ingredients": 7,
+    "steps": 12,
+    "fallback": false,
+    "tips": false,
+    "lines": 48
+  },
+  "B7-合成-三屏拼接": {
+    "name": "封面测试图16：9",
+    "ingredients": 7,
+    "steps": 18,
+    "fallback": false,
+    "tips": false,
+    "lines": 72
+  },
+  "C1-下厨房-芥蓝炒牛肉": {
+    "name": "朝汕妈妈们拿手家常菜之芥.···",
+    "ingredients": 8,
+    "steps": 11,
+    "fallback": false,
+    "tips": true,
+    "lines": 106
+  },
+  "C2-下厨房-辣椒炒肉": {
+    "name": "正宗辣椒炒肉",
+    "ingredients": 10,
+    "steps": 10,
+    "fallback": false,
+    "tips": false,
+    "lines": 65
+  },
+  "C3-下厨房-糖醋排骨": {
+    "name": "懒人版糖醋排骨",
+    "ingredients": 10,
+    "steps": 6,
+    "fallback": false,
+    "tips": true,
+    "lines": 79
+  },
+  "C4-下厨房-酸菜炖大骨头": {
+    "name": "酸菜炖大骨头",
+    "ingredients": 15,
+    "steps": 17,
+    "fallback": false,
+    "tips": true,
+    "lines": 95
+  },
+  "C5-下厨房-清炒红薯叶": {
+    "name": "清炒红薯叶",
+    "ingredients": 3,
+    "steps": 3,
+    "fallback": false,
+    "tips": true,
+    "lines": 38
+  }
+}

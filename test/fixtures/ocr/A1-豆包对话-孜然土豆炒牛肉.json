@@ -1,0 +1,381 @@
+{
+  "savedAt": "2026-12-09T12:04:29.594517",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A1-豆包对话-孜然土豆炒牛肉.png",
+  "recipeName": "豆包〉",
+  "width": 1080,
+  "height": 2404,
+  "downscaled": false,
+  "lineCount": 32,
+  "lines": [
+    {
+      "text": "34",
+      "left": 738.5,
+      "top": 25.5,
+      "right": 1012.1,
+      "bottom": 97.4,
+      "score": 0.8,
+      "tile": 0
+    },
+    {
+      "text": "22:28",
+      "left": 67.8,
+      "top": 41.8,
+      "right": 191.2,
+      "bottom": 84.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:22:28=1.00"
+    },
+    {
+      "text": "豆包〉",
+      "left": 481.8,
+      "top": 162.8,
+      "right": 601.2,
+      "bottom": 213.2,
+      "score": 0.8,
+      "tile": 0,
+      "alt": "pad2:豆包〉=0.91"
+    },
+    {
+      "text": "内容由AI生成",
+      "left": 457.6,
+      "top": 218.6,
+      "right": 654.4,
+      "bottom": 253.4,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:内容由AI生成=0.89"
+    },
+    {
+      "text": "孜然土豆炒牛肉",
+      "left": 83.2,
+      "top": 316.2,
+      "right": 455.8,
+      "bottom": 368.8,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "食材预处理",
+      "left": 82.6,
+      "top": 429.6,
+      "right": 338.4,
+      "bottom": 481.4,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "1.土豆切好，下锅焯水至断生，捞出沥干备",
+      "left": 80.9,
+      "top": 539.9,
+      "right": 956.1,
+      "bottom": 586.1,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "用。",
+      "left": 122.0,
+      "top": 605.7,
+      "right": 204.0,
+      "bottom": 663.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:用。=1.00"
+    },
+    {
+      "text": "2.牛肉切好放入碗中，加淀粉、少许盐、鸡",
+      "left": 79.1,
+      "top": 713.1,
+      "right": 959.9,
+      "bottom": 761.9,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "精、生抽、孜然粒抓匀腌制；喜欢辣味可",
+      "left": 132.9,
+      "top": 784.9,
+      "right": 960.1,
+      "bottom": 831.1,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "加辣椒面拌匀。",
+      "left": 131.5,
+      "top": 854.1,
+      "right": 428.5,
+      "bottom": 903.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "炒制步骤",
+      "left": 78.7,
+      "top": 956.7,
+      "right": 289.3,
+      "bottom": 1012.3,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:炒制步骤=0.99"
+    },
+    {
+      "text": "1.热锅倒油，油热后放入牛肉快速滑散，变色",
+      "left": 83.7,
+      "top": 1069.7,
+      "right": 1001.3,
+      "bottom": 1113.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "后盛出备用。",
+      "left": 128.8,
+      "top": 1135.4,
+      "right": 382.2,
+      "bottom": 1188.3,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "后篮山雷用。",
+      "left": 147.2,
+      "top": 1157.2,
+      "right": 382.8,
+      "bottom": 1189.8,
+      "score": 0.7,
+      "tile": 1
+    },
+    {
+      "text": "2.锅中留底油，放入洋葱翻炒，再加入蒜",
+      "left": 79.9,
+      "top": 1235.9,
+      "right": 915.1,
+      "bottom": 1282.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "末、辣椒段，放入辣黄豆酱或小块火锅底",
+      "left": 132.9,
+      "top": 1306.9,
+      "right": 960.1,
+      "bottom": 1353.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "料，翻炒出香味。",
+      "left": 131.7,
+      "top": 1376.7,
+      "right": 474.3,
+      "bottom": 1424.3,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "翻炒出香味",
+      "left": 222.1,
+      "top": 1380.6,
+      "right": 452.9,
+      "bottom": 1411.0,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "3.倒入土豆翻炒混合，再放回牛肉，加入小",
+      "left": 79.9,
+      "top": 1480.9,
+      "right": 961.1,
+      "bottom": 1527.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "葱段，大火快速翻炒，按需调整咸淡调",
+      "left": 132.1,
+      "top": 1550.1,
+      "right": 915.9,
+      "bottom": 1599.8,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "味。",
+      "left": 124.1,
+      "top": 1613.1,
+      "right": 210.3,
+      "bottom": 1677.3,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:味。=1.00"
+    },
+    {
+      "text": "4.关火出锅前撒入孜然粒和白芝麻，翻拌均",
+      "left": 81.9,
+      "top": 1725.9,
+      "right": 960.1,
+      "bottom": 1772.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "匀即可。",
+      "left": 128.7,
+      "top": 1791.7,
+      "right": 295.3,
+      "bottom": 1848.6,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:匀即可。=1.00"
+    },
+    {
+      "text": "分",
+      "left": 215.9,
+      "top": 1943.9,
+      "right": 289.1,
+      "bottom": 1990.1,
+      "score": 0.5,
+      "tile": 1,
+      "alt": "pad0:分=0.29"
+    },
+    {
+      "text": "快速",
+      "left": 66.6,
+      "top": 2067.6,
+      "right": 219.4,
+      "bottom": 2117.4,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:快速>=0.85"
+    },
+    {
+      "text": "」AI创作",
+      "left": 317.5,
+      "top": 2069.5,
+      "right": 493.5,
+      "bottom": 2115.5,
+      "score": 0.9,
+      "tile": 1,
+      "alt": "pad2:AI创作=0.99"
+    },
+    {
+      "text": "打电话",
+      "left": 908.6,
+      "top": 2069.6,
+      "right": 1080.4,
+      "bottom": 2115.4,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:打电话=1.00"
+    },
+    {
+      "text": "照片动起来",
+      "left": 623.6,
+      "top": 2071.6,
+      "right": 823.4,
+      "bottom": 2113.4,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:照片动起来=1.00"
+    },
+    {
+      "text": "发消息或按住说话...",
+      "left": 187.3,
+      "top": 2228.3,
+      "right": 584.7,
+      "bottom": 2273.7,
+      "score": 0.9,
+      "tile": 1
+    },
+    {
+      "text": "(+)",
+      "left": 958.0,
+      "top": 2232.0,
+      "right": 999.0,
+      "bottom": 2272.0,
+      "score": 0.8,
+      "tile": 1,
+      "alt": "pad2:(+=0.71"
+    },
+    {
+      "text": "()",
+      "left": 839.8,
+      "top": 2234.8,
+      "right": 877.2,
+      "bottom": 2271.2,
+      "score": 0.7,
+      "tile": 1,
+      "alt": "pad2:=0.00"
+    }
+  ],
+  "plainText": "34\n22:28\n豆包〉\n内容由AI生成\n孜然土豆炒牛肉\n食材预处理\n1.土豆切好，下锅焯水至断生，捞出沥干备\n用。\n2.牛肉切好放入碗中，加淀粉、少许盐、鸡\n精、生抽、孜然粒抓匀腌制；喜欢辣味可\n加辣椒面拌匀。\n炒制步骤\n1.热锅倒油，油热后放入牛肉快速滑散，变色\n后盛出备用。\n后篮山雷用。\n2.锅中留底油，放入洋葱翻炒，再加入蒜\n末、辣椒段，放入辣黄豆酱或小块火锅底\n料，翻炒出香味。\n翻炒出香味\n3.倒入土豆翻炒混合，再放回牛肉，加入小\n葱段，大火快速翻炒，按需调整咸淡调\n味。\n4.关火出锅前撒入孜然粒和白芝麻，翻拌均\n匀即可。\n分\n快速\n」AI创作\n打电话\n照片动起来\n发消息或按住说话...\n(+)\n()",
+  "droppedCount": 7,
+  "droppedLines": [
+    {
+      "text": "必",
+      "left": 977.7,
+      "top": 185.7,
+      "right": 1026.3,
+      "bottom": 230.3,
+      "score": 0.2,
+      "tile": 0
+    },
+    {
+      "text": "0",
+      "left": 314.4,
+      "top": 1944.4,
+      "right": 394.6,
+      "bottom": 1991.6,
+      "score": 0.2,
+      "tile": 1
+    },
+    {
+      "text": "recEmpty",
+      "left": 282.9,
+      "top": 1960.9,
+      "right": 300.1,
+      "bottom": 1973.1,
+      "score": 0.0,
+      "tile": 1
+    },
+    {
+      "text": "recEmpty",
+      "left": 584.3,
+      "top": 2079.3,
+      "right": 618.7,
+      "bottom": 2106.7,
+      "score": 0.0,
+      "tile": 1
+    },
+    {
+      "text": "px<20",
+      "left": 754.0,
+      "top": 46.0,
+      "right": 756.0,
+      "bottom": 48.0,
+      "score": 0.0,
+      "tile": -1
+    },
+    {
+      "text": "detScore",
+      "left": 145.0,
+      "top": 1170.0,
+      "right": 153.0,
+      "bottom": 1173.0,
+      "score": 0.4,
+      "tile": -1
+    },
+    {
+      "text": "detScore",
+      "left": 299.0,
+      "top": 1965.0,
+      "right": 323.0,
+      "bottom": 1970.0,
+      "score": 0.4,
+      "tile": -1
+    }
+  ]
+}

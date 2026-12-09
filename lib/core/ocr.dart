@@ -130,10 +130,29 @@ Future<OcrLayout?> recognizeLayoutNative(
     _activeProgress = onProgress;
     _lastTotal = 1;
     onProgress?.call(0, 1);
+    final exists = image.existsSync();
+    final size = exists ? image.lengthSync() : -1;
+    debugPrint('ocr invoke: path=' +
+        image.path +
+        ' exists=' +
+        exists.toString() +
+        ' size=' +
+        size.toString());
     final raw = await _ocrChannel.invokeMapMethod<String, dynamic>(
       'recognize',
       {'path': image.path},
     );
+    debugPrint('ocr raw: ' +
+        (raw == null
+            ? 'null'
+            : 'lines=' +
+                ((raw['lines'] as List?)?.length ?? -1).toString() +
+                ' dropped=' +
+                ((raw['droppedLines'] as List?)?.length ?? -1).toString() +
+                ' w=' +
+                ((raw['width'] as num?)?.toInt() ?? -1).toString() +
+                ' h=' +
+                ((raw['height'] as num?)?.toInt() ?? -1).toString()));
     onProgress?.call(
       _lastTotal > 0 ? _lastTotal : 1,
       _lastTotal > 0 ? _lastTotal : 1,

@@ -20,6 +20,7 @@ class ScreenRecipe {
     this.tips,
     this.coverRect,
     this.droppedLines = 0,
+    this.stepsFallback = false,
   });
 
   final String? name;
@@ -28,6 +29,9 @@ class ScreenRecipe {
   final List<ScreenIngredient> ingredients;
   final List<ScreenStep> steps;
   final String? tips;
+  /// 步骤是按段落切的，不是按「第N步」切的（图上没认出步骤号）。
+  /// 复核页据此换个说法，别让用户以为原文就长这样。
+  final bool stepsFallback;
 
   /// 成品图的位置。长截图通常把成品大图放在最上面、菜名之前，
   /// 这里是在「顶部到第一个步骤」之间找出来的最大空白块。
@@ -91,6 +95,78 @@ class ScreenStep {
 
 
 
+/// 紧跟数字的量词：`2个中等大小` 是数量不是步骤标题，`2煎香午餐肉` 才是。
+const Set<String> _measureHeads = {
+  '个', '只', '片', '根', '棵', '把', '勺', '碗', '杯', '块', '条', '瓣', '颗',
+  '粒', '包', '袋', '瓶', '盒', '张', '朵', '克', '斤', '两', '升', '段', '壶',
+  '盅', '碟', '罐', '扎', '筒', '铲', '盘', '层', '捏', '人', '分', '秒', '小',
+  '大', '半', 'g', 'G', 'm', 'k', '即', '次',
+};
+
+/// 找右侧「贴士」那一列的左边界；没有返回 null。
+///
+/// 判据是「列名本身在行首、且明显靠右」。单看某一行间隙分不出栏和
+/// 「名称 + 数量」，但列名只有一两个，很好认；认到之后整列按 x 对齐剔除。
+double? _tipsColumnLeft(List<OcrLine> rows, int width) {
+  for (final line in rows) {
+    final t = line.text.trim();
+    if (t.isEmpty || t.length > 8) continue;
+    if (!_isTipsHeaderLine(t)) continue;
+    if (!_isSideColumn(line, rows, width)) continue;
+    return line.left;
+  }
+  return null;
+}
+
+/// 行高的中位数。用来判断某一行是不是明显的大字标题。
+double _medianLineHeight(List<OcrLine> rows) {
+  if (rows.isEmpty) return 0;
+  final hs = rows
+      .map((e) => (e.bottom - e.top).clamp(1.0, 400.0))
+      .toList()
+    ..sort();
+  return hs[hs.length ~/ 2];
+}
+
+/// 这一行是不是「小贴士」的标题行。
+///
+/// 不能用「包含」判。两栏海报里右侧那一列列名会被合并进左侧的标题行，
+/// 变成「2煎香午餐肉贴士」这种，含「贴士」但整行是正文。要求标题词出现在
+/// 行首、且后面只剩标点；后面还跟着字的（「贴士：少放盐」）算内容行。
+bool _isTipsHeaderLine(String t) {
+  final s = t.replaceFirst(
+    RegExp(r'^[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉]+'),
+    '',
+  );
+  for (final h in _tipsHeaders) {
+    if (s.length < h.length) continue;
+    if (s.substring(0, h.length).toLowerCase() != h.toLowerCase()) continue;
+    final rest = s
+        .substring(h.length)
+        .replaceAll(
+          RegExp(r'[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉“”‘’（）【】]'),
+          '',
+        );
+    if (rest.isEmpty) return true;
+  }
+  return false;
+}
+
+/// 判断这一行是不是右侧窄栏里的列名，而不是整篇的分区标题。
+///
+/// 两栏海报常在右侧单起一列「贴士」，那是每一步的小提示；把它当成
+/// 「小贴士」区的起点，从它往下的正文就全被划进 tips，步骤一条不剩。
+/// 分区标题一定和正文共用一条左边线，窄栏列名明显靠右，用左边界排掉。
+///
+/// A6 那张奶香泡菜炒饭：正文 left≈620，右侧「贴士」left=902，图宽 1122，
+/// 偏了 25%。行数太少时中位数不可靠，直接不判。
+bool _isSideColumn(OcrLine line, List<OcrLine> rows, int width) {
+  if (rows.length < 6 || width <= 0) return false;
+  final lefts = rows.map((e) => e.left).toList()..sort();
+  final median = lefts[lefts.length ~/ 2];
+  return line.left > median + width * 0.12;
+}
+
 /// 把整张截图的识别结果解析成一道菜。
 /// [rules] 传数据库里的规则集，不传就用内置的。
 ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
@@ -102,7 +178,19 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   //（「用料  丢进菜篮子」），会被下面的界面词整行吃掉，
   // 所以在过滤之前先把它认出来。
   double? ingTop;
-  for (final line in _joinContinuation(_mergeRowFragments(layout.lines))) {
+  // 两栏海报右栏那一列（列名「贴士」）是每一步的小提示，不是正文。
+  // 它和左栏标题落在同一条水平线上，合并时就拼成了「2煎香午餐肉贴士」，
+  // 之后整篇都被当成小贴士区。先按列名定位这一列，整列剔掉再合并。
+  //
+  // 只认「列名在行首 + 明显靠右」的图，正常整篇小贴士标题和正文左对齐，
+  // 不会命中，也就不会误删正文。
+  final columnLeft = _tipsColumnLeft(layout.lines, layout.width);
+  final source = columnLeft == null
+      ? layout.lines
+      : layout.lines
+          .where((e) => (e.left - columnLeft).abs() > layout.width * 0.015)
+          .toList();
+  for (final line in _joinContinuation(_mergeRowFragments(source))) {
     final t = line.text.trim();
     if (t.isEmpty) continue;
     if (ingTop == null && _isIngredientHeaderLine(t)) {
@@ -134,18 +222,127 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       ingTop = line.top;
       continue;
     }
-    if (tipsTop == null && _hasAny(t, _tipsHeaders) && t.length <= 8) {
+    if (tipsTop == null &&
+        _isTipsHeaderLine(t) &&
+        t.length <= 8 &&
+        !_isSideColumn(line, usable, layout.width)) {
       tipsTop = line.top;
       continue;
     }
-    final m = _stepHeader.firstMatch(t);
+    var m = _stepHeader.firstMatch(t);
+    var bare = false;
+    if (m == null) {
+      // 海报式编号：数字和标题之间没有分隔符（「2煎香午餐肉」）。
+      // 数量行也长这样（「2个中等大小」），所以要求紧跟的是汉字、不以量词
+      // 开头，且去掉编号后还有 4 个字。
+      final num = RegExp(r'^\d{1,2}').firstMatch(t);
+      // 编号只可能是 1–30：海报最多十几步。下厨房的「83综会评分」也能凑成
+      // 「83 + 综会评分」（4 个汉字），不加这道上限就会被当成步骤头，
+      // 还会把用料区的下边界顶到它下面去。
+      final numValue = int.tryParse(num?.group(0) ?? '') ?? 0;
+      if (num != null && num.end < t.length && numValue >= 1 && numValue <= 30) {
+        // 编号后面可能先跟一个点再是标题（海报常写成「2·煎香午餐肉」）。
+        // 识别层给窄框补过左边界之后，这个点有时会留在框里变成「，煎香午餐肉」，
+        // 所以先剥掉前导标点再判首字，否则整条步骤头认不出来。
+        final rest = t
+            .substring(num.end)
+            .replaceFirst(RegExp(r'^[\s：:、,，.．·—\-）)】\]]+'), '');
+        if (rest.isNotEmpty) {
+          final c = rest.codeUnitAt(0);
+          final chinese = c >= 0x4e00 && c <= 0x9fff;
+          if (chinese && rest.length >= 4 && !_measureHeads.contains(rest[0])) {
+            m = num;
+            bare = true;
+          }
+        }
+      }
+    }
     if (m != null) {
-      // 号后面可能直接跟正文，也可能只有个冒号，还可能什么都没有。
-      final rest = t
-          .substring(m.end)
+      // 1.9.97：纯数字 / 圈号这类编号，只认「用料」区之后的。
+      // 用料表本身也可能写成「1. 五花肉 300 克（切块）」，长度护栏挡不住全部。
+      final head = m.group(0)!;
+      final numbered = !head.startsWith('第') && !head.startsWith('步骤');
+      // 海报式编号的匹配覆盖了整行，截断位置得用编号本身的长度；
+      // 其他分支的编号后面还有标点，用 m.end 才对。
+      final cut = bare ? head.length : m.end;
+      final rest0 = t
+          .substring(cut)
           .replaceFirst(RegExp(r'^[\s：:、,，.．·—\-]+'), '')
           .trim();
+      if (numbered) {
+        // 编号型的三道闸：小贴士里的「1.」「2.」是提示条目，不是步骤；
+        // 太短的不像正文；能被当成「名称 + 数量」的，是用料行。
+        // 但含动作词的要放行——「加入1又1/2大匙红油豆瓣酱」长得像用量，其实是做法。
+        final tips = tipsTop;
+        if (tips != null && line.top > tips) continue;
+        if (bare) {
+          if (rest0.length < 4) continue;
+        } else if (rest0.length < 8) {
+          continue;
+        }
+        if (_parseAmount(rest0) != null && !_hasStepVerb(rest0)) continue;
+      }
+      // 号后面可能直接跟正文，也可能只有个冒号，还可能什么都没有。
+      final rest = rest0;
       stepHeads.add((top: line.top, rest: rest, line: line));
+    }
+  }
+
+  // 1.9.97：整篇一个步骤头都没有时的退路。
+  //
+  // 低清截图上「第1步」这三个字经常被整段读丢（压测 B4：六条正文几乎一字不差，
+  // 却因为没有头直接变成 0 步、复核页一张卡都不给）。这时按行距把用料之后的正文
+  // 切段当步骤 —— 宁可分段粗一点，也别让用户看到"什么都没识别出来"。
+  //
+  // 只在零步骤头时启用，且要求切出 ≥2 段、每段 ≥8 字，避免把一句正文拆成好几步。
+  var stepsFallback = false;
+  if (stepHeads.isEmpty) {
+    final anchor = ingTop != null ? null : (usable.length > 2 ? usable[1] : null);
+    final floor = ingTop ?? anchor?.top;
+    // 没有「用料」标题时地板只能落到第二行，可这行常常是菜名或大标题。
+    // 字号明显大于正文、又只有几个字（中文菜名一般不超过 8 个），说明下面
+    // 还混着标题和海报文案，按行距硬切只会切出一堆糊段（A6 那张两栏海报
+    // 切出「翻炒均匀。」这种），不如 0 步让用户手填。英文图那一行是长标题，
+    // 不会命中，fallback 照常。
+    final anchorText = anchor?.text.trim() ?? '';
+    final bigTitle = anchor != null &&
+        anchor.height > _medianLineHeight(usable) * 1.8 &&
+        anchorText.length <= 8;
+    if (floor != null && !bigTitle) {
+      final tips = tipsTop;
+      final bodyLines = usable
+          .where((e) => e.top > floor && (tips == null || e.top < tips))
+          .toList();
+      if (bodyLines.length >= 3) {
+        final blocks = <List<OcrLine>>[];
+        var cur = <OcrLine>[];
+        double? prevTop;
+        for (final line in bodyLines) {
+          final h = (line.bottom - line.top).clamp(1.0, 400.0);
+          if (prevTop != null && (line.top - prevTop) > h * 1.8) {
+            if (cur.isNotEmpty) blocks.add(cur);
+            cur = <OcrLine>[];
+          }
+          cur.add(line);
+          prevTop = line.top;
+        }
+        if (cur.isNotEmpty) blocks.add(cur);
+        final kept = blocks
+            .where((b) => b.map((e) => e.text.trim()).join().length >= 8)
+            .toList();
+        if (kept.length >= 2) {
+          for (final b in kept) {
+            // 段首行要自己带进 rest：下面取 rows 用的是 top > startY，
+            // 块首行正好卡在边界上，不放进 rest 就会丢掉每段的第一句。
+            stepHeads.add((
+              top: b.first.top,
+              rest: b.first.text.trim(),
+              line: b.first,
+            ));
+          }
+          stepsFallback = true;
+        }
+      }
     }
   }
 
@@ -314,6 +511,9 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
 
   // 步骤
   final steps = <ScreenStep>[];
+  // 纯晒图步骤（下厨房图下只印「成品照」「拍照2」）只整篇 ≥3 步时才判：
+  // 两步的短菜谱本来就可能只有几个字，判据会误伤。
+  final dropThinSteps = stepHeads.length >= 3;
   for (var i = 0; i < stepHeads.length; i++) {
     final head = stepHeads[i];
     final startY = head.top;
@@ -322,18 +522,25 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       nextTop ?? (tipsTop ?? layout.height.toDouble()),
       tipsTop != null && tipsTop > startY ? tipsTop : double.infinity,
     );
+    // 步骤图上面常压着贴纸字（C1 第 13 步的「牛气冲天！」「芥蓝炒牛肉」），
+    // 这些字明显靠右、字号也乱，按侧栏剔掉，剩下的才可能是正文。
     final rows = usable
         .where((e) => e.top > startY && e.top < endY)
+        .where((e) => !_isSideColumn(e, usable, layout.width))
         .toList();
     final body = <String>[
-      if (head.rest.isNotEmpty && !_isPunctuationNoise(head.rest)) head.rest,
+      if (head.rest.isNotEmpty && !_isPunctuationNoise(head.rest))
+        _asStepTitle(head.rest, head.line, rows),
       ...rows
           .map((e) => e.text.trim())
           .where((e) => e.isNotEmpty && !_isPunctuationNoise(e)),
     ];
-    final rect = _findImageBlock(layout, startY, endY, body);
+    final text = _joinBySentence(body);
+    if (dropThinSteps && _isThinStep(text)) continue;
+    // 退化切段时不给配图：段边界本来就不准，框出来的多半是空白或下一段的内容。
+    final rect = stepsFallback ? null : _findImageBlock(layout, startY, endY, body);
     steps.add(ScreenStep(
-      text: _joinBySentence(body),
+      text: text,
       imageRect: rect,
       low: rows.any(_isLowScore) ||
           (head.rest.isNotEmpty && _isLowScore(head.line)),
@@ -369,12 +576,27 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
     ],
     tips: tips == null ? null : fixTypos(tips),
     droppedLines: dropped,
+    stepsFallback: stepsFallback,
   );
 }
 
 /// OCR 按屏幕宽度断行，一句话常被切成两半。上一行没写完就接上，
 /// 只在句末标点处换行，显示出来才像人写的。
 String joinBySentence(List<String> lines) => _joinBySentence(lines);
+
+/// 海报式的步骤标题（「加入米饭」）和正文之间一个标点都没有，直接拼就成了
+/// 「加入米饭口入米饭、酱油…」，读着像错字。短标题补个冒号分开。
+///
+/// 不能只看长度：低清图会把一整句话拆成两行（「牛腩冷水下锅焯」+「水，撇掉浮沫…」），
+/// 补冒号就成了「牛腩冷水下锅焯：水」，比粘连更糟。海报的标题是单独一档大字，
+/// 行高比正文高出一截；同字号的一律当成被切断的句子，原样拼回去。
+String _asStepTitle(String rest, OcrLine line, List<OcrLine> rows) {
+  if (rest.length > 10) return rest;
+  if (RegExp(r'[。！？；：，、.!?;:,]$').hasMatch(rest)) return rest;
+  final bodyH = _medianLineHeight(rows);
+  if (bodyH <= 0 || line.height < bodyH * 1.15) return rest;
+  return rest + '：';
+}
 
 String _joinBySentence(List<String> lines) {
   final parts = <String>[];
@@ -396,8 +618,12 @@ double _firstAfter(
   double fallback,
   double afterY,
 ) {
+  // 只看第一个步骤头是不够的：用料区前面可能混进一个假步骤头
+  //（C5 的「83综会评分」被当成「83 + 综会评分」），它的位置在用料区上方，
+  // 过滤后就一个都不剩，用料区只好一路吃到小贴士，把整段步骤正文当用料收进来。
+  // 这里要取「所有步骤头里第一个位于用料区下方的」。
   final candidates = <double>[
-    if (stepHeads.isNotEmpty) stepHeads.first.top,
+    ...stepHeads.map((e) => e.top),
     ?tipsTop,
   ].where((e) => e > afterY).toList()
     ..sort();
@@ -411,6 +637,23 @@ bool _isPunctuationNoise(String text) {
   if (t.isEmpty) return true;
   final meaningful = RegExp(r'[一-龥A-Za-z0-9]').allMatches(t).length;
   return meaningful == 0;
+}
+
+/// 菜谱正文里没有内容、也不是做法的「步骤」。
+///
+/// 下厨房的作者会把成品图当成一步来发，图下面只印「成品照」「拍照2」这种字，
+/// 有的还只有图上贴纸的文字。真正的短步骤都带动作词（「装盘」「出锅」「收汁」），
+/// 靠动作词保下来，不带动作又不到 6 个字的就当这一张只是配图，整步丢掉。
+bool _isThinStep(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return true;
+  final han = RegExp(r'[\u4e00-\u9fa5]').allMatches(t).length;
+  // 英文菜谱（A8）整段没有汉字，汉字数不能当长度用，直接放行。
+  if (han == 0) return false;
+  // 带中文句读的就是一句话（C4 的「獴十、备用」只有 4 个字也是个动作），
+  // 海报图下的「成品照」这种一个标点都没有。
+  if (RegExp(r'[，。！？；：、]').hasMatch(t)) return false;
+  return han < 6 && !_hasStepVerb(t);
 }
 
 /// 食材名：只要不是乱码（中文占比过低）就收。
@@ -498,7 +741,11 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
     unit: unit,
     group: grp,
     // 这里也要带上：重建对象时漏掉 low，前面算出来的低置信标记就白算了。
-    low: i.low,
+    //
+    // 数量是 0 又带单位（「0克」「00克」）：识别层把首位数字吃掉了，
+    // 200 克认成 00 克。值本身没法倒推，只能标出来让用户核对 ——
+    // 一篇菜谱里写「0 克」本来就说不通。
+    low: i.low || (fixed.qty == 0 && unit != null && unit.trim().isNotEmpty),
   );
 }
 

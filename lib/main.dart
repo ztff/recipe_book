@@ -9,6 +9,7 @@ import 'core/app_settings.dart';
 import 'core/backup.dart';
 import 'core/image_migrate.dart';
 import 'core/lan_share.dart';
+import 'core/ocr_bench.dart';
 import 'core/paths.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
@@ -53,6 +54,9 @@ Future<void> main() async {
     _log('seed=' + seeded.toString());
     loadSettings();
     _log('settings loaded');
+    // 压测批量入口：只在测试包里、且设备上有队列文件时才接管，
+    // 跑完自己 exit。正式包在第一步判断包名时就返回 false。
+    if (await maybeRunOcrBench()) return;
     _setupLanShare();
     runApp(const RecipeApp());
     _log('runApp called');

@@ -1,0 +1,130 @@
+{
+  "savedAt": "2026-12-09T12:05:29.555742",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A8-英文-虾捞面.png",
+  "recipeName": "HowtoMakeShrimp",
+  "width": 898,
+  "height": 1600,
+  "downscaled": false,
+  "lineCount": 12,
+  "lines": [
+    {
+      "text": "HowtoMakeShrimp",
+      "left": 16.0,
+      "top": 51.4,
+      "right": 858.8,
+      "bottom": 163.7,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "LoMeinRecipe?",
+      "left": 106.5,
+      "top": 155.9,
+      "right": 764.4,
+      "bottom": 253.2,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "Stage1",
+      "left": 151.3,
+      "top": 635.1,
+      "right": 284.5,
+      "bottom": 682.0,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:Stage1=0.99"
+    },
+    {
+      "text": "Stage2",
+      "left": 604.9,
+      "top": 636.9,
+      "right": 738.3,
+      "bottom": 684.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:Stage2=0.96"
+    },
+    {
+      "text": "CooktheNoodles",
+      "left": 106.3,
+      "top": 676.9,
+      "right": 353.0,
+      "bottom": 713.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:CooktheNoodles=0.95"
+    },
+    {
+      "text": "PreparetheSauce",
+      "left": 548.8,
+      "top": 684.4,
+      "right": 805.7,
+      "bottom": 719.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "Stage4",
+      "left": 606.5,
+      "top": 1049.0,
+      "right": 738.6,
+      "bottom": 1093.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:Stage4=0.97"
+    },
+    {
+      "text": "Stage3",
+      "left": 142.3,
+      "top": 1054.4,
+      "right": 273.9,
+      "bottom": 1099.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:Stage3=0.95"
+    },
+    {
+      "text": "Stir-FrytheVegetables",
+      "left": 523.7,
+      "top": 1096.9,
+      "right": 843.0,
+      "bottom": 1135.6,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "CooktheShrimp",
+      "left": 110.2,
+      "top": 1100.1,
+      "right": 342.6,
+      "bottom": 1140.6,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:CooktheShrimp=0.93"
+    },
+    {
+      "text": "Stage5",
+      "left": 402.2,
+      "top": 1475.1,
+      "right": 531.5,
+      "bottom": 1515.7,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:Stage5=0.99"
+    },
+    {
+      "text": "CombineEverythingandServe",
+      "left": 248.0,
+      "top": 1528.3,
+      "right": 679.7,
+      "bottom": 1565.7,
+      "score": 0.9,
+      "tile": 1
+    }
+  ],
+  "plainText": "HowtoMakeShrimp\nLoMeinRecipe?\nStage1\nStage2\nCooktheNoodles\nPreparetheSauce\nStage4\nStage3\nStir-FrytheVegetables\nCooktheShrimp\nStage5\nCombineEverythingandServe",
+  "droppedCount": 0,
+  "droppedLines": []
+}

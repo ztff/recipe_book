@@ -1,0 +1,164 @@
+{
+  "savedAt": "2026-12-09T12:04:45.053985",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/A3-下厨房详情-虾仁.png",
+  "recipeName": "步骤4",
+  "width": 720,
+  "height": 1280,
+  "downscaled": false,
+  "lineCount": 14,
+  "lines": [
+    {
+      "text": "16:05",
+      "left": 331.1,
+      "top": 10.9,
+      "right": 388.1,
+      "bottom": 36.4,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:16:05=0.99"
+    },
+    {
+      "text": "步骤4",
+      "left": 46.2,
+      "top": 164.0,
+      "right": 127.0,
+      "bottom": 199.8,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:步骤4=1.00"
+    },
+    {
+      "text": "虾仁清洗干净，丢掉虾线，加入1小勺盐，加入1小勺白",
+      "left": 48.2,
+      "top": 616.7,
+      "right": 674.8,
+      "bottom": 645.6,
+      "score": 0.9,
+      "tile": 0
+    },
+    {
+      "text": "酒拌匀腌制15分钟",
+      "left": 49.0,
+      "top": 654.3,
+      "right": 260.7,
+      "bottom": 680.7,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:酒拌匀腌制15分钟=0.93"
+    },
+    {
+      "text": "烹饪步骤",
+      "left": 46.4,
+      "top": 792.6,
+      "right": 193.6,
+      "bottom": 834.1,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:烹饪步骤=0.93"
+    },
+    {
+      "text": "一键",
+      "left": 608.0,
+      "top": 821.0,
+      "right": 669.2,
+      "bottom": 855.2,
+      "score": 0.9,
+      "tile": 0,
+      "alt": "pad2:一键=0.90"
+    },
+    {
+      "text": "烹制",
+      "left": 607.3,
+      "top": 848.0,
+      "right": 668.5,
+      "bottom": 882.2,
+      "score": 0.8,
+      "tile": 0,
+      "alt": "pad2:点制=0.71"
+    },
+    {
+      "text": "第二步：倒入橄榄油",
+      "left": 48.4,
+      "top": 869.7,
+      "right": 283.1,
+      "bottom": 898.1,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:第二步：倒入橄榄油=0.98"
+    },
+    {
+      "text": "2",
+      "left": 352.9,
+      "top": 1023.4,
+      "right": 369.3,
+      "bottom": 1045.1,
+      "score": 0.5,
+      "tile": 0,
+      "alt": "pad2:=0.00"
+    },
+    {
+      "text": "00.00:00",
+      "left": -0.9,
+      "top": 1224.6,
+      "right": 85.6,
+      "bottom": 1248.1,
+      "score": 0.7,
+      "tile": 0,
+      "alt": "pad2:00:00:00=0.68"
+    },
+    {
+      "text": "00:60.20",
+      "left": 316.4,
+      "top": 1224.6,
+      "right": 402.9,
+      "bottom": 1248.1,
+      "score": 0.6,
+      "tile": 0,
+      "alt": "pad2:00.66.26=0.59"
+    },
+    {
+      "text": "00.00.10",
+      "left": 158.9,
+      "top": 1224.6,
+      "right": 244.6,
+      "bottom": 1248.1,
+      "score": 0.5,
+      "tile": 0,
+      "alt": "pad2:00.00.10=0.60"
+    },
+    {
+      "text": "00.66.50",
+      "left": 476.9,
+      "top": 1224.6,
+      "right": 562.6,
+      "bottom": 1248.1,
+      "score": 0.5,
+      "tile": 0,
+      "alt": "pad2:00.66.56=0.43"
+    },
+    {
+      "text": "100.60.40",
+      "left": 635.1,
+      "top": 1224.6,
+      "right": 720.1,
+      "bottom": 1248.1,
+      "score": 0.6,
+      "tile": 0,
+      "alt": "pad2:00.60.40=0.57"
+    }
+  ],
+  "plainText": "16:05\n步骤4\n虾仁清洗干净，丢掉虾线，加入1小勺盐，加入1小勺白\n酒拌匀腌制15分钟\n烹饪步骤\n一键\n烹制\n第二步：倒入橄榄油\n2\n00.00:00\n00:60.20\n00.00.10\n00.66.50\n100.60.40",
+  "droppedCount": 1,
+  "droppedLines": [
+    {
+      "text": "Vm",
+      "left": 643.8,
+      "top": 13.8,
+      "right": 666.4,
+      "bottom": 30.4,
+      "score": 0.3,
+      "tile": 0
+    }
+  ]
+}

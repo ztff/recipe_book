@@ -1,0 +1,224 @@
+{
+  "savedAt": "2026-12-09T12:06:03.473614",
+  "appVersion": "1.9.98+173",
+  "sourceImage": "/sdcard/Android/data/com.yg.recipe_book.test/files/ocr_bench/input/B3-合成-深色底.png",
+  "recipeName": "封面测试图16：9",
+  "width": 1080,
+  "height": 1949,
+  "downscaled": false,
+  "lineCount": 19,
+  "lines": [
+    {
+      "text": "封面测试图16：9",
+      "left": 302.0,
+      "top": 275.8,
+      "right": 745.0,
+      "bottom": 336.6,
+      "score": 0.9,
+      "tile": 0
+    },
+    {
+      "text": "番茄牛腩汤",
+      "left": 70.0,
+      "top": 691.0,
+      "right": 387.0,
+      "bottom": 755.0,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "汤囊·2人份·90分钟",
+      "left": 65.3,
+      "top": 766.3,
+      "right": 388.7,
+      "bottom": 801.7,
+      "score": 1.0,
+      "tile": 0
+    },
+    {
+      "text": "用料",
+      "left": 63.6,
+      "top": 835.6,
+      "right": 147.4,
+      "bottom": 881.4,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:用料=1.00"
+    },
+    {
+      "text": "600克",
+      "left": 895.3,
+      "top": 873.5,
+      "right": 1032.2,
+      "bottom": 944.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:600克=0.91"
+    },
+    {
+      "text": "牛腩",
+      "left": 62.8,
+      "top": 880.8,
+      "right": 148.2,
+      "bottom": 930.2,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:牛腩=0.99"
+    },
+    {
+      "text": "番茄",
+      "left": 63.5,
+      "top": 925.5,
+      "right": 147.5,
+      "bottom": 976.5,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:番茄=1.00"
+    },
+    {
+      "text": "31",
+      "left": 949.2,
+      "top": 933.2,
+      "right": 983.8,
+      "bottom": 968.8,
+      "score": 0.8,
+      "tile": 0,
+      "alt": "pad2:31=0.71"
+    },
+    {
+      "text": "白胡椒粉",
+      "left": 65.1,
+      "top": 1112.1,
+      "right": 222.9,
+      "bottom": 1159.9,
+      "score": 1.0,
+      "tile": 0,
+      "alt": "pad2:白胡椒粉=0.98"
+    },
+    {
+      "text": "做法",
+      "left": 64.1,
+      "top": 1180.5,
+      "right": 150.4,
+      "bottom": 1225.8,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:做法=1.00"
+    },
+    {
+      "text": "第1步牛腩冷水下锅焯水，撇掉浮沫，捞出用温水冲",
+      "left": 69.1,
+      "top": 1229.9,
+      "right": 1001.0,
+      "bottom": 1270.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "洗干净。",
+      "left": 64.8,
+      "top": 1285.8,
+      "right": 209.7,
+      "bottom": 1332.1,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:洗干净。=1.00"
+    },
+    {
+      "text": "第2步番茄切块，洋葱切丝，姜切片，备用。",
+      "left": 67.0,
+      "top": 1361.7,
+      "right": 851.1,
+      "bottom": 1407.0,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "第3步锅里放少许油，下洋葱和姜片炒香，再放番茄",
+      "left": 67.6,
+      "top": 1438.8,
+      "right": 1004.9,
+      "bottom": 1481.1,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "炒到出汁。",
+      "left": 65.5,
+      "top": 1495.4,
+      "right": 245.2,
+      "bottom": 1541.9,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:炒到出汁。=0.99"
+    },
+    {
+      "text": "第4步倒入牛腩，加热水没过食材，大火烧开转小火",
+      "left": 68.1,
+      "top": 1573.2,
+      "right": 1001.9,
+      "bottom": 1615.4,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "第5步小火炖四十分钟，出锅前加盐和白胡椒粉调味",
+      "left": 69.0,
+      "top": 1707.4,
+      "right": 1002.7,
+      "bottom": 1748.5,
+      "score": 1.0,
+      "tile": 1
+    },
+    {
+      "text": "即可。",
+      "left": 66.0,
+      "top": 1764.4,
+      "right": 165.7,
+      "bottom": 1810.6,
+      "score": 1.0,
+      "tile": 1,
+      "alt": "pad2:即可。=1.00"
+    },
+    {
+      "text": "第6步盛出装碗，撒一点葱花，趁热吃。",
+      "left": 67.7,
+      "top": 1840.8,
+      "right": 768.1,
+      "bottom": 1882.9,
+      "score": 1.0,
+      "tile": 1
+    }
+  ],
+  "plainText": "封面测试图16：9\n番茄牛腩汤\n汤囊·2人份·90分钟\n用料\n600克\n牛腩\n番茄\n31\n白胡椒粉\n做法\n第1步牛腩冷水下锅焯水，撇掉浮沫，捞出用温水冲\n洗干净。\n第2步番茄切块，洋葱切丝，姜切片，备用。\n第3步锅里放少许油，下洋葱和姜片炒香，再放番茄\n炒到出汁。\n第4步倒入牛腩，加热水没过食材，大火烧开转小火\n第5步小火炖四十分钟，出锅前加盐和白胡椒粉调味\n即可。\n第6步盛出装碗，撒一点葱花，趁热吃。",
+  "droppedCount": 3,
+  "droppedLines": [
+    {
+      "text": "recEmpty",
+      "left": 920.0,
+      "top": 895.4,
+      "right": 1046.2,
+      "bottom": 1178.2,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "recEmpty",
+      "left": 43.2,
+      "top": 953.1,
+      "right": 167.0,
+      "bottom": 1133.6,
+      "score": 0.0,
+      "tile": 0
+    },
+    {
+      "text": "hit<6",
+      "left": 1000.0,
+      "top": 927.0,
+      "right": 1008.0,
+      "bottom": 929.0,
+      "score": 0.0,
+      "tile": -1
+    }
+  ]
+}

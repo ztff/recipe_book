@@ -16,7 +16,11 @@ import '../core/paths.dart';
 class OcrRawStore {
   OcrRawStore._();
 
-  static const int keep = 10;
+  /// 只留最近 [keep] 份。
+  ///
+  /// 1.9.98 起从 10 提到 200：建识别回归网时要把 15 张压测样本的原始行全留下，
+  /// 10 份装不下。单份 10 KB 左右，200 份约 2 MB，对存储无感。
+  static const int keep = 200;
 
   /// 版本号只取第一次，后面都走缓存：存一份诊断文件就要多问一次原生不划算。
   static String? _version;
