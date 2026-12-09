@@ -765,8 +765,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ),
                   ),
                 ],
-                GestureDetector(
+                // 1.9.100：这块 150 高的封面卡以前是裸 GestureDetector，
+                // 点一下弹选项、但按下去屏幕上什么都不动。换 AppTappable 补一层
+                // 按下的状态色（圆角跟着卡片的 16 走）。
+                AppTappable(
                   onTap: _coverOptions,
+                  borderRadius: BorderRadius.circular(16),
+                  semanticLabel: _imagePath == null ? '加一张成品图' : '换一张成品图',
                   child: Container(
                     height: 150,
                     decoration: BoxDecoration(

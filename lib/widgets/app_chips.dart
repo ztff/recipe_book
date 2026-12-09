@@ -58,6 +58,10 @@ class AppPill extends StatelessWidget {
       child: Text(
         label,
         maxLines: 1,
+        // 1.9.100：以前没写 overflow，`maxLines: 1` 默认是 clip —— 标签一长
+        // （「30分钟以上 · 家常 · 快手」这类拼接标签）右边直接被切掉半个字，
+        // 读起来像排版坏了。给省略号，至少看得出"这里还有"。
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 13,
           height: 1.2,

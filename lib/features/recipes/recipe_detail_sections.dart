@@ -401,20 +401,28 @@ class _StepTextState extends State<_StepText> {
               overflow: _open ? null : TextOverflow.ellipsis,
             ),
             if (clipped || _open)
-              GestureDetector(
-                onTap: () => setState(() => _open = !_open),
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  // 1.9.87：6 → 8。行盒从 23.25 抬到 24（15×1.62 取整）之后，6 看着贴着
-                  // 最后一行；8 才和行距同一个呼吸。
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _open ? '收起' : '展开全文',
-                    style: TextStyle(
-                      fontSize: AppType.label,
-                      height: 1.2,
-                      letterSpacing: 0.6,
-                      color: scheme.onSurfaceVariant,
+              Padding(
+                // 1.9.87：6 → 8。行盒从 23.25 抬到 24（15×1.62 取整）之后，6 看着贴着
+                // 最后一行；8 才和行距同一个呼吸。
+                padding: const EdgeInsets.only(top: 8),
+                // 1.9.100：原来是个裸 GestureDetector，点「展开全文」完全没有回执
+                // —— 这恰恰是一个会被反复点的动作。换 AppTappable：按下有一块
+                // 贴字的高亮，读屏也能报出"按钮"。
+                child: AppTappable(
+                  onTap: () => setState(() => _open = !_open),
+                  borderRadius: BorderRadius.circular(4),
+                  semanticLabel: _open ? '收起全文' : '展开全文',
+                  semanticButton: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                    child: Text(
+                      _open ? '收起' : '展开全文',
+                      style: TextStyle(
+                        fontSize: AppType.label,
+                        height: 1.2,
+                        letterSpacing: 0.6,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),

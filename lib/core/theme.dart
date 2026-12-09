@@ -169,6 +169,21 @@ Color cardSurface(ColorScheme scheme, Brightness brightness) =>
     ? scheme.surfaceContainerLowest
     : scheme.surfaceContainerLow;
 
+/// 「识别没把握」的提示色（1.9.100）。
+///
+/// 以前在编辑页硬编码 `#E69138` 一处、`0x1FE69138` 一处。深色底
+/// （`#14100C`）上这个橙的对比度只有约 3.4:1，低于正文 4.5:1 的门槛——
+/// 恰恰是「需要被看见」的提示，在深色下最看不清。深色换一档更亮的橙
+/// （约 8:1），浅色保持原样不动。
+Color warnAccent(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFFFB86B)
+    : const Color(0xFFE69138);
+
+/// [warnAccent] 的淡底版本：编辑页「这行认错了」的输入框底色。
+Color warnTint(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0x24FFB86B)
+    : const Color(0x1FE69138);
+
 /// Material 3 Expressive 侧的主题（1.7.39 起全量换的新观感）。
 ///
 /// 用的是 expressive 的配色变体——同一颗种子色会生成更饱和的一套角色色，

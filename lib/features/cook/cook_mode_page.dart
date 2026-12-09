@@ -784,11 +784,16 @@ class _CookModePageState extends State<CookModePage>
                   ),
                   if (t != null) ...[
                     const SizedBox(width: 6),
-                    GestureDetector(
+                    // 1.9.100：原来是裸 GestureDetector + 4dp padding（点击区
+                    // 只有 26dp）。换成 AppTappable 补按下反馈，padding 抬到 8
+                    // 让手指更好瞄准；读屏也能报出这是个按钮。
+                    AppTappable(
                       onTap: () => _resetTimer(i),
-                      behavior: HitTestBehavior.opaque,
+                      borderRadius: BorderRadius.circular(20),
+                      semanticLabel: '重置第 ' + (i + 1).toString() + ' 步的计时',
+                      semanticButton: true,
                       child: Padding(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(8),
                         child: Icon(
                           Icons.restart_alt,
                           size: 18,

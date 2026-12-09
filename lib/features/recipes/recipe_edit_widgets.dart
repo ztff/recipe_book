@@ -3,12 +3,15 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../platform/material_bridge.dart';
 
+import '../../core/motion.dart';
+import '../../core/theme.dart';
 import '../../data/image_store.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_surfaces.dart';
+import '../../widgets/press_scale.dart';
 
 /// 编辑页的「用料行」与「步骤卡」。
 ///
@@ -77,16 +80,26 @@ String timerLabel(int sec) {
 }
 
 /// 识别置信度偏低时的小标，点一下收掉。
-Widget lowConfidenceMark(VoidCallback onDismiss) => M3ETooltip(
-  message: '这行的字识别得没把握，核对一下',
-  child: AppTappable(
-    onTap: onDismiss,
-    borderRadius: BorderRadius.circular(10),
-    child: const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 2),
-      child: Icon(Icons.error_outline, size: 16, color: Color(0xFFE69138)),
-    ),
-  ),
+///
+/// 1.9.100：颜色改走 [warnAccent]（深色下换一档更亮的橙）；这里没有
+/// `context` 参数，包一层 `Builder` 就地取，调用点不用动。
+Widget lowConfidenceMark(VoidCallback onDismiss) => Builder(
+  builder: (context) {
+    final accent = warnAccent(Theme.of(context).brightness);
+    return M3ETooltip(
+      message: '这行的字识别得没把握，核对一下',
+      child: AppTappable(
+        onTap: onDismiss,
+        borderRadius: BorderRadius.circular(10),
+        semanticLabel: '这行识别没把握',
+        semanticButton: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Icon(Icons.error_outline, size: 16, color: accent),
+        ),
+      ),
+    );
+  },
 );
 
 class IngredientEditRow extends StatelessWidget {
@@ -117,18 +130,27 @@ class IngredientEditRow extends StatelessWidget {
     final double scale = MediaQuery.textScalerOf(context).scale(1.0);
     final bool stacked = scale >= 1.2;
 
-    final Widget tag = GestureDetector(
-      onTap: onPickGroup,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          e.grp,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: scheme.onSecondaryContainer),
+    // 1.9.100：分组签原来是裸 GestureDetector，按下去毫无回执（一行里
+    // 唯一"能点但没有反应"的东西）。换成 AppTappable + PressScale，
+    // 和旁边的胶囊、按钮同一套手感。
+    final Widget tag = PressScale(
+      scale: AppMotion.chipPressScale,
+      child: AppTappable(
+        onTap: onPickGroup,
+        borderRadius: BorderRadius.circular(8),
+        semanticLabel: '用料分组：' + e.grp,
+        semanticButton: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            e.grp,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: scheme.onSecondaryContainer),
+          ),
         ),
       ),
     );
@@ -138,7 +160,8 @@ class IngredientEditRow extends StatelessWidget {
       hint: '名称',
       // 识别没把握：整块换成淡橙底。原来是一圈 Material 的橙线，
       // 换 M3E 后没有逐点边框，用底色表达同一件事。
-      tint: e.low ? const Color(0x1FE69138) : null,
+      // 1.9.100：底色改走 warnTint，深色下换更亮的一档。
+      tint: e.low ? warnTint(Theme.of(context).brightness) : null,
     );
 
     final Widget qtyField = SizedBox(
