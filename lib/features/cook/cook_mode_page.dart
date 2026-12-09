@@ -201,16 +201,30 @@ class _CookModePageState extends State<CookModePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (appSettings.value.keepAwake) WakelockPlus.enable();
+    // 1.9.99：常亮改成跟着设置走。以前只在 initState 读一次，做菜中间去设置里
+    // 把「常亮」关掉是不生效的（屏幕照样亮着），要退出重进。
+    _syncWakelock();
+    appSettings.addListener(_syncWakelock);
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
+  }
+
+  /// 屏幕常亮与设置同步：进页面按当前值来，停留期间用户改了也立刻生效。
+  void _syncWakelock() {
+    if (appSettings.value.keepAwake) {
+      WakelockPlus.enable();
+    } else {
+      WakelockPlus.disable();
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    appSettings.removeListener(_syncWakelock);
     _ticker?.cancel();
     // 页面关掉就不该再弹「时间到了」，把排给系统的闹钟撤干净
     CookTimerNotify.cancelAll();
+    // 这个 wakelock 是本页面要的，页面走了就还回去。
     WakelockPlus.disable();
     _pc.dispose();
     _focus.dispose();

@@ -3,6 +3,35 @@
 本文件按版本倒序记录每次发版的内容。发布到 GitHub Releases 时，
 对应版本的条目会作为发布说明正文（编号列表）。
 
+## 1.9.99
+
+1. **启动失败页终于能看清了**：`BootErrorApp` 把异常文本直接塞进 `Column`，
+   既没有 `Expanded` 也没有滚动容器——启动异常的 message 通常是一整段几十行堆栈，
+   必溢出成黄黑条纹，偏偏「最需要看错误信息」的那一屏什么都看不清。改成
+   `Expanded(SingleChildScrollView(...))`，再补一个 `SafeArea`
+2. **同一个错误页在深色模式下不再是一片亮白**：原来写死 `buildTheme(Brightness.light)`，
+   现在读 `PlatformDispatcher.platformBrightness`。顺手修掉它上面的 `Theme.of(context)`
+   ——那句读的是 `MaterialApp` **之上**的 context，一直拿的是默认主题（补了一层 `Builder`）
+3. **列表不再自己抖**：`Sort` 不稳定 + `ORDER BY` 不保证并列项次序，同用时 / 同评分 /
+   批量导入同 `updated_at` 的一批菜，每次刷新顺序都可能变。`queryRecipes` 的四种排序
+   都补上 `id ASC`，页面里客户端排序也加统一兜底
+4. **做菜页的「屏幕常亮」跟着设置走**：以前只在 `initState` 读一次，做到一半去设置里
+   关掉是不生效的，得退出重进。现在挂 `appSettings` 监听，改了立刻同步
+5. **系统字号终于有意义了**：原来 `TextScaler.linear(appScale)` 是**替换**系统字号，
+   Android 把字体调到 150% 的用户进来看还是 100%，无障碍设置形同虚设。现在取
+   「App 滑块」和「系统字号」较大的那个（`effectiveTextScale`），上限仍是 1.35
+   —— 全量窄屏大字巡检只做过这个档位，不让用户自己滚进一片溢出。App 100% 时的观感与之前完全一致
+6. **列表滚动不再每帧 stat 几十次文件**：`hasCoverImage` 底层是 `File.existsSync()`，
+   而列表每帧要问三四遍（`placeholderIndexFor` 扫全表一遍、`itemBuilder` 每项两遍），
+   50 道菜就是每帧几十次同步 IO。`RecipeRow` 加 `hasCover` 按实例缓存 + `forgetCover()`
+   显式失效，补图后色卡照旧长成真封面
+7. **拖字号滑块不再重算两套色板**：`appColorScheme`（expressive 变体要跑一遍 HCT 换算）
+   和 `buildTheme`（15 档字阶转 `TextTheme`）都按 `(亮度, seed)` 加缓存，
+   跟已有的 `_expressiveCache` 同一套路。滑块每跨一档不再重跑亮暗两遍 `ColorScheme.fromSeed`
+8. 测试从 577 条增到 587 条：新增 `test/audit_1999_test.dart` 钉住启动页长堆栈不溢出
+   （320dp + 135%）、`hasCover` 的缓存与失效语义、字号合成的四种边界（含 NaN 输入）、
+   排序两次查询一致
+
 ## 1.9.98
 
 1. **识别留档从 10 份提到 200 份**：建回归网要一次留下 15 张压测样本的原始行，

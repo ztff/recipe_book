@@ -155,6 +155,24 @@ class AppSettings {
 final ValueNotifier<AppSettings> appSettings =
     ValueNotifier<AppSettings>(const AppSettings());
 
+/// App 内字号滑块和系统字号合成之后的实际倍数（1.9.99）。
+///
+/// 以前是**替换**：`TextScaler.linear(appScale)` 把系统字号整个丢掉，Android
+/// 把字体调到 150% 的用户进这个 App 看到的还是 100%，无障碍设置形同虚设。
+///
+/// 现在取两者较大的那个：
+/// - App 100% + 系统 150% → 150%（尊重系统设置，这是原始动机）；
+/// - App 135% + 系统 100% → 135%（滑块照旧）；
+/// - 两者都大也不会相乘成 200%。
+///
+/// 上限仍然是 1.35 —— 全量「窄屏 + 大字」巡检只做过这个档位，再往上没验证过，
+/// 不能让用户自己滚进一片溢出。
+double effectiveTextScale(double appScale, double systemScale) {
+  final sys = (systemScale.isFinite && systemScale > 0) ? systemScale : 1.0;
+  final app = (appScale.isFinite && appScale > 0) ? appScale : 1.0;
+  return (app > sys ? app : sys).clamp(0.85, 1.35).toDouble();
+}
+
 void loadSettings() {
   appSettings.value = AppSettings.load(appDb);
 }

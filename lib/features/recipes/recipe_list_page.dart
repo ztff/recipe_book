@@ -7,7 +7,6 @@ import '../../core/design_tokens.dart';
 import '../../core/nav_intents.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
-import '../../data/image_store.dart';
 import '../../widgets/recipe_card.dart';
 import '../../widgets/today_card.dart';
 import '../cook/cook_mode_page.dart';
@@ -233,16 +232,21 @@ class _RecipeListPageState extends State<RecipeListPage> {
       if (_tag != null && !r.tags.contains(_tag)) return false;
       return true;
     }).toList();
+    // 1.9.99：每个比较器末尾都补 id 兜底。`List.sort` 不保证稳定，并列时
+    // （多道菜都是 30 分钟、都是 4 分、批量导入的 updatedAt 相同）每次刷新
+    // 次序都可能变，用户看到的是列表自己在那儿抖。
+    int byId(RecipeRow a, RecipeRow b) => a.id.compareTo(b.id);
+    int tie(int c, RecipeRow a, RecipeRow b) => c != 0 ? c : byId(a, b);
     if (_sort == 'cook') {
-      out.sort((a, b) => b.cookCount.compareTo(a.cookCount));
+      out.sort((a, b) => tie(b.cookCount.compareTo(a.cookCount), a, b));
     } else if (_sort == 'fast') {
-      out.sort((a, b) => a.minutes.compareTo(b.minutes));
+      out.sort((a, b) => tie(a.minutes.compareTo(b.minutes), a, b));
     } else if (_sort == 'rating') {
-      out.sort((a, b) => (b.lastRating ?? 0).compareTo(a.lastRating ?? 0));
+      out.sort((a, b) => tie((b.lastRating ?? 0).compareTo(a.lastRating ?? 0), a, b));
     } else if (_sort == 'name') {
-      out.sort((a, b) => a.name.compareTo(b.name));
+      out.sort((a, b) => tie(a.name.compareTo(b.name), a, b));
     } else {
-      out.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      out.sort((a, b) => tie(b.updatedAt.compareTo(a.updatedAt), a, b));
     }
     return out;
   }
@@ -604,11 +608,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
                         // 1.9.46：分流判的是「有没有一张读得出来的封面」，不是
                         // 「imagePath 这个字符串空不空」。文件丢了的菜如果还按
                         // 大图卡画，图区就是一块灰底 + 碗——那正是最难看的形态。
+                        //
+                        // 1.9.99：改问 `RecipeRow.hasCover`（按实例缓存），不再每帧
+                        // 每次 build 都对同一个文件跑 existsSync。
                         bool usesRow(int i) {
                           if (i < 0 || i >= listRows.length) return false;
                           if (i == phIdx) return false;
                           if (searching) return true;
-                          return !hasCoverImage(listRows[i].imagePath);
+                          return !listRows[i].hasCover;
                         }
 
                         final isPlaceholder = idx == phIdx;
@@ -623,7 +630,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
                                 // 没图的菜，这张卡自己长成真封面（Hero 也会跟着换）。
                                 onAddPhoto: () async {
                                   final ok = await addCoverInline(context, r.id);
-                                  if (ok && mounted) setState(() {});
+                                  if (ok && mounted) {
+                                    // 1.9.99：这条路径不重查数据源，同一个
+                                    // RecipeRow 实例还在，得把 hasCover 缓存清掉，
+                                    // 否则色卡不会长成真封面。
+                                    r.forgetCover();
+                                    setState(() {});
+                                  }
                                 },
                               )
                             : isRow
@@ -686,7 +699,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
 int? placeholderIndexFor(List<RecipeRow> rows, {required bool searching}) {
   if (searching) return null;
   for (var i = 0; i < rows.length; i++) {
-    if (!hasCoverImage(rows[i].imagePath)) return i;
+    // 1.9.99：走 RecipeRow.hasCover，按实例缓存（原来这里每次 build 都对
+    // 前 n 道菜各 stat 一次文件）。
+    if (!rows[i].hasCover) return i;
   }
   return null;
 }

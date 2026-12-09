@@ -38,8 +38,19 @@ class RecipeApp extends StatelessWidget {
         builder: (context, child) {
           final mq = MediaQuery.of(context);
           final dark = Theme.of(context).brightness == Brightness.dark;
+          // 1.9.99：以前这里直接 `TextScaler.linear(s.textScale)`，是**替换**
+          // 系统字号而不是叠加。Android 把系统字体调到 150% 的用户，进这个 App
+          // 看到的是 100%——无障碍设置整个失效（当初这么写是为了修 1.7.42
+          // 「135% 下滑块拖不回来」，方向对，但一刀切过头了）。
+          //
+          // 合成规则（取较大的那个、上限 1.35）在 effectiveTextScale 里，
+          // 见 core/app_settings.dart，那里有完整理由和单测。
+          final scale = effectiveTextScale(
+            s.textScale,
+            mq.textScaler.scale(1.0),
+          );
           Widget content = MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
+            data: mq.copyWith(textScaler: TextScaler.linear(scale)),
             child: child ?? const SizedBox.shrink(),
           );
           // 1.7.39：在 Material 之上再套一层 Expressive 主题。

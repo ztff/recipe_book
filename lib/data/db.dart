@@ -59,6 +59,28 @@ class RecipeRow {
   /// 让 dish_kind 按菜名/用料自动判。
   final String kind;
 
+  /// 有没有一张**读得出来**的封面（1.9.99）。
+  ///
+  /// 列表页每帧都要问这件事：`placeholderIndexFor` 扫全表一遍、`itemBuilder`
+  /// 对每项还要问两次「下一行是不是紧凑行」。而底层的 `hasCoverImage` 是
+  /// `File.existsSync()`——同步文件 IO。50 道菜的一屏就是每帧几十次 stat。
+  ///
+  /// 这里按实例缓存一次。缓存不会过期得不是时候：图片的增删都会 `_ping()`
+  /// 触发重新查询，拿到的是新的 RecipeRow 实例，缓存自然作废。
+  bool get hasCover {
+    final p = imagePath;
+    if (p == null || p.isEmpty) return false;
+    return _hasCover ??= imageExists(p);
+  }
+
+  bool? _hasCover;
+
+  /// 就地补完封面后调用：让缓存重新问一次文件。
+  ///
+  /// 补图这条路只 `setState` 不换数据源，同一个 RecipeRow 实例还活着，
+  /// 不清缓存的话色卡永远长不成真封面。
+  void forgetCover() => _hasCover = null;
+
   List<String> get tags =>
       tagsText.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 
@@ -856,10 +878,13 @@ class AppDb {
       args.add(maxMinutes);
     }
     final orderBy = switch (sort) {
-      'cook' => 'cook_count DESC, name ASC',
-      'fast' => 'minutes ASC, name ASC',
-      'rating' => 'last_rating DESC NULLS LAST, name ASC',
-      _ => 'updated_at DESC, name ASC',
+      // 1.9.99：每条都补 `id ASC` 兜底。Dart 的 sort 不稳定，SQLite 的 ORDER BY
+      // 也不保证并列项次序——同名/同用时/同评分的一批菜，每次查询顺序都可能
+      // 不一样，列表会在刷新后自己"抖动"。
+      'cook' => 'cook_count DESC, name ASC, id ASC',
+      'fast' => 'minutes ASC, name ASC, id ASC',
+      'rating' => 'last_rating DESC NULLS LAST, name ASC, id ASC',
+      _ => 'updated_at DESC, name ASC, id ASC',
     };
     final sql = StringBuffer('SELECT * FROM recipes');
     if (where.isNotEmpty) sql.write(' WHERE ' + where.join(' AND '));

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'platform/material_bridge.dart';
 import 'package:path/path.dart' as p;
@@ -215,27 +216,46 @@ class BootErrorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 1.9.99：以前这里是 `buildTheme(Brightness.light)` 写死的——启动就在
+    // 深色模式下的用户，唯一能看到的一屏错误页是刺眼的亮白。这里没有
+    // WidgetsApp 可问，直接读平台的亮度。
+    final brightness = PlatformDispatcher.instance.platformBrightness;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      home: Scaffold(
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.error_outline, size: 40),
-              const SizedBox(height: 12),
-              Text(
-                '启动失败',
-                style: Theme.of(context).textTheme.titleLarge,
+      theme: buildTheme(brightness),
+      // 包一层 Builder：下面那句 `Theme.of(context)` 读的是 MaterialApp **之上**
+      // 的 context，拿不到这里传的 theme（一直拿的是默认主题）。错误页本来就
+      // 该用哪套色就用哪套，顺手摆正。
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 40),
+                  const Icon(Icons.error_outline, size: 40),
+                  const SizedBox(height: 12),
+                  Text(
+                    '启动失败',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  // 1.9.99：启动异常的 message 里通常是一整段堆栈，几十行。
+                  // 以前 Column 里直接塞 SelectableText，既没 Expanded 也没滚动，
+                  // 长文案必溢出成黄黑条纹——偏偏"最需要看错误信息"的那一屏
+                  // 恰好什么都看不清。这里给一个可滚动的弹性区。
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: SelectableText(message),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('详细堆栈已写入程序目录下的 startup.log'),
+                ],
               ),
-              const SizedBox(height: 8),
-              SelectableText(message),
-              const SizedBox(height: 16),
-              const Text('详细堆栈已写入程序目录下的 startup.log'),
-            ],
+            ),
           ),
         ),
       ),

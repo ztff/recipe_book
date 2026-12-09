@@ -39,6 +39,13 @@ TextStyle appTypeEmphasized(M3ETypeRole role) =>
 /// 种子色仍然参与（六个主题色仍然能换），只是不再由它决定整张色板——
 /// 换了种子之后是"暖色的深度不同"，而不是"整个 App 换个色系"。
 ColorScheme appColorScheme(Brightness brightness, Color seed) {
+  // 1.9.99：按（亮度, 种子色）缓存。`ColorScheme.fromSeed` 的 expressive 变体
+  // 要走一遍 HCT 色空间换算，单次 3~6ms。以前每次 buildTheme 都现算，
+  // 而 buildTheme 挂在 MaterialApp 的 theme/darkTheme 上——字号滑块每跨一档
+  // 就把亮暗两套色板各重算一次，拖起来是能感觉到的顿。
+  final key = (brightness, seed.hashCode);
+  final hit = _schemeCache[key];
+  if (hit != null) return hit;
   final base = ColorScheme.fromSeed(
     seedColor: seed,
     brightness: brightness,
@@ -65,7 +72,7 @@ ColorScheme appColorScheme(Brightness brightness, Color seed) {
   // 深绿、「主食」的深灰并排时，一眼就看出这三个本来同级的标签分了等。
   final selectedContainer = light ? ink : const Color(0xFF453930);
   final onSelectedContainer = light ? onInk : ink;
-  return base.copyWith(
+  final scheme = base.copyWith(
     surface: light ? const Color(0xFFFFFCF8) : const Color(0xFF14100C),
     surfaceContainerLowest: light
         ? const Color(0xFFFFFFFF)
@@ -102,7 +109,11 @@ ColorScheme appColorScheme(Brightness brightness, Color seed) {
     onTertiary: light ? const Color(0xFFFFFFFF) : const Color(0xFF243016),
     surfaceTint: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),
   );
+  return _schemeCache[key] = scheme;
 }
+
+/// 色板缓存。ColorScheme 不可变，按 key 存住可以直接复用。
+final Map<(Brightness, int), ColorScheme> _schemeCache = {};
 
 /// Material 侧的主题。
 ///
@@ -112,10 +123,14 @@ ThemeData buildTheme(
   Brightness brightness, {
   Color seed = const Color(0xFFD2601A),
 }) {
+  // 1.9.99：ThemeData 构造 + 15 档字阶 toTextTheme() 也不便宜，同样缓存。
+  final key = (brightness, seed.hashCode);
+  final hit = _themeCache[key];
+  if (hit != null) return hit;
   // Material 与 M3E 用同一张色板，避免两套树的角色色漂移
   // （同一页里混着 Material 底栏和 M3E 按钮时最明显）。
   final scheme = appColorScheme(brightness, seed);
-  return ThemeData(
+  return _themeCache[key] = ThemeData(
     colorScheme: scheme,
     // 排版整条链交给 M3E 的 15 档：页面里 `textTheme.titleMedium` 这类写法
     // 拿到的大小/行高/字距/字重，和 M3E 组件自己画出来的完全同一套。
@@ -140,6 +155,9 @@ ThemeData buildTheme(
     // 冒出一个下划线框被它兜住。
   );
 }
+
+/// Material 侧主题缓存（同 [_expressiveCache] 的理由）。
+final Map<(Brightness, int), ThemeData> _themeCache = {};
 
 /// 卡片底色（1.8.7 起）：亮色比纸面更白一档，深色比纸面亮一档。
 ///
