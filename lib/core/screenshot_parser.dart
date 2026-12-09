@@ -809,7 +809,28 @@ bool _isNoise(String text) {
 /// 词法解析完再统一修错字、补分组、补量具。
 /// 菜谱自己写了分组的就尊重菜谱，没写的按常识猜。
 ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rules) {
-  final name = fixTypos(i.name);
+  var name = fixTypos(i.name);
+  var qty = i.qty;
+  var unitIn = i.unit;
+
+  // 1.9.108：数量粘在名字里，`_parseAmount` 就没接住。
+  //
+  // 真机留档四条：`土豆 2个中等大小`、`番茄 ３`、`料酒 1汤勺（1汤勺为`、
+  // `干辣椒 1个（孩子吃我没放)`。共同点是不止有数字，后面还拖着一截
+  // 描述或括号备注，所以 `^名字 数量 单位$` 那种整行匹配不上，
+  // 整串就留在名字里，编辑页上显示成「料酒 1汤勺（1汤勺为 —— 」。
+  //
+  // 拆开：数字当数量、紧跟的量词当单位，剩下的尾巴丢掉——那是备注，
+  // 不是菜名，菜名里塞个括号只会更难改。
+  if (qty == null) {
+    final sp = _splitNameQty(name);
+    if (sp.$2 != null) {
+      name = sp.$1;
+      qty = sp.$2;
+      unitIn = sp.$3;
+    }
+  }
+
   final rule = (rules ?? IngredientRuleSet.builtin).lookup(name);
 
   // 菜谱自己写了分组的最优先，其次是数据库规则，最后才按常识猜。
@@ -820,17 +841,17 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
           : guessIngredientGroup(name));
 
   // 命中规则就完全按规则来：规则里的单位是空的，意思就是「这个别补」。
-  final blank = i.unit == null || i.unit!.trim().isEmpty;
+  final blank = unitIn == null || unitIn.trim().isEmpty;
   final String? unit;
   if (rule != null) {
     // 没有数量就不补单位：「料酒」没写量补个「汤匙」只会误导
-    final canFill = i.qty != null;
-    unit = blank && canFill && rule.unit.isNotEmpty ? rule.unit : i.unit;
+    final canFill = qty != null;
+    unit = blank && canFill && rule.unit.isNotEmpty ? rule.unit : unitIn;
   } else {
-    unit = guessIngredientUnit(name, i.qty, i.unit);
+    unit = guessIngredientUnit(name, qty, unitIn);
   }
   // 名字尾巴上挂着的「一」「半」，其实是数量。
-  final fixed = splitTrailingQuantity(name, unit, i.qty);
+  final fixed = splitTrailingQuantity(name, unit, qty);
   return ScreenIngredient(
     name: fixed.name,
     qty: fixed.qty,
@@ -844,6 +865,46 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
     low: i.low || (fixed.qty == 0 && unit != null && unit.trim().isNotEmpty),
   );
 }
+
+/// 把「土豆 2个中等大小」拆成 (土豆, 2, 个)。拆不动就原样返回。
+///
+/// 只在名字里**同时**有中文前缀、数字、以及至少两个字前缀时才动手，
+/// 「3杯鸡」这种数字开头的菜名前缀不足两字，不会被误拆。
+(String, double?, String?) _splitNameQty(String name) {
+  final t = name.trim();
+  if (t.length < 3) return (name, null, null);
+  final m = RegExp(
+    r'^([\u4e00-\u9fa5][\u4e00-\u9fa5\s]{0,10}?)\s*([0-9０-９]+(?:\.[0-9０-９]+)?)\s*([^\s\d]{0,2})',
+  ).firstMatch(t);
+  if (m == null) return (name, null, null);
+  final head = (m.group(1) ?? '').trim();
+  if (head.length < 2) return (name, null, null);
+  final raw = (m.group(2) ?? '').replaceAllMapped(
+    RegExp(r'[０-９]'),
+    (mm) => String.fromCharCode(mm.group(0)!.codeUnitAt(0) - 0xFEE0),
+  );
+  final qty = double.tryParse(raw);
+  if (qty == null) return (name, null, null);
+  final tail = m.group(3) ?? '';
+  // 量词要真的对得上词表，否则「2个中等」里的「个中」会把「中」当单位。
+  String? unit;
+  for (final w in _nameQtyUnits) {
+    if (tail.startsWith(w)) {
+      unit = w;
+      break;
+    }
+  }
+  return (head, qty, unit);
+}
+
+/// 名字里数量后面可能跟的量词。「汤勺」不在 `_unitWords` 里
+/// （那里只有汤匙/大勺/小勺），下厨房的写法常用它，这里补上。
+final Set<String> _nameQtyUnits = {
+  ..._unitWords.split('|').where((e) => e.isNotEmpty),
+  '汤勺',
+  '大匙',
+  '小匙',
+};
 
 ScreenIngredient? _parseAmount(String source) {
   final text = normalizeCnDash(source);

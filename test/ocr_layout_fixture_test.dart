@@ -160,6 +160,23 @@ void main() {
     expect(bad, isEmpty, reason: '这些不是用料名，是数量列：\n${bad.join('\n')}');
   });
 
+  // 1.9.108：数量不许夹在用料名里。
+  // 真机反例：A2 `土豆 2个中等大小`、B5 `番茄 ３`、C4 `干辣椒 1个（孩子吃我没放)`。
+  // 含括号的那几条（C3 的「料酒 1汤勺（1汤勺为」）是另一类问题——括号说明被
+  // 跨行拆开，数量抓到了括号里的数字，不在这一条覆盖范围内，单独留档。
+  test('没有样本把数量夹在用料名里', () {
+    final headNum = RegExp(r'^[\u4e00-\u9fa5]{2,}\s*[\d０-９]');
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
+        final t = n.trim();
+        if (t.contains('（') || t.contains('(')) continue;
+        if (headNum.hasMatch(t)) bad.add('${e.key}：$n');
+      }
+    }
+    expect(bad, isEmpty, reason: '数量该在数量栏，不该留在名字里：\n${bad.join('\n')}');
+  });
+
   // 这一条单独钉住「det 侧吞掉行首编号」的现状。
   // A5 回锅肉那张：8 条编号在原始行里只剩 4 个（1、3、5、6、8 五个，其中 8 有），
   // 2/4/7 的数字压根没进 OcrLayout。哪天 Kotlin 侧修好了，这里会红，提醒更新基线。
