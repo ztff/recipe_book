@@ -351,6 +351,19 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   final headLines = usable.where((e) => e.top < headLimit).toList();
   var name = headLines.isEmpty ? null : headLines.first.text.trim();
   var nameConfident = false;
+
+  // 1.9.106：头部第一行经常根本不是菜名。
+  //
+  // `headLines.first` 是「用料区上方最靠上的一行」，截图最顶上往往是状态栏
+  // 和页面章节标题。真机留档里三条现成的反例：
+  //   A2 下厨房步骤页 → `09:30Q6565`（状态栏时钟 + 电量残留）
+  //   A3 下厨房详情   → `步骤4`（章节标题）
+  //   A7 拼图         → `照烧汁（一人份）：2勺生抽|1勺蚝油`（调料配方块）
+  // 这些全都被当成了菜名，用户打开复核页第一眼看到的就是它们。
+  //
+  // 这里不做「猜一个更好的」——三张图里真正的大标题都不在 OCR 结果里。
+  // 认不出就置 null，让编辑页留空等用户填，比预填一个时间戳诚实。
+  if (name != null && _looksLikeChrome(name)) name = null;
   String? description;
 
   // 说明一定紧贴「用料」标题上方，广告和账号名都在更上面。
@@ -839,6 +852,44 @@ Rect? _findImageBlock(OcrLayout layout, double startY, double endY, List<String>
 }
 
 /// 把「脆嫩好吃的清炒红薯叶，拿肉都不换！」压成「清炒红薯叶」。
+/// 这一行长得像「界面」而不是「菜名」。
+///
+/// 四类：状态栏时钟、短的纯字母数字残留、页面章节标题、含竖线的配方/表格行。
+/// 都要求**整行**命中——「09:30 炖个汤」这种带正文的不算，宁可留着让用户改。
+bool _looksLikeChrome(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return true;
+  // 状态栏时钟开头：09:30 / 16:05 / 09:30Q6565
+  if (RegExp(r'^\d{1,2}\s*[:：]\s*\d{2}').hasMatch(t)) return true;
+  // 没有中文的短串（电量、信号、机型残留）。放长串是有意的：
+  // 「HowtoMakeShrimp」这种英文菜名丢了空格也还是菜名，不能一并当噪声。
+  final hasCn = RegExp(r'[\u4e00-\u9fa5]').hasMatch(t);
+  if (!hasCn &&
+      t.length <= 8 &&
+      RegExp(r'^[A-Za-z0-9\s:：%．.+\-]+$').hasMatch(t)) {
+    return true;
+  }
+  // 章节标题：步骤4 / 用料 / 食材 / 做法 / 小贴士
+  const heads = [
+    '步骤',
+    '用料',
+    '食材',
+    '做法',
+    '小贴士',
+    '提示',
+    '备注',
+    '烹饪步骤',
+    '制作步骤',
+    '准备材料',
+  ];
+  for (final h in heads) {
+    if (t.startsWith(h)) return true;
+  }
+  // 配方/表格行：竖线是列分隔，菜名里不会出现
+  if (t.contains('|')) return true;
+  return false;
+}
+
 String? cleanDishName(String? raw) {
   if (raw == null) return null;
   var s = raw.trim();

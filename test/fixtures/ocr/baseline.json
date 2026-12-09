@@ -18,7 +18,7 @@
     ]
   },
   "A2-下厨房步骤页-咖喱牛肉": {
-    "name": "09:30Q6565",
+    "name": null,
     "ingredients": 5,
     "steps": 3,
     "fallback": false,
@@ -45,7 +45,7 @@
     ]
   },
   "A3-下厨房详情-虾仁": {
-    "name": "步骤4",
+    "name": null,
     "ingredients": 0,
     "steps": 1,
     "fallback": false,
@@ -106,7 +106,7 @@
     ]
   },
   "A7-拼图-照烧肥牛饭": {
-    "name": "照烧汁（一人份）：2勺生抽|1勺蚝油",
+    "name": null,
     "ingredients": 0,
     "steps": 3,
     "fallback": true,

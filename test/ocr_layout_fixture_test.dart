@@ -176,6 +176,33 @@ void main() {
       reason: '编号缺失的现状变了：现在 $headless 行无编号，说明识别层有变化，重新核对基线',
     );
   });
+
+  // 1.9.106：菜名不许是界面上顺手捞到的那一行。
+  // 三条真机反例：A2 `09:30Q6565`（状态栏）、A3 `步骤4`（章节标题）、
+  // A7 `照烧汁（一人份）：2勺生抽|1勺蚝油`（配方行）。
+  // 和上面那条用料断言同理，这条绕不过重建基线——改基线也救不回来。
+  test('没有样本把状态栏、章节标题、配方行当成菜名', () {
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      final n = (e.value['name'] as String?)?.trim();
+      if (n == null || n.isEmpty) continue;
+      final why = _whyNotDishName(n);
+      if (why != null) bad.add('${e.key}：$n（$why）');
+    }
+    expect(bad, isEmpty, reason: '这些不是菜名：\n${bad.join('\n')}');
+  });
+}
+
+/// 返回非 null 表示这行不像菜名，值是原因。
+String? _whyNotDishName(String t) {
+  if (RegExp(r'^\d{1,2}\s*[:：]\s*\d{2}').hasMatch(t)) return '状态栏时钟';
+  final hasCn = RegExp(r'[\u4e00-\u9fa5]').hasMatch(t);
+  if (!hasCn && t.length <= 8) return '没有中文的短串';
+  for (final h in const ['步骤', '用料', '食材', '做法', '小贴士', '提示', '备注']) {
+    if (t.startsWith(h)) return '章节标题';
+  }
+  if (t.contains('|')) return '配方/表格行';
+  return null;
 }
 
 /// 一步正文的「骨架」：前 10 个字 + 长度档。
