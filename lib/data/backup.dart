@@ -44,10 +44,16 @@ Future<TempBackup> exportBackupForSave(AppDb db) async {
 
 /// 手动导出和自动备份必须是同一套口径，否则「手动备份能用、自动备份坏」
 /// 这种问题排查起来最费劲。
+///
+/// 1.9.102：以前 `encoder.close()` 写在 try/finally **之后**，中途任何一步抛错
+/// （快照失败、某张图读不出来）都会跳过 close，在目标位置留下一个打不开的
+/// 半截 zip —— 用户以为备份好了，其实那份包是坏的。现在 close 挪进 finally，
+/// 并且失败时把半截包删掉，宁可明说「没打成」也不留一个假的。
 Future<String> exportBackup(AppDb db, String destPath) async {
   final encoder = ZipFileEncoder();
   encoder.create(destPath);
   final snapshot = File(_snapshotPath(destPath));
+  var done = false;
   try {
     db.snapshotTo(snapshot.path);
     if (await snapshot.exists()) {
@@ -61,12 +67,22 @@ Future<String> exportBackup(AppDb db, String destPath) async {
         await encoder.addFile(f, 'images/' + base);
       }
     }
+    done = true;
   } finally {
+    // 快照临时文件删不掉只会占一点空间，不往上抛
     try {
       if (await snapshot.exists()) await snapshot.delete();
     } catch (_) {}
+    try {
+      await encoder.close();
+    } catch (_) {}
+    if (!done) {
+      try {
+        final out = File(destPath);
+        if (await out.exists()) await out.delete();
+      } catch (_) {}
+    }
   }
-  await encoder.close();
   return destPath;
 }
 
@@ -202,16 +218,22 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
     // 每次查询都会抛「Database has been closed」。
     final previous = File('$dbPath.previous');
     try {
-      // 旧库的同名 -wal/-shm 必须清掉，否则新库会拿旧日志回放
+      // 旧库的同名 -wal/-shm 必须清掉，否则新库会拿旧日志回放。
+      // 1.9.102：这两份删不掉就不能往下走——以前是默默继续，结果是新库
+      // 顶着旧 WAL 打开，菜谱对不上还查不出原因。宁可停在这里报错。
       for (final suffix in const ['-wal', '-shm']) {
         final f = File('$dbPath$suffix');
-        if (await f.exists()) {
-          try {
-            await f.delete();
-          } catch (_) {}
+        if (!await f.exists()) continue;
+        try {
+          await f.delete();
+        } catch (e) {
+          throw Exception(
+            '旧库的 $suffix 日志删不掉（$e），继续换库会让新库回放旧日志',
+          );
         }
       }
       if (await previous.exists()) {
+        // 上一轮留下的 .previous 删不掉也不影响这次，改名时会被覆盖
         try {
           await previous.delete();
         } catch (_) {}
@@ -221,10 +243,21 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
       try {
         await staging.rename(dbPath);
       } catch (e) {
-        // 换库失败就把旧库放回去，至少还能接着用
+        // 换库失败就把旧库放回去，至少还能接着用。
+        // 1.9.102：放不回去这件事以前是静默的，用户面前会变成一个空库。
+        String? restoreError;
         try {
           if (await previous.exists()) await previous.copy(dbPath);
-        } catch (_) {}
+          if (!await File(dbPath).exists()) restoreError = '复制后原路径上仍然没有库文件';
+        } catch (re) {
+          restoreError = re.toString();
+        }
+        if (restoreError != null) {
+          throw Exception(
+            '换库失败（$e），旧库也没能放回原位（$restoreError）。'
+            '旧库还在 ${previous.path}，把它改名回 ${p.basename(dbPath)} 即可找回',
+          );
+        }
         rethrow;
       }
     } catch (e) {
@@ -232,6 +265,7 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
       _tryReopen(db);
       rethrow;
     } finally {
+      // 临时库文件删不掉只是残留，下次导入会覆盖
       try {
         if (await staging.exists()) await staging.delete();
       } catch (_) {}
@@ -242,11 +276,22 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
     try {
       db.reopen(afterImport: true);
     } catch (e) {
-      await _rollbackDatabase(db, dbPath, previous);
+      String? rollbackError;
+      try {
+        await _rollbackDatabase(db, dbPath, previous);
+      } catch (re) {
+        rollbackError = re.toString();
+      }
+      if (rollbackError != null) {
+        throw Exception(
+          '备份里的库换上去后打不开（$e），回滚也没成功：$rollbackError',
+        );
+      }
       throw Exception('备份里的库换上去后打不开，已回滚到原来的库：$e');
     }
 
-    // 只有新库确认可用之后才删旧库，之前是先删再重开，重开失败就没退路了
+    // 只有新库确认可用之后才删旧库，之前是先删再重开，重开失败就没退路了。
+    // 这一步删不掉只是残留一份旧库副本，不影响使用，不往上抛。
     try {
       if (await previous.exists()) await previous.delete();
     } catch (_) {}
@@ -262,6 +307,15 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
     try {
       await tmp.delete(recursive: true);
     } catch (_) {}
+    // 1.9.102：坏包在换库之前就被拦下时，`$dbPath.importing` 已经落盘了，
+    // 原来的收尾只清系统临时目录，会把这份半截库留在用户的数据目录里。
+    final dp = db.dbFilePath;
+    if (dp != null) {
+      try {
+        final leftover = File('$dp.importing');
+        if (await leftover.exists()) await leftover.delete();
+      } catch (_) {}
+    }
   }
 }
 
@@ -274,15 +328,43 @@ void _tryReopen(AppDb db) {
 }
 
 /// 新库换上去却打不开时的回滚：删掉坏库、把 .previous 换回来、重开旧连接。
+///
+/// 1.9.102：以前两步都是空 catch，最后无条件 `_tryReopen`。要是 rename 失败，
+/// 重开连接会在原路径上**新建一个空库**——用户看到的是「菜谱都好好的，就是
+/// 全没了」，比直接报错糟十倍。现在改名不行就退一步整份拷贝，两条路都不通
+/// 就不重开、把旧库路径抛出去，让用户能自己把文件拿回来。
 Future<void> _rollbackDatabase(AppDb db, String dbPath, File previous) async {
   // 半开的连接要先关，否则 Windows 上文件删不掉、改名也会失败
   db.closeConnection();
+  final problems = <String>[];
   try {
     final bad = File(dbPath);
     if (await bad.exists()) await bad.delete();
-  } catch (_) {}
-  try {
-    if (await previous.exists()) await previous.rename(dbPath);
-  } catch (_) {}
+  } catch (e) {
+    problems.add('删不掉换坏的新库：$e');
+  }
+  var restored = false;
+  if (await previous.exists()) {
+    try {
+      if (!await File(dbPath).exists()) await previous.rename(dbPath);
+    } catch (e) {
+      problems.add('旧库改名失败：$e');
+    }
+    if (!await File(dbPath).exists()) {
+      // 改名失败（跨设备/被占用）就整份拷回来，慢一点但能救
+      try {
+        await previous.copy(dbPath);
+      } catch (e) {
+        problems.add('旧库拷回也失败：$e');
+      }
+    }
+    restored = await File(dbPath).exists();
+  }
+  if (!restored) {
+    throw Exception(
+      '旧库没能放回原位（${problems.isEmpty ? '原路径上仍没有库文件' : problems.join('；')}）。'
+      '旧库文件还在 ${previous.path}，改名回 ${p.basename(dbPath)} 放回原目录即可找回',
+    );
+  }
   _tryReopen(db);
 }
