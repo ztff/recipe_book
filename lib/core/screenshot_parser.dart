@@ -827,7 +827,9 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
     if (sp.$2 != null) {
       name = sp.$1;
       qty = sp.$2;
-      unitIn = sp.$3;
+      // 拆出来的量词优先；拆不出来就留住原来那一格（「番茄 ３」的单位
+      // 是别处补出来的「个」，不能被 null 冲掉）。
+      unitIn = sp.$3 ?? unitIn;
     }
   }
 
