@@ -27,6 +27,7 @@ List<OcrLine> _joinContinuation(List<OcrLine> lines) {
           left: prev.left,
           right: line.right,
           score: conf.score,
+          minScore: conf.minScore,
           tile: prev.tile >= 0 ? prev.tile : line.tile,
           alt: conf.alt,
         ));
@@ -81,8 +82,15 @@ List<OcrLine> _mergeRowFragments(List<OcrLine> lines) {
           piece.right <= k.right + 2 &&
           _charOverlap(piece.text, k.text) >= 0.3);
       if (swallowed) continue;
+      // 1.9.111：同一视觉行里混进来的杂字块。
+      // C1 第 7 步的正文是 1.0 的「加入生抽调味，翻炒均匀后芥蓝装盘备用。」，
+      // 行尾粘着一块 0.5 的「J6」；C4 第 14 步开头有面板上的「自选煮饭%158！」。
+      // 这些块分值低、字形也不是中文，剔掉以后整行正文就能留着。
+      // 只在低分时判，正常的英文正文（A8 那张）分值是 1.0，碰不到。
+      if (_isGarbageFragment(piece)) continue;
       kept.add(piece);
     }
+    if (kept.isEmpty) continue;
     final buf = StringBuffer();
     for (final piece in kept) {
       final t = piece.text.trim();
@@ -107,7 +115,8 @@ List<OcrLine> _mergeRowFragments(List<OcrLine> lines) {
       left: row.map((e) => e.left).reduce(math.min),
       right: row.map((e) => e.right).reduce(math.max),
       score: conf.score,
-      tile: kept.isEmpty ? -1 : kept.first.tile,
+      minScore: conf.minScore,
+      tile: kept.first.tile,
       alt: conf.alt,
     ));
   }
@@ -116,4 +125,21 @@ List<OcrLine> _mergeRowFragments(List<OcrLine> lines) {
     return d != 0 ? d : a.left.compareTo(b.left);
   });
   return out;
+}
+
+/// 同一视觉行里混进来的杂字块（水印碎片、界面上压着的按钮、截图上的编号）。
+///
+/// 判据是「低分 + 字形不像正文」，两条都要满足才剔：分值高的不管长什么样
+/// 都留着，那是模型确实认出来的内容；分值低的还得带半角符号、大写字母串，
+/// 或者以字母开头且短到两三个字（`J6` 这种）才算杂字。
+/// 宁可漏掉几块，也别把「2个」「少许」这种数量块当成杂字剔了。
+bool _isGarbageFragment(OcrLine piece) {
+  final s = piece.score;
+  if (s != null && s >= 0.9) return false;
+  final t = piece.text.trim();
+  if (t.isEmpty) return false;
+  if (t.contains('!') || t.contains('！') || t.contains('%')) return true;
+  if (RegExp(r'[A-Z]{2,}').hasMatch(t)) return true;
+  if (RegExp(r'^[A-Za-z]').hasMatch(t) && t.length <= 3) return true;
+  return false;
 }

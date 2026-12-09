@@ -70,6 +70,10 @@ void main() {
       'ingredientNames': [for (final i in r.ingredients) i.name],
       'ingredientGroups': [for (final i in r.ingredients) i.group],
       'stepDigests': [for (final s in r.steps) _digest(s.text)],
+      // 1.9.111：小贴士只记「有没有」测不出内容。C1 的小贴士开头六行是对的，
+      // 后面接了一整页界面文字（浏览数、作者其他菜谱、评论区），
+      // 光看 `tips != null` 一直是 true，修没修都绿。
+      'tipsDigest': r.tips == null ? null : _tipsDigest(r.tips!),
     };
   }
 
@@ -164,8 +168,12 @@ void main() {
   // 真机反例：A2 `土豆 2个中等大小`、B5 `番茄 ３`、C4 `干辣椒 1个（孩子吃我没放)`。
   // 1.9.110：C3 的 `料酒 1汤勺（1汤勺为` 也收进来了——括号说明被跨行切开，
   // 数字留在名字里。现在括号里的数字说明会被整段截掉，这条不再需要豁免含括号的。
+  // 1.9.111：中文数字也算。C4 五条调料原本是 `料酒 一勺（喝汤勺)`、
+  // `老抽 半勺（喝汤勺）`，只认阿拉伯数字的时候整串都留在名字里。
   test('没有样本把数量夹在用料名里', () {
-    final headNum = RegExp(r'^[\u4e00-\u9fa5]{2,}\s*[\d０-９]');
+    final headNum = RegExp(
+      r'^[\u4e00-\u9fa5]{2,}\s*([\d０-９]|[半一二两三四五六七八九十]\s*[大中小]?\s*(勺|汤勺|大勺|小勺|个|片|段|瓣|根|把|碗|杯|块|条|颗|粒|只|升|斤|两]))',
+    );
     final bad = <String>[];
     for (final e in actual.entries) {
       for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
@@ -174,6 +182,23 @@ void main() {
       }
     }
     expect(bad, isEmpty, reason: '数量该在数量栏，不该留在名字里：\n${bad.join('\n')}');
+  });
+
+  // 1.9.111：单个字的用料名只有在白名单里才收。
+  // C4 末尾那条 `脱 —— 按口味调料`：「脱」是「盐」被认崩的。
+  // 单字用料就那么几个（盐糖油水醋米姜葱蒜酒面粉蛋肉），列出来比按分值猜稳。
+  test('单个字的用料名必须是常见那几样', () {
+    const ok = {
+      '盐', '糖', '油', '水', '醋', '米', '姜', '葱', '蒜', '酒', '面', '粉', '蛋', '肉',
+    };
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
+        final t = n.trim();
+        if (t.length == 1 && !ok.contains(t)) bad.add('${e.key}：$n');
+      }
+    }
+    expect(bad, isEmpty, reason: '这些单字不可能是用料名：\n${bad.join('\n')}');
   });
 
   // 1.9.110：括号说明的尾巴不许单独变成一条用料。
@@ -192,6 +217,145 @@ void main() {
       }
     }
     expect(bad, isEmpty, reason: '这些是括号说明的后半截：\n${bad.join('\n')}');
+  });
+
+  // 1.9.111：小贴士不许写进步骤。
+  // A4 海报最后一行是 `小贴士：番茄炒出汁是关键…`，标题和正文挤在一行，
+  // `_isTipsHeaderLine` 只认「标题后面只剩标点」，于是整行成了第 3 步。
+  test('没有样本把小贴士当成步骤', () {
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final d in (e.value['stepDigests'] as List).cast<String>()) {
+        if (d.contains('小贴士') || d.contains('贴士')) bad.add('${e.key}：$d');
+      }
+    }
+    expect(bad, isEmpty, reason: '这些不是步骤，是小贴士：\n${bad.join('\n')}');
+  });
+
+  // 1.9.111：图上的贴纸字不能当步骤。
+  // C1 第 13 步压着「晶魅油 / 牛气冲头! / OREI」，C3 第 1 步压着
+  // 「汤与特酒 / 一汤文酱业」。这两串都不是菜谱正文：菜谱里不会有
+  // 半角感叹号配大写字母（C1 那行有 OR），也不会把一句完整话写成
+  // 这种碎块。相关性判据说不上准，但误判方向是「多留字」而不是
+  // 「吃掉正文」，比按字数或按位置硬切安全。
+  test('没有样本把图上的贴纸字当成步骤', () {
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final s in (e.value['stepDigests'] as List).cast<String>()) {
+        if (RegExp(r'[A-Z]{2,}').hasMatch(s) || s.contains('!')) {
+          bad.add('${e.key}：$s');
+        }
+      }
+    }
+    expect(bad, isEmpty, reason: '这些是图上的字，不是步骤正文：\n${bad.join('\n')}');
+  });
+
+  // C3 的第一步原本被水印整行盖住，识别成「汤与特酒一汤文酱业猪」，
+  // 低分碎片剔掉之后才露出底下真正的正文。这条钉住「露出来的是正文」，
+  // 不是「什么都不剩」。
+  test('C3 第一步露出的是正文而不是空白', () {
+    final key = actual.keys.where((k) => k.contains('C3')).firstOrNull;
+    if (key == null) {
+      // ignore: avoid_print
+      print('没有 C3 fixture，跳过');
+      return;
+    }
+    final steps = (actual[key]!['stepDigests'] as List).cast<String>();
+    expect(steps, isNotEmpty, reason: 'C3 一步都没有了');
+    expect(
+      steps.first,
+      contains('猪小排'),
+      reason: '第一步应该是「猪小排洗净，晾干水份备用」，实际：${steps.first}',
+    );
+  });
+
+  // C1 那条小贴士开头六行是对的，后面接了一整页界面文字，
+  // 长度从 115 字涨到 267 字。小贴士区以前只有上界没有下界。
+  // 这条钉住「收到页面底部就算错」，不靠基线——改基线也救不回来。
+  test('没有样本把小贴士收到页面底部', () {
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      final d = e.value['tipsDigest'] as String?;
+      if (d == null || d.isEmpty) continue;
+      if (RegExp(r'浏览|个作品|其他菜谱|天前|旗舰店|传作品|创建于').hasMatch(d)) {
+        bad.add('${e.key}：$d');
+      }
+    }
+    expect(bad, isEmpty, reason: '这些是页面底部的界面文字，不是小贴士：\n${bad.join('\n')}');
+  });
+
+  // 1.9.111：中文数字的步骤头。
+  // A3 那张详情页的步骤写的是 `第二步：倒入橄榄油`，正则只认阿拉伯数字，
+  // 于是只有顶部那条「步骤4」算头，下面全并进同一步——真机输出是
+  // 「虾仁清洗干净…腌制15分钟烹饪步骤第二步：倒入橄榄油」一整串。
+  // 这条只钉 A3：别的样本步骤头多、有些本来就被合并了，一刀切会误伤。
+  test('A3 那张的中文数字步骤头要认出来', () {
+    final key = actual.keys.where((k) => k.contains('A3')).firstOrNull;
+    if (key == null) {
+      // ignore: avoid_print
+      print('没有 A3 fixture，跳过');
+      return;
+    }
+    final digs = (actual[key]!['stepDigests'] as List).cast<String>();
+    expect(digs.length, greaterThanOrEqualTo(2), reason: '「第二步」没认成步骤头：${digs.join(' / ')}');
+    expect(
+      digs[1],
+      startsWith('倒入橄榄油'),
+      reason: '第二步该是「倒入橄榄油」，实际：${digs[1]}',
+    );
+  });
+
+  // 1.9.111：纯晒图的步骤不许出空步骤。
+  // C1 图上 13 个步骤头，第 11–13 步下面只有 `成品照`、`成拍照2`、`成拍照开吃`
+  // 三行标签，没有正文。这种步骤该被 `_isThinStep` 剔掉，用户看到的
+  // 步骤数会少于图上的头数，这是设计，不是丢步。
+  // 反过来也一样要钉：这些标签不许被当成正文并到相邻那一步里。
+  test('纯晒图的标签不许当成步骤正文', () {
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final d in (e.value['stepDigests'] as List).cast<String>()) {
+        if (RegExp(r'成品照|成拍照|拍照\d|成品图').hasMatch(d)) {
+          bad.add('${e.key}：$d');
+        }
+      }
+    }
+    expect(bad, isEmpty, reason: '这些是晒图标签，不是正文：\n${bad.join('\n')}');
+  });
+
+  // 1.9.111：菜名这一栏的最后一刀。
+  // 20 张留档里原本有十条把「界面上的一行字」当成菜名：海报的分区标题、
+  // 合成图的水印、被截断的超长标题、对话页的发送者。这些行没有一条
+  // 会出现在真菜名的位置，用户打开复核页第一眼看到它们，比空着更糟。
+  test('分区标题和界面残留不许当菜名', () {
+    // 必须置空：图上那一行确实有字，但它不是菜名
+    const mustBeNull = [
+      'A1-豆包对话-孜然土豆炒牛肉', // 豆包〉
+      'A4-海报-番茄炒鸡蛋', // 准备食材②处理食材
+      'A6-海报-奶香泡菜炒饭', // 韩式食谱
+      'B1-合成-标准长截图', // 封面测试图16：9
+      'B2-合成-超长12步',
+      'B3-合成-深色底',
+      'B4-合成-低清480',
+      'B6-合成-两屏拼接',
+      'B7-合成-三屏拼接',
+      'C1-下厨房-芥蓝炒牛肉', // 潮汕妈妈们拿手家常菜之芥.···
+    ];
+    for (final k in mustBeNull) {
+      expect(actual[k]!['name'], isNull, reason: '$k 的图上那一行不是菜名');
+    }
+    // 必须留住：真菜名不许被这刀砍掉
+    const mustKeep = {
+      'A5-纯文字-回锅肉': '回锅肉美味做法',
+      'B5-合成-无封面纯文字': '番茄牛腩汤',
+      'A8-英文-虾捞面': 'HowtoMakeShrimp',
+      'C2-下厨房-辣椒炒肉': '正宗辣椒炒肉',
+      'C3-下厨房-糖醋排骨': '懒人版糖醋排骨',
+      'C4-下厨房-酸菜炖大骨头': '酸菜炖大骨头',
+      'C5-下厨房-清炒红薯叶': '清炒红薯叶',
+    };
+    mustKeep.forEach((k, v) {
+      expect(actual[k]!['name'], v, reason: '$k 是真菜名，不该被置空');
+    });
   });
 
   // 这一条单独钉住「det 侧吞掉行首编号」的现状。
@@ -264,6 +428,20 @@ String _digest(String text) {
   final head = t.length <= 10 ? t : t.substring(0, 10);
   final band = t.length < 25 ? 'S' : (t.length <= 60 ? 'M' : 'L');
   return head + '#' + band;
+}
+
+/// 小贴士的摘要要多带一个尾巴。
+///
+/// 步骤用 [_digest] 就够：一步写长了写短了都在 L 档里，无所谓。
+/// 小贴士不一样——它的问题从来不在开头，而在**结尾收没收住**。
+/// C1 那段开头六行是对的，后面接了一整页界面文字，长度从一百多字涨到四百多字，
+/// 两个都在 L 档，只看 [_digest] 永远发现不了。尾巴带上就不一样了。
+String _tipsDigest(String text) {
+  final t = text.replaceAll(RegExp(r'\s+'), '');
+  if (t.length <= 12) return t + '#' + t.length.toString();
+  final head = t.substring(0, 8);
+  final tail = t.substring(t.length - 8);
+  return '$head…$tail#${t.length}';
 }
 
 OcrLayout _loadLayout(File f) {  final map = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;

@@ -152,6 +152,51 @@ bool _isTipsHeaderLine(String t) {
   return false;
 }
 
+/// 「小贴士」写在一行里：`小贴士：番茄炒出汁是关键，喜欢酸甜口可多加一点糖`。
+///
+/// `_isTipsHeaderLine` 要求标题词后面只剩标点，这种带着正文的写法它不认，
+/// 于是整行掉进步骤区。判据反过来：行首是标题词、紧跟冒号、冒号后面还有字。
+bool _isTipsInlineLine(String t) {
+  final s = t.replaceFirst(
+    RegExp(r'^[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉]+'),
+    '',
+  );
+  for (final h in _tipsHeaders) {
+    if (s.length <= h.length + 1) continue;
+    if (s.substring(0, h.length).toLowerCase() != h.toLowerCase()) continue;
+    final rest = s.substring(h.length).trimLeft();
+    if (!rest.startsWith('：') && !rest.startsWith(':')) continue;
+    // 冒号后面要真的有内容，不然就是纯标题行，归 _isTipsHeaderLine 管
+    if (rest.substring(1).trim().isEmpty) return false;
+    return true;
+  }
+  return false;
+}
+
+/// 小贴士区的收尾标记。
+///
+/// 小贴士只有上界没有下界，长截图底下接着是浏览数、作者的其他菜谱、
+/// 别人做的作品、评论区，全被当贴士收进来。C1 那条开头是对的：
+/// 「腌制牛肉时，若是没有沙茶酱……」六行；再往下一行就是
+/// 「11.9万浏览9137收藏采谱创建于2021-2-14」，之后整页界面全进来了。
+/// 撞到这类行就停收。
+///
+/// 判据只挑不可能出现在菜谱正文里的形态：带「浏览」「创建于」「个作品」
+/// 这种，或者评论区的时间戳「8天前」。像「收藏」这种单字眼不放进来——
+/// 「做好后收藏起来」是正常的做菜建议。
+final RegExp _tipsTail = RegExp(
+  r'\d+(?:\.\d+)?\s*万?\s*浏览' // 11.9万浏览
+  r'|创建于\s*\d{2,4}'
+  r'|\d+\s*个作品'
+  r'|作者其他菜谱'
+  r'|大家做的这道菜'
+  r'|\d+\s*[天日]前\s*$' // 评论区时间戳
+  r'|已收藏|传作品|去发布'
+  r'|京东自营|旗舰店',
+);
+
+bool _isTipsTailLine(String t) => _tipsTail.hasMatch(t.trim());
+
 /// 判断这一行是不是右侧窄栏里的列名，而不是整篇的分区标题。
 ///
 /// 两栏海报常在右侧单起一列「贴士」，那是每一步的小提示；把它当成
@@ -165,6 +210,27 @@ bool _isSideColumn(OcrLine line, List<OcrLine> rows, int width) {
   final lefts = rows.map((e) => e.left).toList()..sort();
   final median = lefts[lefts.length ~/ 2];
   return line.left > median + width * 0.12;
+}
+
+/// 贴在步骤图上的字（水印、贴纸、界面浮层）不是菜谱正文。
+///
+/// 分值低到底的（< 0.6）在真机留档里没有一条是正文：C3 首步的
+/// 「汤与特酒一汤文酱业」是 0.4，A3 那串倒计时数字是 0.5。
+/// 0.6–0.9 这段分不清，得看字形：中文菜谱正文不会写「牛气冲头!」
+/// 或者「OREI」这种半角符号加大写字母串。
+bool _isStickerText(OcrLine line) {
+  final s = line.score ?? 1;
+  if (s < 0.6) return true;
+  if (s >= 0.9) return false;
+  final t = line.text.trim();
+  if (t.contains('!') || t.contains('！') || t.contains('%')) return true;
+  if (RegExp(r'[A-Z]{2,}').hasMatch(t)) return true;
+  // 没有中文句读的短串。水印、界面按钮、倒计时数字都是这种写法，
+  // 菜谱正文几乎不会写一句不带标点的话。C1 剩下的「晶魅油成拍照开吃」
+  // 就是这么漏下来的：杂字被剔掉以后，剩下的中文把整行分数拉到 0.7，
+  // 单看分数已经分不出来。
+  if (t.length <= 12 && !RegExp(r'[，。、；：,.;:]').hasMatch(t)) return true;
+  return false;
 }
 
 /// 把整张截图的识别结果解析成一道菜。
@@ -213,6 +279,10 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   if (usable.isEmpty) return ScreenRecipe(droppedLines: dropped);
 
   double? tipsTop;
+  // 1.9.111：`小贴士：番茄炒出汁是关键` 这种「标题 + 冒号 + 正文」写在同一行的，
+  // 以前两边都不认——`_isTipsHeaderLine` 要求标题词后面只剩标点，它后面还有正文，
+  // 于是这行落进步骤区，成了最后那一步。这里单独认一行式的写法。
+  var tipsInline = false;
   // 步骤头只记「行顶 + 号后面那截」。手机长截图里「第1步 牛腩冷水下锅焯水…」
   // 通常是一整行，号后面的正文不能再丢（1.9.92）。
   final stepHeads = <({double top, String rest, OcrLine line})>[];
@@ -227,6 +297,11 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         t.length <= 8 &&
         !_isSideColumn(line, usable, layout.width)) {
       tipsTop = line.top;
+      continue;
+    }
+    if (tipsTop == null && _isTipsInlineLine(t)) {
+      tipsTop = line.top;
+      tipsInline = true;
       continue;
     }
     var m = _stepHeader.firstMatch(t);
@@ -274,7 +349,9 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         // 太短的不像正文；能被当成「名称 + 数量」的，是用料行。
         // 但含动作词的要放行——「加入1又1/2大匙红油豆瓣酱」长得像用量，其实是做法。
         final tips = tipsTop;
-        if (tips != null && line.top > tips) continue;
+        if (tips != null && (tipsInline ? line.top >= tips : line.top > tips)) {
+          continue;
+        }
         if (bare) {
           if (rest0.length < 4) continue;
         } else if (rest0.length < 8) {
@@ -535,9 +612,12 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       }
       final vague = _vagueAmount.firstMatch(t);
       if (vague != null && (vague.group(1) ?? '').trim().isNotEmpty) {
+        final nm = (vague.group(1) ?? '').trim();
+        // 单个字的名字只在白名单里才收：「脱」认崩的不能当一条用料。
+        if (_isSingleCharNoise(nm)) continue;
         final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
-          name: (vague.group(1) ?? '').trim(),
+          name: nm,
           qty: p.$1,
           unit: vague.group(2) ?? p.$2,
           group: curGroup,
@@ -546,6 +626,7 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         continue;
       }
       if (t.length <= 20 && !_isJunkName(t)) {
+        if (_isSingleCharNoise(t)) continue;
         final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: t,
@@ -588,9 +669,26 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
     );
     // 步骤图上面常压着贴纸字（C1 第 13 步的「牛气冲天！」「芥蓝炒牛肉」），
     // 这些字明显靠右、字号也乱，按侧栏剔掉，剩下的才可能是正文。
+    //
+    // 1.9.111：靠右的剔得掉，压在正文中间的那些剔不掉——C1 的水印 left 从 85 起，
+    // 和正文共用一条左边线。这类字有两个可以落地的特征：
+    // 一是分值极低，真机留档里 0.4–0.5 的没有一条是正文（都是水印碎片、
+    // 倒计时数字、识别崩掉的整行）；二是带半角符号或大写字母串，
+    // 中文菜谱正文不会出现「牛气冲头!」「OREI」这种排法。
+    // 单看分值不行：C1 第 8 步正文是 1.0，被压在旁边的 0.5 的「J6」
+    // 拖成 0.5，按分值丢就把正文一起丢了。所以低到 0.6 以下才直接丢，
+    // 0.6–0.9 这段还要带上乱码特征才丢。
     final rows = usable
         .where((e) => e.top > startY && e.top < endY)
         .where((e) => !_isSideColumn(e, usable, layout.width))
+        .where((e) => !_isStickerText(e))
+        // 「烹饪步骤」这种分区标题单独占一行，夹在两步之间时会被当成上一步的正文。
+        // A3 那张就有一行，接在「…腌制15分钟」后面，读起来像一句话的下半截。
+        .where((e) => !_sectionWords.contains(e.text.trim()))
+        // 界面上的计时器读数（`00.00:00`、`00:60.20`）。这一串数字被当成正文
+        // 接在步骤后面，`倒入橄榄油：00.00:00` 就是这么来的。
+        // 「500克」「20分钟」这种带着单位的不受影响。
+        .where((e) => !_isStatusChrome(e.text.trim()))
         .toList();
     final body = <String>[
       if (head.rest.isNotEmpty && !_isPunctuationNoise(head.rest))
@@ -614,12 +712,38 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   // 小贴士
   String? tips;
   if (tipsTop != null) {
-    final body = usable
-        .where((e) => e.top > tipsTop!)
-        .map((e) => e.text.trim())
-        .where((e) => e.isNotEmpty && !_isPunctuationNoise(e))
-        .toList();
-    if (body.isNotEmpty) tips = _joinBySentence(body);
+    final body = <String>[];
+    for (final e in usable) {
+      // 一行式的（`小贴士：番茄炒出汁是关键`）要从它自己开始收，
+      // 但纯标题行不能收进正文，否则会多出一个「小贴士」开头。
+      if (tipsInline ? e.top < tipsTop : e.top <= tipsTop) continue;
+      final t = e.text.trim();
+      if (t.isEmpty || _isPunctuationNoise(t)) continue;
+      if (_isTipsHeaderLine(t)) continue;
+      // 小贴士没有下界，往下接着的是浏览数、作者其他菜谱、评论区。
+      // 撞到第一条就停，不能只是跳过——后面的行还得继续被跳，不如断掉。
+      if (_isTipsTailLine(t)) break;
+      body.add(t);
+    }
+    if (body.isNotEmpty) {
+      final joined = _joinBySentence(body);
+      tips = joined;
+      // 一行式的那条，正文里还带着「小贴士：」这个标签，剥掉——标签是标签，
+      // 内容归内容，不然复核页的小贴士栏会自己也喊一遍「小贴士」。
+      if (tipsInline) {
+        var s = joined;
+        for (final h in _tipsHeaders) {
+          if (s.toLowerCase().startsWith(h.toLowerCase())) {
+            s = s.substring(h.length).trimLeft();
+            if (s.startsWith('：') || s.startsWith(':')) {
+              s = s.substring(1).trimLeft();
+            }
+            break;
+          }
+        }
+        tips = s;
+      }
+    }
   }
 
   return ScreenRecipe(
@@ -899,20 +1023,36 @@ bool _isBracketTail(String s) {
 ///
 /// 只在名字里**同时**有中文前缀、数字、以及至少两个字前缀时才动手，
 /// 「3杯鸡」这种数字开头的菜名前缀不足两字，不会被误拆。
+///
+/// 1.9.111：数字那格补上中文数字。C4 五条调料全是这种写法——
+/// `料酒 一勺（喝汤勺)`、`黄豆酱 一大勺（喝汤勺）`、`老抽 半勺（喝汤勺）`，
+/// 原来只认阿拉伯数字，整串就留在名字里，编辑页上显示成
+/// 「料酒 一勺（喝汤勺) —— 」。
+/// 「一」这种单字数字不会被误当菜名开头：「五花肉」「八角」「十三香」
+/// 拆不出「两字前缀 + 数字」的形状，前缀长度这道闸挡得住。
 (String, double?, String?) _splitNameQty(String name) {
   final t = name.trim();
   if (t.length < 3) return (name, null, null);
   final m = RegExp(
-    r'^([\u4e00-\u9fa5][\u4e00-\u9fa5\s]{0,10}?)\s*([0-9０-９]+(?:\.[0-9０-９]+)?)\s*([^\s\d]{0,2})',
+    r'^([\u4e00-\u9fa5][\u4e00-\u9fa5\s]{0,10}?)\s*'
+    r'([0-9０-９]+(?:\.[0-9０-９]+)?|[半一二两三四五六七八九十]+)\s*'
+    r'([^\s\d]{0,2})',
   ).firstMatch(t);
   if (m == null) return (name, null, null);
   final head = (m.group(1) ?? '').trim();
   if (head.length < 2) return (name, null, null);
-  final raw = (m.group(2) ?? '').replaceAllMapped(
-    RegExp(r'[０-９]'),
-    (mm) => String.fromCharCode(mm.group(0)!.codeUnitAt(0) - 0xFEE0),
-  );
-  final qty = double.tryParse(raw);
+  final rawNum = m.group(2) ?? '';
+  double? qty;
+  if (RegExp(r'[0-9０-９]').hasMatch(rawNum)) {
+    final raw = rawNum.replaceAllMapped(
+      RegExp(r'[０-９]'),
+      (mm) => String.fromCharCode(mm.group(0)!.codeUnitAt(0) - 0xFEE0),
+    );
+    qty = double.tryParse(raw);
+  } else {
+    // 「两三片」这种约数取下限，和 `_amountOnly` 那套一致。
+    qty = rawNum.isEmpty ? null : _cnDigits[rawNum[0]];
+  }
   if (qty == null) return (name, null, null);
   final tail = m.group(3) ?? '';
   // 量词要真的对得上词表，否则「2个中等」里的「个中」会把「中」当单位。
@@ -925,6 +1065,18 @@ bool _isBracketTail(String s) {
   }
   return (head, qty, unit);
 }
+
+/// 单个汉字只有在白名单里才可能是用料名。
+///
+/// C4 末尾那条 `脱 —— 按口味调料`：「脱」是「盐」被认崩的，分值 0.5。
+/// 这里不按分值判——低清图里真正的「盐」也可能只有 0.7，反而会误伤，
+/// 单字用料就那么几个，列出来比猜稳。
+const Set<String> _singleCharNames = {
+  '盐', '糖', '油', '水', '醋', '米', '姜', '葱', '蒜', '酒', '面', '粉', '蛋', '肉',
+};
+
+bool _isSingleCharNoise(String name) =>
+    name.length == 1 && !_singleCharNames.contains(name);
 
 /// 名字里数量后面可能跟的量词。「汤勺」不在 `_unitWords` 里
 /// （那里只有汤匙/大勺/小勺），下厨房的写法常用它，这里补上。
@@ -1028,8 +1180,48 @@ bool _looksLikeChrome(String text) {
   }
   // 配方/表格行：竖线是列分隔，菜名里不会出现
   if (t.contains('|')) return true;
+
+  // 1.9.111：菜名这一栏在 20 张留档里还剩五条脏的，形状一次收掉。
+  //   A4 `准备食材②处理食材`（海报两栏分区标题被并成一行）
+  //   A6 `韩式食谱`（海报分区标题）
+  //   B1–B7 `封面测试图16：9`（合成图的水印标签）
+  //   C1 `潮汕妈妈们拿手家常菜之芥.···`（超长标题被 OCR 截断）
+  //   A1 `豆包〉`（对话页的发送者残留）
+  //
+  // 菜名不带圈号、不带宽高比或时间、不带省略号、不以右书名号收尾，
+  // 也不会正好是「准备食材/韩式食谱」这类分区词。四条都要求整行命中，
+  // `HowtoMakeShrimp` 这种纯英文长串一条都不碰。
+  if (RegExp(r'[①-⑳⓪]').hasMatch(t)) return true;
+  if (RegExp(r'\d{1,2}\s*[:：]\s*\d{1,2}').hasMatch(t)) return true;
+  if (RegExp(r'[·⋯…]{2,}|\.{3,}').hasMatch(t)) return true;
+  if (RegExp(r'[〉》」』】]\s*$').hasMatch(t)) return true;
+  for (final w in _sectionBannerWords) {
+    if (t == w || (t.length <= 6 && t.endsWith(w))) return true;
+  }
   return false;
 }
+
+/// 海报图上的分区标题。这类词常常单独占一行，没被认成标题时就会顶到
+/// 菜名的位置——`准备食材②处理食材` 是左右两栏被合并成一条，
+/// `韩式食谱` 是海报顶部的栏目标签。
+///
+/// 只收「整行等于它」或「短行以它收尾」两种形状：`回锅肉美味做法`
+/// 虽然以「做法」结尾，但前面是真正的菜名，不能一起判掉。
+const _sectionBannerWords = {
+  '准备食材',
+  '处理食材',
+  '食材准备',
+  '备料',
+  '主料',
+  '辅料',
+  '调料',
+  '食谱',
+  '菜谱',
+  '成品',
+  '完成',
+  '装盘',
+  '摆盘',
+};
 
 String? cleanDishName(String? raw) {
   if (raw == null) return null;

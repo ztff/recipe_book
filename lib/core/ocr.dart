@@ -56,6 +56,7 @@ class OcrLine {
     required this.left,
     required this.right,
     this.score,
+    this.minScore,
     this.tile = -1,
     this.alt,
   });
@@ -68,6 +69,16 @@ class OcrLine {
 
   /// 识别置信度，只有原生返回时才有。
   final double? score;
+
+  /// 合并前这一行里最低的那块碎片的分数。
+  ///
+  /// 和 [score] 分开是因为两者回答的不是一个问题：[score] 说的
+  /// 「这一行认得多准」，取主碎片的分数；[minScore] 说的「这一行里
+  /// 有没有认不准的块」，取最低。C1 第 8 步的正文是 1.0，右边压着的
+  /// 「J6」是 0.5，整行读起来是 1.0（正文准），但里面确实有一块糊的。
+  /// 用料区靠 [minScore] 标「这行有低置信度」，步骤区靠 [score] 判
+  /// 「这一行是不是贴纸」。合并后没再拆过的行两者相同，为 null。
+  final double? minScore;
 
   /// 出自第几片，-1 表示未知。
   final int tile;

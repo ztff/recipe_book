@@ -93,6 +93,7 @@ class AppListTile extends StatelessWidget {
     this.enabled = true,
     this.contentPadding,
     this.dense = false,
+    this.semanticLabel,
   });
 
   final Widget? title;
@@ -107,6 +108,14 @@ class AppListTile extends StatelessWidget {
   /// 紧凑档（原来 Material 的 `dense: true`）。M3E 没有 dense，对应的
   /// 是 baseline 观感：8dp 上下内边距、24dp 图标、方角，最接近原来的密度。
   final bool dense;
+
+  /// 读屏用的整行标签（1.9.111）。
+  ///
+  /// 数据与备份页那五行以前在 TalkBack 里是空的：`M3EListItem` 把
+  /// headline/supportingText 当普通文本画出来，没有往语义树上写，
+  /// `uiautomator dump` 里整页只剩「清空全部数据」「接收附近设备」两个节点。
+  /// 给了这个值才在外面补一层 `Semantics`，没给就保持原样。
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -123,9 +132,21 @@ class AppListTile extends StatelessWidget {
       appearance: dense ? M3EListAppearance.baseline : null,
     );
     final contentPadding = this.contentPadding;
-    return contentPadding == null
+    final body = contentPadding == null
         ? item
         : Padding(padding: contentPadding, child: item);
+    final semanticLabel = this.semanticLabel;
+    if (semanticLabel == null) return body;
+    return Semantics(
+      label: semanticLabel,
+      button: onTap != null,
+      container: true,
+      // 子节点自己也会报一次 headline/supportingText，不排掉的话 dump 里是
+      // 两个同 bounds 的节点（读屏会念两遍）。这层只是"整行一个按钮"，
+      // 里面的字已经拼进 label 了。
+      excludeSemantics: true,
+      child: body,
+    );
   }
 }
 

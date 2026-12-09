@@ -101,6 +101,14 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   bool _ocrBusy = false;
   String _ocrStatus = '';
 
+  /// 1.9.111：编辑页有未保存改动时，返回先拦一次。
+  /// `_allowPop` 是「已经在放行」的标记——`PopScope` 的 `canPop` 只有在
+  /// 重建后才写回 route 的 popDisposition，所以真正的 pop 要等下一帧。
+  bool _allowPop = false;
+
+  /// 进页面那一刻的表单指纹，和 `_signature()` 比就知道有没有改过。
+  String _baseSig = '';
+
   /// 识别计时，用来估算剩余时间。只统计本次识别的分片速度。
   Stopwatch? _ocrWatch;
 
@@ -164,7 +172,92 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     }
     if (_ings.isEmpty) _ings.add(IngEdit());
     if (_steps.isEmpty) _steps.add(StepEdit());
+    _baseSig = _signature();
     setState(() => _loading = false);
+  }
+
+  /// 表单指纹：把所有会被保存的字段串成一个字符串。
+  /// 只回答「改没改过」，不做差异比较，所以字段顺序固定、用分隔符防串味。
+  String _signature() {
+    final b = StringBuffer()
+      ..write(_nameCtrl.text.trim())
+      ..write('\u0001')
+      ..write(_descCtrl.text.trim())
+      ..write('\u0001')
+      ..write(_tipsCtrl.text.trim())
+      ..write('\u0001')
+      ..write(_cuisine)
+      ..write('\u0001')
+      ..write(_taste)
+      ..write('\u0001')
+      ..write(_difficulty)
+      ..write('\u0001')
+      ..write(_minutes)
+      ..write('\u0001')
+      ..write(_servings)
+      ..write('\u0001')
+      ..write(_kind)
+      ..write('\u0001')
+      ..write(_imagePath ?? '')
+      ..write('\u0001')
+      ..write(_tags.join('\u0002'));
+    for (final i in _ings) {
+      b
+        ..write('\u0003')
+        ..write(i.grp)
+        ..write('\u0004')
+        ..write(i.nameCtrl.text.trim())
+        ..write('\u0004')
+        ..write(i.qtyCtrl.text.trim())
+        ..write('\u0004')
+        ..write(i.unit.trim());
+    }
+    for (final s in _steps) {
+      b
+        ..write('\u0003')
+        ..write(s.textCtrl.text.trim())
+        ..write('\u0004')
+        ..write(s.timerSeconds ?? '')
+        ..write('\u0004')
+        ..write(s.imagePath ?? '');
+    }
+    return b.toString();
+  }
+
+  bool get _isDirty => _signature() != _baseSig;
+
+  /// 放行并退出：先把 canPop 改成 true 并重建，等这一帧画完再 pop。
+  /// 直接 pop 会被 PopScope 再拦一次（route 手上还是旧的 canPop）。
+  void _popAfterAllow([Object? result]) {
+    if (_allowPop) return;
+    _allowPop = true;
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(result);
+    });
+  }
+
+  Future<void> _confirmDiscard() async {
+    final leave = await showAppDialog<bool>(
+      context: context,
+      builder: (c) => AppAlertDialog(
+        title: const Text('还没保存'),
+        content: Text(
+          _isNew ? '刚填的内容还没存下来，返回就没了。' : '刚改的内容还没保存，返回就没了。',
+        ),
+        actions: [
+          AppTextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('继续编辑'),
+          ),
+          AppTextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('放弃'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) _popAfterAllow();
   }
 
   String _trimNum(double v) {
@@ -695,7 +788,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       }
     }
     if (!mounted) return;
-    Navigator.of(context).pop(savedId);
+    _popAfterAllow(savedId);
   }
 
   @override
@@ -704,7 +797,19 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       return const Scaffold(body: Center(child: AppProgress.circular()));
     }
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    // 1.9.111：有未保存改动时返回要问一句。canPop 恒为 _allowPop，
+    // 所以每次返回都会走一次回调——不脏就直接放行，只多一帧。
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || _allowPop) return;
+        if (!_isDirty) {
+          _popAfterAllow();
+          return;
+        }
+        _confirmDiscard();
+      },
+      child: Scaffold(
       appBar: appTopBar(
         context,
         title: _isNew ? '记一道菜' : '编辑菜谱',
@@ -1014,6 +1119,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
+      ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../core/ingredient_rules.dart';
 import '../core/paths.dart';
+import '../core/pinyin.dart';
 import '../core/screenshot_parser.dart';
 import 'image_store.dart';
 
@@ -369,7 +370,9 @@ class StatsSummary {
 ///
 /// 改表结构就 +1，并在 `_migrateOn` 里按版本补对应的迁移。
 /// 1 = 1.7.49 之前实际已经在用的那套结构（这次只是把版本号补上并事务化）。
-const int kSchemaVersion = 1;
+/// 2 = 1.9.111 给 `search_key` 补了全拼（`fqnnt|fanqieniunantang|番茄牛腩汤`），
+///     老库要按这条规则把所有菜名重算一遍，否则搜全拼还是空。
+const int kSchemaVersion = 2;
 
 class AppDb {
   AppDb._(this._db) {
@@ -693,6 +696,7 @@ class AppDb {
   /// （导入备份时备份是完整快照，不该被塞数据），两边混在一起会互相牵制。
   void _migrateOn(Database db) {
     if (db.userVersion >= kSchemaVersion) return;
+    final from = db.userVersion;
     _inTransactionOn(db, () {
       db.execute('''
       CREATE TABLE IF NOT EXISTS recipes (
@@ -781,6 +785,18 @@ class AppDb {
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
       CREATE INDEX IF NOT EXISTS idx_log_recipe ON cook_logs(recipe_id);
     ''');
+      // v2：search_key 多了全拼那一段，老数据的键还是 `fqnnt|番茄牛腩汤`，
+      // 拿 `fanqie` 去 LIKE 一条都匹配不上。拼音只能在 Dart 侧算，
+      // 所以逐条读名字重写。几十条到几千条都是毫秒级，放在这一次事务里没有代价。
+      if (from < 2) {
+        final rows = db.select('SELECT id, name FROM recipes');
+        for (final r in rows) {
+          db.execute('UPDATE recipes SET search_key = ? WHERE id = ?', [
+            searchKey(r['name'] as String),
+            r['id'],
+          ]);
+        }
+      }
       db.execute('PRAGMA user_version = ' + kSchemaVersion.toString());
     });
   }

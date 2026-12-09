@@ -9,7 +9,8 @@ part of 'screenshot_parser.dart';
 const double _lowScore = 0.9;
 
 bool _isLowScore(dynamic line) {
-  final s = line.score;
+  // 合并过的行看 minScore：那一行里有低分块就该提醒，哪怕主碎片很准。
+  final s = line.minScore ?? line.score;
   if (s == null || (s as double) >= _lowScore) return false;
   // 短框跑过两次、已经按整句似然比对过，分数低是「两个字各让一点」的正常现象，
   // 再标出来只是噪音（「一壶」就是 0.7 但结果正确）。
@@ -47,6 +48,9 @@ final RegExp _stepHeader = RegExp(
   r'^(?:'
   r'步骤\s*\d+\s*步?'
   r'|第\s*\d+\s*步?'
+  // 1.9.111：中文数字。A3 那张详情页只有一条步骤头，写的是
+  // `第二步：倒入橄榄油`，认不出来就一个头都没有，整张图退化成一整段。
+  r'|第[一二两三四五六七八九十]+\s*步'
   r'|\d{1,2}\s*[、.．,，)）](?=[^\s]{8,})'
   r'|[（(]\s*\d{1,2}\s*[)）](?=[^\s]{8,})'
   r'|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]'
@@ -156,15 +160,36 @@ const Map<String, double> _cnDigits = {
 
 /// 合并/续行之后重建 [OcrLine] 时要把置信度带过去，否则新对象 `score == null`，
 /// 下游 `_isLowScore` 一律返回 false，「可能认不准」的标记就失效了。
-/// 取行内最低分：一行里只要有一段可能是错的，整行就该提醒核对。
-({double? score, String? alt}) _mergedConfidence(Iterable<OcrLine> parts) {
-  double? score;
+///
+/// 两个分数分开给：
+/// - [score] 取最长那块碎片的分数，代表「这一行读得准不准」。截图上的
+///   贴纸字常和正文挤在同一视觉行，取最低分会被一块 0.5 的杂字把整行
+///   1.0 的正文拖成噪声（C1 第 8 步）。
+/// - [minScore] 取行内最低分，代表「这一行里有没有读不准的块」，用料区
+///   靠它标「请核对」，不然数量列低清被吞掉了也没人知道。
+({double? score, double? minScore, String? alt}) _mergedConfidence(
+  Iterable<OcrLine> parts,
+) {
+  double? minScore;
+  double? primary;
+  var primaryLen = -1;
   final alts = <String>[];
   for (final p in parts) {
     final s = p.score;
-    if (s != null && (score == null || s < score)) score = s;
+    if (s != null) {
+      if (minScore == null || s < minScore) minScore = s;
+      final len = p.text.trim().length;
+      if (len > primaryLen) {
+        primaryLen = len;
+        primary = s;
+      }
+    }
     final a = p.alt;
     if (a != null && a.isNotEmpty) alts.add(a);
   }
-  return (score: score, alt: alts.isEmpty ? null : alts.join(' | '));
+  return (
+    score: primary,
+    minScore: minScore,
+    alt: alts.isEmpty ? null : alts.join(' | '),
+  );
 }

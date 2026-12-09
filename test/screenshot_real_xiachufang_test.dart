@@ -42,7 +42,7 @@ void main() {
     final names = r.ingredients.map((e) => e.name).toList();
     expect(names, contains('排骨'));
     expect(names, contains('玉米'));
-    expect(names, contains('耗油'));
+    expect(names, contains('蚝油'));
   });
 
   test('中文数量拆成数值和单位', () {
@@ -66,7 +66,7 @@ void main() {
     expect(g('大葱'), '辅料');
     expect(g('生抽'), '调料');
     expect(g('老抽'), '调料');
-    expect(g('耗油'), '调料');
+    expect(g('蚝油'), '调料');
     expect(g('冰糖'), '调料');
   });
 

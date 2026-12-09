@@ -339,6 +339,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   subtitle: Text(_backupSubtitle()),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy || _backupBusy ? null : _backupNow,
+                  semanticLabel: '备份到 Download',
                 ),
                 const M3EDivider(),
                 AppListTile(
@@ -347,6 +348,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   subtitle: const Text('自己选保存位置'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _export,
+                  semanticLabel: '导出整库备份，自己选保存位置',
                 ),
                 const M3EDivider(),
                 AppListTile(
@@ -355,6 +357,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   subtitle: const Text('覆盖当前全部数据'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _import,
+                  semanticLabel: '从备份导入，会覆盖当前全部数据',
                 ),
                 const M3EDivider(),
                 AppListTile(
@@ -363,17 +366,37 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   subtitle: const Text('清空后重新灌入 8 道示例菜'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _busy ? null : _reseed,
-                ),
-                const M3EDivider(),
-                AppListTile(
-                  leading: Icon(
-                    Icons.delete_forever_outlined,
-                    color: scheme.error,
-                  ),
-                  title: Text('清空全部数据', style: TextStyle(color: scheme.error)),
-                  onTap: _busy ? null : _wipe,
+                  semanticLabel: '恢复示例菜谱，会先清空现有菜谱',
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // 1.9.111：清空是这一页唯一不可撤销的动作，单独拎出来一张淡红卡。
+          // 以前它和上面四行挤在同一张卡里、只把标题字改红——深色主题下
+          // error 的 #FFB4AB 和行间的米白在 135% 字号、低亮度里几乎分不出来，
+          // 巡检时点「封面体检」手一偏就落在这行上，弹出了删库确认框。
+          AppCard(
+            color: scheme.error.withValues(alpha: 0.13),
+            border: BorderSide(color: scheme.error.withValues(alpha: 0.5)),
+            child: AppListTile(
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: scheme.error,
+              ),
+              title: Text(
+                '清空全部数据',
+                style: TextStyle(
+                  color: scheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                '不可撤销，图片文件一起删',
+                style: TextStyle(color: scheme.error),
+              ),
+              onTap: _busy ? null : _wipe,
+              semanticLabel: '清空全部数据，不可撤销，图片文件一起删',
             ),
           ),
           if (_backupNote().isNotEmpty) AppNote(_backupNote()),
@@ -400,6 +423,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               subtitle: const Text(kCoverCheckSubtitle),
               trailing: const Icon(Icons.chevron_right),
               onTap: _busy ? null : _openCoverCheck,
+              semanticLabel: '封面体检',
             ),
           ),
           const SizedBox(height: 12),
