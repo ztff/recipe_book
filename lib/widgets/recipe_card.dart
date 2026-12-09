@@ -202,6 +202,8 @@ class DishPlaceholderCard extends StatelessWidget {
                             _initial(recipe.name),
                             maxLines: 1,
                             style: TextStyle(
+                              // 首字水印不属字阶：它是一片纹理，尺寸跟着卡片
+                              // 高度走（96 号在这里大约填满封面），不随字号档位变。
                               fontSize: 96,
                               height: 1,
                               fontWeight: FontWeight.w600,
@@ -549,7 +551,7 @@ class RecipeCompactTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: AppType.cardTitle,
                         height: 1.25,
                         fontWeight: AppType.titleWeight,
                         letterSpacing: -0.2,

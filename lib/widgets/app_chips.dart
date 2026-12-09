@@ -63,7 +63,7 @@ class AppPill extends StatelessWidget {
         // 读起来像排版坏了。给省略号，至少看得出"这里还有"。
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: 13,
+          fontSize: AppType.caption,
           height: 1.2,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,

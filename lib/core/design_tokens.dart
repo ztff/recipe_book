@@ -117,6 +117,19 @@ abstract final class AppType {
   static const double caption = 13;
   static const double label = 11.5;
 
+  /// 紧凑卡片的菜名（列表行右侧那一版）。
+  ///
+  /// 比 [body] 大一档、比 [title] 小四档：同一行里下面紧跟一行 13 号的
+  /// 「20 分钟 · 简单」，菜名再往上顶到 20 号就把那行压没了。
+  static const double cardTitle = 16;
+
+  /// 做菜页的计时读数（1.9.103）。
+  ///
+  /// 做菜时手机放在台面上、人在半米外，读数要比正文再大一档才扫得清；
+  /// 但它不是一个标题，所以不借 [title]。数字用 tabular figures 对齐，
+  /// 秒数跳动时不会左右抖。
+  static const double timer = 17;
+
   /// 中文在各家系统字体上的字重映射不一致，标题至少隔两级用。
   static const FontWeight titleWeight = FontWeight.w600;
   static const FontWeight bodyWeight = FontWeight.w400;
