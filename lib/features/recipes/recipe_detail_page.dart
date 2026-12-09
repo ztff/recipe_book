@@ -141,10 +141,16 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         content: const Text('食材、步骤和做菜记录会一起删掉，不能恢复。'),
         actions: [
           AppTextButton(
+            // 1.9.113：确认框里的取消走中性灰，焦糖只留给要按的那一个。
+            muted: true,
             onPressed: () => Navigator.pop(c, false),
             child: const Text('取消'),
           ),
           AppFilledButton(
+            // 1.9.113：删菜和「清空清单」「清空全部数据」一样不可逆，
+            // 主按钮跟着走 error——1.9.112 只扫了带「清空/重置」字样的
+            // 三个框，这一处的「删除」漏在焦糖里。
+            danger: true,
             onPressed: () => Navigator.pop(c, true),
             child: const Text('删除'),
           ),

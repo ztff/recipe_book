@@ -912,14 +912,26 @@ class _RateDialogState extends State<_RateDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 1; i <= 5; i++)
-                AppIconButton(
-                  onPressed: () => setState(() => _rating = i),
-                  icon: Icon(
-                    i <= _rating
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 30,
+                // 1.9.112：五颗星原来完全没有语义——AppIconButton 不传
+                // tooltip 就不出节点，读屏只能听到「这次做得怎么样？」+
+                // 「跳过」「记录」，中间那排星是点不出来的空白。
+                // 这里补「N 分」+ 按钮 + 选中态；excludeSemantics 会把
+                // 图标自己的空节点吃掉，动作改由本节点提供。
+                Semantics(
+                  label: i.toString() + ' 分',
+                  button: true,
+                  selected: i == _rating,
+                  onTap: () => setState(() => _rating = i),
+                  excludeSemantics: true,
+                  child: AppIconButton(
+                    onPressed: () => setState(() => _rating = i),
+                    icon: Icon(
+                      i <= _rating
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 30,
+                    ),
                   ),
                 ),
             ],

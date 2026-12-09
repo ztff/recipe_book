@@ -1358,6 +1358,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         ),
         actions: [
           AppTextButton(
+            muted: true,
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('取消'),
           ),

@@ -139,6 +139,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
         group: s.sortGroup,
         checked: s.checked,
         boughtQty: s.boughtQty,
+        // 1.9.113：副标题也得带回来，不然删一条再撤销，另一单位就没了。
+        note: s.note,
       ),
     );
   }
@@ -151,10 +153,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
         content: const Text('清空后可以重新选菜生成。'),
         actions: [
           AppTextButton(
+            // 1.9.113：取消走中性灰，别和实心红的主按钮抢同一个色相。
+            muted: true,
             onPressed: () => Navigator.pop(c, false),
             child: const Text('取消'),
           ),
           AppFilledButton(
+            // 1.9.112：破坏性动作走 error，跟入口卡的红、跟备份页的「清空」
+            // 「重置」同一档。确认框里的主按钮不再和「好」长得一样。
+            danger: true,
             onPressed: () => Navigator.pop(c, true),
             child: const Text('清空'),
           ),
@@ -287,10 +294,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
     );
   }
 
-  /// 「本单」这张卡：一层是本单几道菜，下一级才是清单。
+  /// 「本单」这张卡：一层是本单几道菜，下面是清单。
   ///
-  /// 收着只显示「本单 2 道 · 共 6 人份」+ 一行菜名；展开后先列菜名
-  /// （点一道进菜谱），再往下嵌一层清单（清单 x/y + 加一项 + 分组料）。
+  /// 收着只显示「本单 2 道 · 共 6 人份」+ 一行菜名；展开后逐道列菜名
+  /// （点一道进菜谱）。清单不跟着收起——它是这一页的主体。
   Widget _billCard(BuildContext context, List<ShoppingRow> shop) {
     final scheme = Theme.of(context).colorScheme;
     return StreamBuilder<List<PlanDish>>(
@@ -409,36 +416,42 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     ),
                   ),
                 if (plan.isNotEmpty) const SizedBox(height: 2),
-                const M3EDivider(),
-                // 下一级：清单本身，缩进一层挂在「本单」底下
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 8, 6),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          const SizedBox(width: 4),
-                          Text(
-                            '清单',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          // 1.9.70：进度只在常驻底栏说一次（「已买 2 / 16」）。
-                          // 这里原来又写一遍同样的分数，滑到顶部时同一屏两个
-                          // 2 / 16，一个还随滚动消失。
-                          const Spacer(),
-                          AppTextButton.icon(
-                            onPressed: _addItem,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('加一项'),
-                            color: scheme.onSurface,
-                          ),
-                        ],
-                      ),
-                      ..._grouped(context, shop),
-                    ],
-                  ),
-                ),
               ],
+              // 1.9.112：「收起」只收菜名那几行，清单本身常驻。
+              //
+              // 原来整块清单（清单 x/y + 加一项 + 三组料）都包在 _planOpen 里，
+              // 点一下「收起」，16 条料连同底下的分隔线一起消失，只剩一张
+              // 「本单 3 道 · 共 8 人份」的空卡和一屏空白，而底栏还写着
+              // 「已买 2/16」——用户的第一反应是数据没了。收起要收的是
+              // 「我选了哪几道菜」，不是「我要买什么」。
+              const M3EDivider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 8, 6),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const SizedBox(width: 4),
+                        Text(
+                          '清单',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        // 1.9.70：进度只在常驻底栏说一次（「已买 2 / 16」）。
+                        // 这里原来又写一遍同样的分数，滑到顶部时同一屏两个
+                        // 2 / 16，一个还随滚动消失。
+                        const Spacer(),
+                        AppTextButton.icon(
+                          onPressed: _addItem,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('加一项'),
+                          color: scheme.onSurface,
+                        ),
+                      ],
+                    ),
+                    ..._grouped(context, shop),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -631,6 +644,18 @@ class _ShoppingPageState extends State<ShoppingPage> {
                               )
                             : null,
                       ),
+                      // 1.9.113：同一瓶油在两道菜里单位不同时并成一条，
+                      // 另一个单位的量小字挂在名字下面。以前是并排两行
+                      // 「食用油 60 毫升」「食用油 3 汤匙」，看着像要买两样。
+                      if (s.note != null && s.note!.isNotEmpty)
+                        Text(
+                          s.note!,
+                          style: TextStyle(
+                            fontSize: AppType.caption,
+                            height: 1.3,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       if (leftText != null)
                         Text(
                           leftText,
@@ -805,6 +830,7 @@ class _ItemDialogState extends State<_ItemDialog> {
       ),
       actions: [
         AppTextButton(
+          muted: true,
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),

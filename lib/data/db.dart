@@ -192,6 +192,7 @@ class ShoppingRow {
     required this.checked,
     required this.sortGroup,
     this.boughtQty,
+    this.note,
   });
   final int id;
   final String name;
@@ -205,6 +206,14 @@ class ShoppingRow {
   /// null 表示没记过（老数据、或者量是模糊的「适量」）。
   final double? boughtQty;
 
+  /// 同名不同单位那条的量，写成「另有 3 汤匙」挂在名字下面（1.9.113）。
+  ///
+  /// 以前合并键是「名称 + 单位」，食用油在两道菜里一道按毫升、一道按汤匙量，
+  /// 清单上就是并排两行「食用油 60 毫升」「食用油 3 汤匙」——逛超市时得自己
+  /// 判断这是不是同一瓶。现在落库前并成一条：主量取先出现的，另一条记在这里。
+  /// 单位不同不能直接相加，所以不做换算，原样留着。
+  final String? note;
+
   factory ShoppingRow.fromRow(Row r) => ShoppingRow(
         id: r['id'] as int,
         name: r['name'] as String,
@@ -213,6 +222,7 @@ class ShoppingRow {
         checked: ((r['checked'] as int?) ?? 0) == 1,
         sortGroup: (r['sort_group'] as int?) ?? 0,
         boughtQty: (r['bought_qty'] as num?)?.toDouble(),
+        note: r['note'] as String?,
       );
 
   /// 已经买了，但后来需求量涨了：还差多少。
@@ -372,7 +382,9 @@ class StatsSummary {
 /// 1 = 1.7.49 之前实际已经在用的那套结构（这次只是把版本号补上并事务化）。
 /// 2 = 1.9.111 给 `search_key` 补了全拼（`fqnnt|fanqieniunantang|番茄牛腩汤`），
 ///     老库要按这条规则把所有菜名重算一遍，否则搜全拼还是空。
-const int kSchemaVersion = 2;
+/// 3 = 1.9.113 给 `shopping_items` 加 `note`：同名不同单位（食用油 60 毫升 +
+///     3 汤匙）在清单上并成一条，另一条写成副标题，不再并排两行。
+const int kSchemaVersion = 3;
 
 class AppDb {
   AppDb._(this._db) {
@@ -750,7 +762,8 @@ class AppDb {
         unit TEXT,
         checked INTEGER NOT NULL DEFAULT 0,
         sort_group INTEGER NOT NULL DEFAULT 0,
-        bought_qty REAL
+        bought_qty REAL,
+        note TEXT
       );
       CREATE TABLE IF NOT EXISTS shopping_plan_dishes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -781,6 +794,8 @@ class AppDb {
       _ensureColumn(db, 'recipes', 'kind', "TEXT NOT NULL DEFAULT ''");
       // 勾「已买」时记下当时的量，改了人数重新生成也能算出还差多少。
       _ensureColumn(db, 'shopping_items', 'bought_qty', 'REAL');
+      // v3：同名不同单位的另一条量写在这列（「另有 3 汤匙」），清单上不并排两行。
+      _ensureColumn(db, 'shopping_items', 'note', 'TEXT');
       db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
       CREATE INDEX IF NOT EXISTS idx_log_recipe ON cook_logs(recipe_id);

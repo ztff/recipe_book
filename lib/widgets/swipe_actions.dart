@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart';
+
 import '../core/design_tokens.dart';
 import '../core/motion.dart';
 import '../platform/material_bridge.dart';
@@ -34,7 +36,10 @@ class SwipeActions extends StatefulWidget {
 
   final VoidCallback onAction;
 
-  /// 读屏用：「左滑，开始做这道菜」。
+  /// 读屏用：「删掉 牛腩」。
+  ///
+  /// 1.9.112 起它是挂在卡片上的**自定义动作**标签（TalkBack 操作菜单里的
+  /// 那一行），不再是铺满整行的独立按钮。
   final String? semanticLabel;
 
   /// 和卡片的圆角对齐，否则滑动时角上会露出直角。
@@ -112,51 +117,71 @@ class _SwipeActionsState extends State<SwipeActions>
     final scheme = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.radius),
-      child: Stack(
-        children: [
-          // 底层：整块 primaryContainer（这套色板里是深墨底 + 米白字），
-// 露出来的那一截就是按钮本身，不是叠在上面的小方块。
-          Positioned.fill(
-            child: AppTappable(
-              onTap: _run,
-              borderRadius: BorderRadius.circular(widget.radius),
-              semanticLabel: widget.semanticLabel,
-              semanticButton: true,
-              child: ColoredBox(
-                color: scheme.primaryContainer,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SizedBox(
-                    width: widget.actionWidth,
-                    child: Center(child: widget.action),
+      // MergeSemantics 把「行内容」和「删除动作」并成**一个**语义节点：
+      // 读屏停在行上念菜名和份量，删除在「操作」菜单里，不再是两个重合的
+      // 焦点（1.9.112 之前第一个焦点就是「删掉 牛腩」，双击真删）。
+      child: MergeSemantics(
+        child: Stack(
+          children: [
+            // 底层：整块 primaryContainer（这套色板里是深墨底 + 米白字），
+            // 露出来的那一截就是按钮本身，不是叠在上面的小方块。
+            //
+            // 1.9.112：这一层不参与语义。它 Positioned.fill 铺满整行，标了
+            // button 之后读屏会把它当成行的第一个焦点——念「删掉 牛腩」，
+            // 双击就真的删了，而视觉用户得先左滑才看得见这个按钮。删除动作
+            // 改挂在上面那层的 customSemanticsActions 里（见下）。
+            Positioned.fill(
+              child: ExcludeSemantics(
+                child: AppTappable(
+                  onTap: _run,
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  child: ColoredBox(
+                    color: scheme.primaryContainer,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: widget.actionWidth,
+                        child: Center(child: widget.action),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          // 上层：卡片本体，横向平移。合上时点它走卡片自己的 onTap；
-          // 开着时点它先收起，不至于误进详情页。
-          Transform.translate(
-            key: const ValueKey('swipe-foreground'),
-            offset: Offset(_dx, 0),
-            child: GestureDetector(
-              onHorizontalDragUpdate: _onDragUpdate,
-              onHorizontalDragEnd: _onDragEnd,
-              onHorizontalDragCancel: () => _settleTo(0),
-              child: _open
-                  // 开着的时候把卡片本体挡掉：点击只用来收起，绝不能穿透到
-                  // 卡片自己的 onTap（否则一划完手一松就进了详情页）。
-                  // 用 IgnorePointer 而不是嵌套 GestureDetector——手势竞技场里
-                  // 永远是最内层赢，套在外面根本收不到这一下。
-                  ? GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _settleTo(0),
-                      child: IgnorePointer(child: widget.child),
-                    )
-                  : widget.child,
+            // 上层：卡片本体，横向平移。合上时点它走卡片自己的 onTap；
+            // 开着时点它先收起，不至于误进详情页。
+            Semantics(
+              // 左滑是手势，读屏滑不出来；把同一个动作作为自定义动作挂到卡片
+              // 节点上，TalkBack 的「操作」菜单里就能选到「删掉 X」。
+              customSemanticsActions: widget.semanticLabel == null
+                  ? null
+                  : {
+                      CustomSemanticsAction(label: widget.semanticLabel!):
+                          widget.onAction,
+                    },
+              child: Transform.translate(
+                key: const ValueKey('swipe-foreground'),
+                offset: Offset(_dx, 0),
+                child: GestureDetector(
+                  onHorizontalDragUpdate: _onDragUpdate,
+                  onHorizontalDragEnd: _onDragEnd,
+                  onHorizontalDragCancel: () => _settleTo(0),
+                  child: _open
+                      // 开着的时候把卡片本体挡掉：点击只用来收起，绝不能穿透到
+                      // 卡片自己的 onTap（否则一划完手一松就进了详情页）。
+                      // 用 IgnorePointer 而不是嵌套 GestureDetector——手势竞技场里
+                      // 永远是最内层赢，套在外面根本收不到这一下。
+                      ? GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _settleTo(0),
+                          child: IgnorePointer(child: widget.child),
+                        )
+                      : widget.child,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

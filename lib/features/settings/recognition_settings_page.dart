@@ -38,10 +38,13 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
         content: const Text('会按当前规则重排所有菜谱的用料分组和单位，你手改过的会被覆盖。'),
         actions: [
           AppTextButton(
+            muted: true,
             onPressed: () => Navigator.pop(c, false),
             child: const Text('取消'),
           ),
           AppFilledButton(
+            // 1.9.113：手改的会被覆盖，和「重置」同一档。
+            danger: true,
             onPressed: () => Navigator.pop(c, true),
             child: const Text('开始'),
           ),

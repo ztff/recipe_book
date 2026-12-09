@@ -33,6 +33,7 @@ class AppFilledButton extends StatelessWidget {
     this.child,
     this.autofocus = false,
     this.height,
+    this.danger = false,
   }) : _tonal = false;
 
   /// 次级强调（Material 的 FilledButton.tonal）。
@@ -42,6 +43,7 @@ class AppFilledButton extends StatelessWidget {
     this.child,
     this.autofocus = false,
     this.height,
+    this.danger = false,
   }) : _tonal = true;
 
   /// 带图标的版本，对应 Material 的 `FilledButton.icon`。
@@ -70,14 +72,30 @@ class AppFilledButton extends StatelessWidget {
   /// M3E 的尺寸走 size 枚举（sm/md/lg），要精确到 52 就外面套一层。
   final double? height;
 
+  /// 破坏性动作（清空、重置、删库）：底色换 error、文字换 onError。
+  ///
+  /// 1.9.112：全 App 只有这一类按钮允许出现第二种色相。此前「清空全部数据」
+  /// 「清空整张清单」「重置为示例菜谱」三个确认框的主按钮都是焦糖——跟
+  /// 「好」「生成清单」「继续加菜」一模一样，用户在确认框里看不到"这一下
+  /// 不可逆"和"这一下是继续"的区别。入口卡已经把红底红字做到了，确认框
+  /// 这一下才是真正按下去的，颜色必须跟着红。
+  final bool danger;
+
   final bool _tonal;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final button = M3EButton(
       onPressed: onPressed,
       style: _tonal ? M3EButtonStyle.tonal : M3EButtonStyle.filled,
       autofocus: autofocus,
+      decoration: danger
+          ? M3EButtonDecoration(
+              backgroundColor: WidgetStatePropertyAll<Color?>(scheme.error),
+              foregroundColor: WidgetStatePropertyAll<Color?>(scheme.onError),
+            )
+          : null,
       child: child,
     );
     return _pressable(button, enabled: onPressed != null, height: height);
@@ -93,6 +111,7 @@ class AppTextButton extends StatelessWidget {
     this.autofocus = false,
     this.height,
     this.color,
+    this.muted = false,
   });
 
   /// 带图标的版本，对应 `TextButton.icon`。
@@ -123,9 +142,17 @@ class AppTextButton extends StatelessWidget {
   /// 收一收，需要的时候传墨色进来，别为了一处颜色另写一个按钮。
   final Color? color;
 
+  /// 中性灰（1.9.113）：确认框里的「取消」用它。
+  ///
+  /// 以前确认框里两个按钮都吃焦糖——取消是焦糖文字、主按钮是实心焦糖，
+  /// 一深一浅看着像两个并列选项，读屏念出来也没有主次。取消是退出去，
+  /// 不该和"要你按的那一个"同一个色相。`color` 显式传值时以 `color` 为准。
+  final bool muted;
+
   @override
   Widget build(BuildContext context) {
-    final color = this.color;
+    final color =
+        this.color ?? (muted ? Theme.of(context).colorScheme.onSurfaceVariant : null);
     final button = M3EButton(
       onPressed: onPressed,
       style: M3EButtonStyle.text,

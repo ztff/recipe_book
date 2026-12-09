@@ -118,6 +118,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
       ),
       actions: [
         AppTextButton(
+          muted: true,
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('取消'),
         ),

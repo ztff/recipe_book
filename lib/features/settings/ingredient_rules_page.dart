@@ -136,6 +136,7 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                 ),
               ),
             AppTextButton(
+              muted: true,
               onPressed: () => Navigator.of(ctx).pop(false),
               child: const Text('取消'),
             ),
@@ -167,10 +168,13 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
         content: const Text('你新增和改过的规则都会丢掉，回到出厂状态。'),
         actions: [
           AppTextButton(
+            muted: true,
             onPressed: () => Navigator.pop(c, false),
             child: const Text('取消'),
           ),
           AppFilledButton(
+            // 1.9.113：手改的规则全丢，和「清空」同一档。
+            danger: true,
             onPressed: () => Navigator.pop(c, true),
             child: const Text('恢复'),
           ),
