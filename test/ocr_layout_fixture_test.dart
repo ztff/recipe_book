@@ -162,19 +162,36 @@ void main() {
 
   // 1.9.108：数量不许夹在用料名里。
   // 真机反例：A2 `土豆 2个中等大小`、B5 `番茄 ３`、C4 `干辣椒 1个（孩子吃我没放)`。
-  // 含括号的那几条（C3 的「料酒 1汤勺（1汤勺为」）是另一类问题——括号说明被
-  // 跨行拆开，数量抓到了括号里的数字，不在这一条覆盖范围内，单独留档。
+  // 1.9.110：C3 的 `料酒 1汤勺（1汤勺为` 也收进来了——括号说明被跨行切开，
+  // 数字留在名字里。现在括号里的数字说明会被整段截掉，这条不再需要豁免含括号的。
   test('没有样本把数量夹在用料名里', () {
     final headNum = RegExp(r'^[\u4e00-\u9fa5]{2,}\s*[\d０-９]');
     final bad = <String>[];
     for (final e in actual.entries) {
       for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
         final t = n.trim();
-        if (t.contains('（') || t.contains('(')) continue;
         if (headNum.hasMatch(t)) bad.add('${e.key}：$n');
       }
     }
     expect(bad, isEmpty, reason: '数量该在数量栏，不该留在名字里：\n${bad.join('\n')}');
+  });
+
+  // 1.9.110：括号说明的尾巴不许单独变成一条用料。
+  // C3 每行调料后面都跟着「（1汤勺为15毫升容量的勺)」，被换行切成两行，
+  // 后半截 `毫升容量的勺)` 以前会变成一条叫这个名字的用料。
+  test('没有样本把括号说明的尾巴当成用料', () {
+    final bad = <String>[];
+    for (final e in actual.entries) {
+      for (final n in (e.value['ingredientNames'] as List).cast<String>()) {
+        final t = n.trim();
+        if (RegExp(r'[)）]$').hasMatch(t) &&
+            !t.contains('（') &&
+            !t.contains('(')) {
+          bad.add('${e.key}：$n');
+        }
+      }
+    }
+    expect(bad, isEmpty, reason: '这些是括号说明的后半截：\n${bad.join('\n')}');
   });
 
   // 这一条单独钉住「det 侧吞掉行首编号」的现状。

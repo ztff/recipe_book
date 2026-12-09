@@ -457,7 +457,12 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       return p;
     }
     for (var i = 0; i < ingLines.length; i++) {
-      final t = ingLines[i].text.trim();
+      final rawLine = ingLines[i].text.trim();
+      // 1.9.110：括号说明被切开之后，尾巴那半截会单独成行。
+      // C3 的 `毫升容量的勺)` 就是，它还会顺手把下一行的「3克」抓成自己的数量。
+      if (_isBracketTail(rawLine)) continue;
+      final t = _cutBracket(rawLine);
+      if (t.isEmpty) continue;
       // 「主料」「调料」这类小标题单独占一行，切换后面几行的归属。
       final head = t.replaceAll(RegExp(r'[：:（(].*$'), '').trim();
       if (head.length <= 4 && kIngredientGroupHeaders.contains(head)) {
@@ -868,6 +873,28 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
   );
 }
 
+/// 括号说明里带数字时，整段括号连同后面的字一起截掉。
+///
+/// C3 的数量列是 `1汤勺（1汤勺为15` —— 换行把「毫升容量的勺)」切到了下一行，
+/// 于是 `_parseAmount` 抓到的数量是括号里的 15，不是前面的 1。
+/// 只截「括号里含数字」的那种：`盐（少许）` 这种括号本身就是数量说明，不能动。
+String _cutBracket(String s) {
+  for (final open in const ['（', '(']) {
+    final i = s.indexOf(open);
+    if (i < 0) continue;
+    final tail = s.substring(i + 1);
+    if (RegExp(r'[\d０-９]').hasMatch(tail)) return s.substring(0, i).trim();
+  }
+  return s;
+}
+
+/// 括号说明被换行切下来的后半截：`毫升容量的勺)`。
+/// 以右括号结尾、自己又没有左括号，就是别人甩下来的尾巴，整行不要。
+bool _isBracketTail(String s) {
+  if (!RegExp(r'[)）]$').hasMatch(s)) return false;
+  return !s.contains('（') && !s.contains('(');
+}
+
 /// 把「土豆 2个中等大小」拆成 (土豆, 2, 个)。拆不动就原样返回。
 ///
 /// 只在名字里**同时**有中文前缀、数字、以及至少两个字前缀时才动手，
@@ -1054,3 +1081,4 @@ String? cleanDishName(String? raw) {
   }
   return best;
 }
+
