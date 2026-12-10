@@ -3610,7 +3610,7 @@ pill 一起缩（`compactIndicatorReduction`），会改视觉重心。**用户�
   这是规格先变（用户批了方案 B），不是改断言迁就实现。
 - 全量 `flutter test` **739 全绿**（733 + 6），`flutter analyze` 0 issue。
 
-### 71.8 本轮暴露的新观感问题（未处理，等批复）
+### 71.8 顺带补上：选菜页操作条的呼吸
 
 胶囊变矮后，选菜页那条 68 高的操作条也跟着降下来。实测操作条文字底 2096、
 胶囊顶 2119，**间距只剩 3.4dp**（1.9.121 时是 8.8dp）。
@@ -3620,4 +3620,23 @@ pill 一起缩（`compactIndicatorReduction`），会改视觉重心。**用户�
 `_barExtent` 含了一圈 border、量得略大于实际——属于"误差带来的呼吸"。
 现在量得准了，误差没了，呼吸也就没了。
 
-要不要给它补一个显式呼吸（`AppSpace.sm` = 8），是下一轮的事，本轮没动。
+**用户批复补上**：`Padding(bottom: bottomBarClearanceOf(context) + AppSpace.sm)`。
+呼吸从"测量误差"改成"写死的 8dp"，以后测量再变也不会把两条粘在一起。
+实测操作条文字 2025–2096 → 2004–2075，整体抬高 21px = 8dp，
+操作条底与胶囊顶之间 8.95dp。
+
+`test/ui_19121_test.dart` 的选菜页断言跟着改成
+`screenH - extentOf - AppSpace.sm`，并新增一条
+`capsule.top - scaffold.bottom ≈ AppSpace.sm`（贴死就红）。
+
+### 71.9 发版
+
+`d52ebe7` → tag `v1.9.122` → Release 已生成（非 draft、非 prerelease）。
+四个资产：arm64 32,590,555B / armv7 32,151,547B / x86_64 33,745,129B /
+Windows zip 15,207,639B。CI 两个 run（main + tag）均 success。
+
+本地正式签名包 `com.yg.recipe_book` versionCode 197 / versionName 1.9.122，
+装进模拟器实测导航项 `[76,2119][308,2303]`，与测试包完全一致。
+
+CHANGELOG 这一节把 1.9.120 / 1.9.121 / 1.9.122 四轮改动合成一篇
+（前面几轮都没发过版），Release 正文用的就是它。
