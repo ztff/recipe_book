@@ -326,7 +326,8 @@ class _CookModePageState extends State<CookModePage>
     if (!_foreground) return;
     final s = appSettings.value;
     if (s.timerVibrate) HapticFeedback.heavyImpact();
-    if (s.timerSound) SystemSound.play(SystemSoundType.alert);
+    // 1.9.115：Android 上 SystemSound.alert 是空操作，改走原生播闹铃铃声
+    if (s.timerSound) CookTimerNotify.playSound();
     if (!mounted) return;
     // 1.8.93：除了响铃震动，给这一步的计时胶囊一次扫光——手上占着、手机在
     // 旁边的时候，屏幕上一道光是唯一能"看见"的提醒。

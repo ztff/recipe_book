@@ -104,6 +104,10 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                   // 居中，图标正好落在两行之间，像给第二行配的项目符号。
                   // 收到 12 个字，一行放得下（测试里守着 13 个字的上限）。
                   subtitle: const Text('哪些算调料、按什么勺算'),
+                  // 1.9.115：整行给一句语义。不给的话 M3E 的 headline 和
+                  // supportingText 各自上报一次，读屏把「识别规则、哪些算调料」
+                  // 念两遍。
+                  semanticLabel: '识别规则，哪些算调料、按什么勺算',
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -117,6 +121,7 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                   title: const Text('重新套用规则'),
                   // 原来 18 个字，「…的分组和单 / 位」把「单位」拆到两行。
                   subtitle: const Text('按当前规则重排用料分组'),
+                  semanticLabel: '重新套用规则，按当前规则重排用料分组',
                   onTap: _reapplyRules,
                 ),
                 const M3EDivider(),
@@ -126,6 +131,11 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                   subtitle: Text(_ocrRawCount == 0
                       ? '识别后留档，可导出排查'
                       : '最近 ' + _ocrRawCount.toString() + ' 次识别的原始行'),
+                  semanticLabel: _ocrRawCount == 0
+                      ? '导出识别记录，识别后留档，可导出排查'
+                      : '导出识别记录，最近 ' +
+                          _ocrRawCount.toString() +
+                          ' 次识别的原始行',
                   onTap: _busy ? null : _exportOcrRaw,
                 ),
               ],

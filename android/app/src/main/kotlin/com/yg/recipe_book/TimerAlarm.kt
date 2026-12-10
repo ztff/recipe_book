@@ -8,7 +8,12 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 
 private const val EXTRA_ID = "id"
 private const val EXTRA_TITLE = "title"
@@ -66,7 +71,44 @@ object TimerAlarm {
 
     fun cancelAll(ctx: Context) {
         for (id in knownIds) cancel(ctx, id)
+        // 退出做菜页时把还在响的那一段也掐掉
+        activeRingtone?.let { runCatching { it.stop() } }
+        activeRingtone = null
     }
+
+    /**
+     * 前台到点的提示音。
+     *
+     * 为什么不用 Flutter 的 `SystemSound.play(alert)`：那是桌面平台专有的，
+     * Android 和 iOS 上被引擎直接忽略（见 flutter/lib/src/services/system_sound.dart
+     * 里 `SystemSoundType.alert` 的注释）。设置里明明写着「计时到点响提示音」，
+     * 实机到点只有震动、没有一声响（1.9.118 巡检发现）。
+     *
+     * 这里借系统的闹铃铃声播一小段（2.5 秒后自己停）：走 USAGE_ALARM 声道，
+     * 勿扰模式下照样出声、音量也不受媒体音量影响，跟真正的计时器一致。
+     */
+    fun playSound(ctx: Context) {
+        runCatching {
+            activeRingtone?.let { runCatching { it.stop() } }
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: return
+            val ringtone = RingtoneManager.getRingtone(ctx, uri) ?: return
+            ringtone.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            ringtone.play()
+            activeRingtone = ringtone
+            Handler(Looper.getMainLooper()).postDelayed({
+                runCatching { ringtone.stop() }
+                if (activeRingtone === ringtone) activeRingtone = null
+            }, 2500)
+        }
+    }
+
+    /** 正在响的那一段，重复到点时先掐掉上一段，别叠着响。 */
+    private var activeRingtone: Ringtone? = null
 
     fun show(ctx: Context, id: Int, title: String, body: String, silent: Boolean) {
         ensureChannels(ctx)

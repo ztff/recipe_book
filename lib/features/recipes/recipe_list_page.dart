@@ -216,6 +216,20 @@ class _RecipeListPageState extends State<RecipeListPage> {
     setState(() => _sort = next);
   }
 
+  /// 在列表页手选排序（1.9.115）。
+  ///
+  /// 以前只 `setState`，于是选完「按名称」只是这一次生效：重启回到「最近更新」，
+  /// 设置页里那行也永远写「默认排序 最近更新」——用户看到的是"我明明改过"。
+  /// 现在写回默认排序，两处一致，下次打开还是这个顺序。
+  void _pickSort(String v) {
+    setState(() => _sort = v);
+    if (appSettings.value.defaultSort == v) return;
+    // 先记成"已知的默认值"，否则上面的监听会把它当成设置页改的默认排序，
+    // 再 setState 一遍。
+    _lastDefaultSort = v;
+    updateSettings(appSettings.value.copyWith(defaultSort: v));
+  }
+
   List<RecipeRow> _filter(List<RecipeRow> rows) {
     final q = _q.trim().toLowerCase();
     final out = rows.where((r) {
@@ -361,7 +375,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
               ('rating', '评分高'),
               ('name', '按名称'),
             ],
-            onSelected: (v) => setState(() => _sort = v),
+            onSelected: (v) => _pickSort(v),
           ),
         ],
       ),

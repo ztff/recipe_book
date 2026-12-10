@@ -194,6 +194,17 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
         context,
         title: '识别规则',
         actions: [
+          // 1.9.115：「加一条规则」从右下角 FAB 挪到顶栏。
+          // 这页每行右侧都是一个开关，而 FAB 是常驻右下角的——滚到中段时
+          // 那颗「+」正压在当前行的开关上（实机截图里「豆瓣酱」「米酒」
+          // 两行的开关各被盖掉一半），想开一条得先滚一下。这和 1.9.4 把
+          // 「记一道菜」从 FAB 挪进顶栏是同一个判断：列表是主界面，不能让
+          // 内容被永久遮一块。
+          AppIconButton(
+            icon: const Icon(Icons.add),
+            tooltip: '加一条规则',
+            onPressed: () => _edit(),
+          ),
           AppMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             tooltip: '更多',
@@ -203,10 +214,6 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
             },
           ),
         ],
-      ),
-      floatingActionButton: AppFab(
-        onPressed: () => _edit(),
-        icon: const Icon(Icons.add),
       ),
       body: _loading
           ? const Center(child: AppProgress.circular())

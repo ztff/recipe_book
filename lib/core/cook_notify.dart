@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// 到点的系统通知。
@@ -16,6 +17,23 @@ class CookTimerNotify {
   /// 已经排给系统的通知，退出页面时要按 id 逐个撤掉。
   static final Set<int> _scheduled = {};
 
+  /// 测试专用：装上之后所有原生调用只记一行日志，不真的发出去。
+  ///
+  /// 为什么需要它：`flutter test` 跑在桌面 VM 上，[_supported] 恒为 false，
+  /// 原生闹钟和铃声一条都走不到，于是「到点到底喊没喊响」在单测里原本完全
+  /// 看不见——1.9.115 修的那个「设置里开了响提示音、Android 上到点一声不响」
+  /// 正是这么漏出去的。测试断言的就是这里记下的调用序列。
+  @visibleForTesting
+  static List<String>? debugCallLog;
+
+  /// 调试日志开着就记一条并返回 true（调用方据此直接返回）。
+  static bool _logged(String call) {
+    final log = debugCallLog;
+    if (log == null) return false;
+    log.add(call);
+    return true;
+  }
+
   static bool get _supported {
     if (Platform.isAndroid) return true;
     return false;
@@ -23,6 +41,7 @@ class CookTimerNotify {
 
   /// 申请通知权限（Android 13+ 需要运行时授权）。失败就算了，不影响前台。
   static Future<void> ensurePermission() async {
+    if (_logged('ensurePermission')) return;
     if (!_supported) return;
     try {
       await _ch.invokeMethod<void>('requestPermission');
@@ -36,7 +55,12 @@ class CookTimerNotify {
     required String body,
     bool silent = false,
   }) async {
-    if (!_supported || seconds <= 0) return;
+    if (seconds <= 0) return;
+    if (_logged('schedule id=$id seconds=$seconds silent=$silent')) {
+      _scheduled.add(id);
+      return;
+    }
+    if (!_supported) return;
     try {
       await _ch.invokeMethod<void>('schedule', {
         'id': id,
@@ -49,7 +73,31 @@ class CookTimerNotify {
     } catch (_) {}
   }
 
+  /// 前台到点的提示音。
+  ///
+  /// Android 走原生：借系统的闹铃铃声播 2.5 秒（USAGE_ALARM，勿扰下也响）。
+  /// 不能只靠 Flutter 的 `SystemSound.play(alert)`——`SystemSoundType.alert`
+  /// 是桌面平台专有的，Android / iOS 上引擎直接忽略，实机到点一声不响，
+  /// 而设置里明明写着「计时到点响提示音」（1.9.115 实机巡检发现）。
+  /// 其它平台继续用系统提示音，无声就算了，不额外引音频资源。
+  static Future<void> playSound() async {
+    if (_logged('sound')) return;
+    if (!_supported) {
+      try {
+        await SystemSound.play(SystemSoundType.alert);
+      } catch (_) {}
+      return;
+    }
+    try {
+      await _ch.invokeMethod<void>('sound');
+    } catch (_) {}
+  }
+
   static Future<void> cancel(int id) async {
+    if (_logged('cancel id=$id')) {
+      _scheduled.remove(id);
+      return;
+    }
     if (!_supported) return;
     _scheduled.remove(id);
     try {
@@ -59,6 +107,10 @@ class CookTimerNotify {
 
   /// 退出烹饪页、或回到前台自己接管提醒时调用。
   static Future<void> cancelAll() async {
+    if (_logged('cancelAll')) {
+      _scheduled.clear();
+      return;
+    }
     if (!_supported) return;
     final ids = _scheduled.toList();
     _scheduled.clear();

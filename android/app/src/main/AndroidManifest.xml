@@ -1,7 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 做菜计时的到点提醒：锁屏/后台时要能弹通知、要能准点闹 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- SCHEDULE_EXACT_ALARM 要用户手动授权，默认是关的；关着的时候
+         系统会把闹钟批量延后（1.9.115 实测晚了 80 秒，汤都快糊了）。
+         USE_EXACT_ALARM 是给计时器/闹钟类应用的自授权版本（Android 13+ 装上
+         就生效），两个都留着：新系统走后者准时，旧系统仍靠前者。 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- 局域网分享：两台设备直连（UDP 广播找对方 + 本机 HTTP 收菜谱），不联外网 -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

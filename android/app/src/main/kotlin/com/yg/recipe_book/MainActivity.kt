@@ -215,6 +215,11 @@ class MainActivity : FlutterActivity() {
                     TimerAlarm.cancelAll(applicationContext)
                     result.success(true)
                 }
+                // 前台到点的提示音（Flutter 的 SystemSound.alert 在 Android 上是空操作）
+                "sound" -> {
+                    TimerAlarm.playSound(applicationContext)
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
