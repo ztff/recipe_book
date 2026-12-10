@@ -112,7 +112,9 @@ void main() {
     seedPlan();
     await pumpShopping(tester);
 
-    await tester.tap(find.byIcon(Icons.delete_sweep_outlined));
+    // ⚠️ 规格变更（1.9.124 批二 U13）：顶栏那颗从 delete_sweep_outlined 换成
+    // remove_shopping_cart_outlined —— 前者的方框形状和清单里的勾选框太像。
+    await tester.tap(find.byIcon(Icons.remove_shopping_cart_outlined));
     await tester.pumpAndSettle();
 
     final btn = tester.widget<AppFilledButton>(

@@ -208,23 +208,21 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 1.9.124（批二 U11）：原来是两段四行约 110 字——第一段说
+                      // "看着是手机截图"，第二段讲 16:9 裁切、状态栏、为什么，
+                      // 三行在解释成因，只有最后半句讲怎么做。现在合成一句两行：
+                      // "是几张 + 为什么不好 + 该点哪里"，成因细节不再占屏。
+                      // 顺带去掉了 0.8 透明度那档灰（§7.16 里没有这种写法，
+                      // 135% 下也几乎读不出来）。
                       Text(
-                        '这几张封面看着是手机截图。',
+                        '这 ' +
+                            _suspects.length.toString() +
+                            ' 张封面是整屏截图，裁进 16:9 只剩中间一条。'
+                                '点右边「换一张」，换成直接拍的照片就行。',
                         style: TextStyle(
                           fontSize: AppType.caption,
                           height: 1.6,
                           color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Text(
-                        '封面是 16:9 的横条，整屏截图塞进来只剩中间一条，'
-                        '状态栏和别的页面的字都会跟着裁进去。'
-                        '点右边「换一张」，挑一张直接拍的照片就行。',
-                        style: TextStyle(
-                          fontSize: AppType.caption,
-                          height: 1.6,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
                         ),
                       ),
                     ],

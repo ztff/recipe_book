@@ -122,7 +122,8 @@
   （`app.dart:195`、`recipe_detail_page.dart:202`、`pick_tab_page.dart:149`、
   `shopping_page.dart:171`）全部改为读该值，不再写死
 - 补：底栏浮起后列表最后一行会从下面透出 → 相关页 bottom padding +8
-- 不做的：**不模糊**（背后是纯色 + 文字，磨出来是灰雾）
+- 不做的：**不模糊**（背后是纯色 + 文字，磨出来是灰雾）。〔1.9.120 起改为开关控制的磨砂，
+  默认关，见 `ui-framework.md` §7.33——决策是"默认不模糊"，不是"永远不许模糊"〕
 - 测试 `ui_1983_test.dart`：底栏左右边距 8、圆角 24、`appBottomBarInset` 比原来大 8
 - 巡检：00 / 13 / 12 三页看尾部有没有被压
 
@@ -168,7 +169,9 @@
   810、首屏一条都露不出来，`ui_1957/1958` 实测塌过）
 - **1.9.85**：A3 已落地（`docs/ui-review-1.9.md` §54、`ui-framework.md` §7.33）。底栏改成
   浮起的胶囊：左右下各 8、圆角 24、`surfaceContainerHigh` + `outlineVariant` 描边；
-  **不模糊、不加阴影**（背后是纯色和字，磨出来是灰雾）。底部留白吃 `viewPadding`，
+  **不模糊、不加阴影**（背后是纯色和字，磨出来是灰雾）。〔1.9.120 起改为开关控制的磨砂，
+  默认关：1.9.121 用 `extendBody` 让背后真的有内容经过，1.9.124 补内沿光；见
+  `ui-framework.md` §7.33〕底部留白吃 `viewPadding`，
   否则压手势条；`navBarInset` 80→88、`listBottom` 96→104 一起动。
   组件抽成 `AppFloatingBottomBar`，6 条测试钉几何与底色
 - **1.9.86**：§8 第一条「动效曲线替换」已落地（`docs/ui-review-1.9.md` §56、

@@ -155,7 +155,11 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
         disabledTrackOpacity,
       );
     }
-    return value ? scheme.primary : scheme.surfaceContainerHighest;
+    // 本仓库补丁（1.9.124，批二 U06）：打开态轨道由 primary 换成 primaryContainer。
+    // 识别规则页一屏 9 个、烹饪模式页 4 个开关，primary 那档浅桃一屏 13 块饱和色，
+    // 读起来像满屏警示。primaryContainer 是同一色相的深一档，开关仍然读得出"开着"，
+    // 但不再抢眼睛。上面 disabled 分支和下面 thumbColor 跟着一起改，三处是一套。
+    return value ? scheme.primaryContainer : scheme.surfaceContainerHighest;
   }
 
   /// thumbColor.
@@ -180,9 +184,11 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
       return M3EColorUtils.withOpacity(scheme.onSurface, disabledThumbOpacity);
     }
     if (hovered || focused || pressed) {
-      return value ? scheme.primaryContainer : scheme.onSurfaceVariant;
+      // 轨道已经是 primaryContainer，交互态的滑块要"点亮"才有反馈，
+      // 所以这两档与静止态互换（本仓库补丁 1.9.124，见 trackColor 那段注释）。
+      return value ? scheme.primary : scheme.onSurfaceVariant;
     }
-    return value ? scheme.onPrimary : scheme.outline;
+    return value ? scheme.onPrimaryContainer : scheme.outline;
   }
 
   /// outlineColor.

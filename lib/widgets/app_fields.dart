@@ -142,7 +142,13 @@ class AppTextField extends StatelessWidget {
       // 1.8.94：外壳用平滑圆角（squircle）。M3E 的内胆只收圆弧，好在它底色
       // 是全透明的，真正被看见的圆角就是外面这一层，两者不冲突。
       decoration: smoothDecoration(
-        color: tint ?? scheme.surfaceContainerLowest,
+        // 1.9.124（批二 U07 修正）：这一档原来写的是 surfaceContainerLowest，
+        // 是六档里的最低一级——深色下比纸面（#14100C）还暗（#0E0B08），
+        // 页面上看着像"挖下去的一块"。M3 的 filled 文本框规定用
+        // surfaceContainerHighest（浅色下比纸暗一档、深色下比纸亮一档，
+        // 方向随主题翻），M3E 自己的 m3e_text_field_color_theme 也是这一档。
+        // 回到容器档后，这块才和卡片一样是"贴在纸上的"，不再是坑。
+        color: tint ?? scheme.surfaceContainerHighest,
         radius: AppRadius.field,
         side: BorderSide(
           color: scheme.outlineVariant.withValues(alpha: 0.9),

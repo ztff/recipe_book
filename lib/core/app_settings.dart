@@ -33,6 +33,7 @@ class AppSettings {
     this.reduceEffects = false,
     this.pureBlack = false,
     this.frostedGlass = false,
+    this.dynamicColor = false,
   });
 
   final AppThemeMode themeMode;
@@ -83,6 +84,26 @@ class AppSettings {
   /// 漏一处就会出现"外观页说关了、底栏还在糊"。
   bool get frostedGlassActive => frostedGlass && !reduceEffects;
 
+  /// 跟随壁纸取色（1.9.124 · U19b）：种子换成系统给的 primary。
+  ///
+  /// 只在 Android 12+ 有值；拿不到时 [seedFor] 回退到 [seedColor]，所以库里
+  /// 存着 true 也不会把界面变成"没有种子的主题"。
+  ///
+  /// 与六色点是**互斥**关系：这一项开着，外观页六个色点置灰、点不动。
+  /// 不互斥就会出现"点了色点、界面不动"——U17 踩过的正是这个坑。
+  final bool dynamicColor;
+
+  /// 这一刻用哪支种子：动态取色开着、且系统真的给得出，才用系统色。
+  ///
+  /// [system] 由 `DynamicColorBuilder` 交上来（取 `light.primary`）；传 null
+  /// 表示这台设备给不出（Android 12 以下、桌面端），退回手选那一支。
+  ///
+  /// 为什么取 light 那一支：Monet 给的浅深两套 primary **色相相同**，只差明度，
+  /// 而真正的明度在 `appAccentColor()` 里还要按相对亮度重解一次，所以带哪个进去
+  /// 结果都一样，取哪个省事取哪个。
+  Color seedFor(Color? system) =>
+      dynamicColor && system != null ? system : seedColor;
+
   /// 这一刻纸面要不要走纯黑：只在当前是深色时成立。
   ///
   /// 浅色 + 纯黑 = 暖白纸；传进来的是**实际生效的亮度**（`Theme.of(context).brightness`），
@@ -115,6 +136,7 @@ class AppSettings {
     bool? reduceEffects,
     bool? pureBlack,
     bool? frostedGlass,
+    bool? dynamicColor,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -130,6 +152,7 @@ class AppSettings {
       reduceEffects: reduceEffects ?? this.reduceEffects,
       pureBlack: pureBlack ?? this.pureBlack,
       frostedGlass: frostedGlass ?? this.frostedGlass,
+      dynamicColor: dynamicColor ?? this.dynamicColor,
     );
   }
 
@@ -169,6 +192,8 @@ class AppSettings {
       // 不该让第一次打开的人先看到一版奇怪的界面。
       pureBlack: (g('pure_black') ?? '0') == '1',
       frostedGlass: (g('frosted_glass') ?? '0') == '1',
+      // 也默认关：跟着壁纸走是"换一种配色来源"，不是更好的默认。
+      dynamicColor: (g('dynamic_color') ?? '0') == '1',
     );
   }
 
@@ -188,6 +213,7 @@ class AppSettings {
       db.setSetting('reduce_effects', reduceEffects ? '1' : '0');
       db.setSetting('pure_black', pureBlack ? '1' : '0');
       db.setSetting('frosted_glass', frostedGlass ? '1' : '0');
+      db.setSetting('dynamic_color', dynamicColor ? '1' : '0');
     });
   }
 }

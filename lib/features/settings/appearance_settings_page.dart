@@ -7,6 +7,7 @@ import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_fields.dart';
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../widgets/app_bars.dart';
@@ -21,6 +22,45 @@ class AppearanceSettingsPage extends StatefulWidget {
 }
 
 class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
+  /// 这台设备到底给不给系统色（Android 12+ 才有）。null = 还没问出来。
+  ///
+  /// 问一次就够：它取决于系统版本，不看壁纸内容（壁纸换了色变，但"有没有"
+  /// 不变）。拿不到就永久禁用那个开关，副标题据实说原因。
+  bool? _systemColorAvailable;
+
+  @override
+  void initState() {
+    super.initState();
+    _probeSystemColor();
+  }
+
+  Future<void> _probeSystemColor() async {
+    bool ok = false;
+    try {
+      // 用 getCorePalette 而不是 getAccentColor：dynamic_color 2.1.0 的 Android
+      // 端 onMethodCall 只实现了 getCorePalette，getAccentColor 落到
+      // `result.notImplemented()`（源码 android/.../DynamicColorPlugin.kt）。
+      // 拿 getAccentColor 探，Android 16 上也会被判成"给不出系统色"——实测踩到，
+      // 副标题直接写成「这台设备给不出系统色」，而 DynamicColorBuilder 那边
+      // 走的是同一条 getCorePalette，其实一直是有色的。
+      ok = await DynamicColorPlugin.getCorePalette() != null;
+    } catch (_) {
+      // 桌面端没有这条通道，抛 MissingPluginException 是正常情况，不是错误。
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _systemColorAvailable = ok);
+  }
+
+  /// 「跟随壁纸取色」那行的副标题：三种情况各说各的，别让人拨了发现没反应。
+  String _dynamicSubtitle(AppSettings s) {
+    if (_systemColorAvailable == null) return '正在读取系统配色…';
+    if (_systemColorAvailable == false) {
+      return '这台设备给不出系统色（Android 12 起才有）';
+    }
+    return s.dynamicColor ? '正跟着壁纸走，六个色点暂停' : '和手机壁纸用同一支色';
+  }
+
   void _apply(AppSettings next) {
     updateSettings(next);
     setState(() {});
@@ -83,35 +123,63 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                     runSpacing: 8,
                     children: [
                       for (var i = 0; i < kSeedColors.length; i++)
-                        M3ETooltip(
-                          message: kSeedColors[i].$2,
-                          child: AppTappable(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () => _apply(s.copyWith(seedIndex: i)),
-                            semanticLabel: kSeedColors[i].$2,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: kSeedColors[i].$1,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  width: s.seedIndex == i ? 3 : 0,
-                                  color: scheme.onSurface,
+                        // 1.9.124（U19b）：动态取色开着时六色点让位——不是隐藏，
+                        // 是压到 35% 并停止响应。藏起来会让人以为主题色功能没了；
+                        // 留着能点又会"点了不动"（U17 那个坑正是"开关亮了界面没变"）。
+                        Opacity(
+                          opacity: s.dynamicColor ? 0.35 : 1,
+                          child: M3ETooltip(
+                            message: s.dynamicColor
+                                ? kSeedColors[i].$2 + '（跟着壁纸走，暂时不生效）'
+                                : kSeedColors[i].$2,
+                            child: AppTappable(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () {
+                                if (s.dynamicColor) return;
+                                _apply(s.copyWith(seedIndex: i));
+                              },
+                              semanticLabel: kSeedColors[i].$2,
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: kSeedColors[i].$1,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    width: s.seedIndex == i ? 3 : 0,
+                                    color: scheme.onSurface,
+                                  ),
                                 ),
+                                child: s.seedIndex == i
+                                    ? const Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color: Colors.white,
+                                      )
+                                    : null,
                               ),
-                              child: s.seedIndex == i
-                                  ? const Icon(
-                                      Icons.check,
-                                      size: 18,
-                                      color: Colors.white,
-                                    )
-                                  : null,
                             ),
                           ),
                         ),
                     ],
                   ),
+                ),
+                // 1.9.124（U19b）：动态取色。位置紧贴六色点——它和那六枚是同一
+                // 件事的两种来源，挨着放才读得懂"二选一"。
+                //
+                // 副标题按**实际能力**写：Android 12 以下、桌面端这套系统色根本
+                // 给不出来，只说"跟随壁纸"会让人拨了开关发现什么都没变。
+                AppSwitchTile(
+                  leading: Icon(
+                    Icons.palette_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: const Text('跟随壁纸取色'),
+                  subtitle: Text(_dynamicSubtitle(s)),
+                  value: s.dynamicColor,
+                  onChanged: _systemColorAvailable == true
+                      ? (v) => _apply(s.copyWith(dynamicColor: v))
+                      : null,
                 ),
                 const M3EDivider(),
                 // 1.9.77：这行以前是手拼的图标 + 文字。1.7.42 时 M3E 的列表项

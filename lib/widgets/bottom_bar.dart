@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import '../core/design_tokens.dart';
 import '../platform/material_bridge.dart';
 
+import 'glass.dart';
+
 /// 浮起来的底栏（1.9.85 A3，1.9.120 收成真正的胶囊 + 可选磨砂）。
 ///
 /// 1.8.7 把底栏刷成"纸面同色 + 一根发丝顶线"，解决的是颜色：米色带把屏幕
@@ -85,7 +87,26 @@ class AppFloatingBottomBar extends StatelessWidget {
           ),
           boxShadow: AppShadows.card,
         ),
-        child: body,
+        child: frosted
+            // 1.9.124（U19c c1）：玻璃面上再叠一层"厚度"——内沿一圈细亮边 +
+            // 顶部内光 + 底边弱反光，见 AppGlassSheen。
+            //
+            // **必须包 IgnorePointer**：BoxDecoration 的 hitTest 会按形状判点，
+            // DecoratedBox 于是真的会吃掉点击（实测：叠上之后底栏四个 tab 全点
+            // 不动，界面毫无反应）。不是"透明就不拦"，得显式让出去。
+            //
+            // 不开磨砂时整条是实底面色，叠光只会变成一道莫名其妙的亮边，所以不给。
+            ? Stack(
+                children: [
+                  body,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AppGlassSheen(borderRadius: radius),
+                    ),
+                  ),
+                ],
+              )
+            : body,
       ),
     );
   }

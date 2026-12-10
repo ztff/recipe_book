@@ -102,19 +102,23 @@ abstract final class AppShadows {
   ];
 }
 
-/// 圆角：3 档 + 胶囊。Material 3 Expressive 整体比原来的 16 更圆。
+/// 圆角：三族——控件（[control] / [field]）、容器（[card]）、胶囊（[pill] / [bar]）。
+///
+/// 1.9.124 批三清账：原来写的是"3 档 + 胶囊"，但账面混进过两个不算档的东西。
+/// [sheet] 28 定义了一整年、一个引用都没有（底部弹层实际走 [card]），已删；
+/// [bar] 36 不是档而是几何值——内容高 72 取一半才成胶囊，和 [pill] 同族。
+/// 所以真正要收的档位并没有第四档可收，别再动 [field]。
 abstract final class AppRadius {
   /// 输入框、按钮、chip 这类控件。
   static const double control = 12;
 
   /// 输入框专用：比控件再圆一点，摸起来像一块软底的输入槽。
+  ///
+  /// 和 [control] 是同一个家族的两级，不是多一个档。
   static const double field = 16;
 
   /// 卡片、列表项容器。
   static const double card = 20;
-
-  /// 底部弹层（随机挑菜、改清单项）。
-  static const double sheet = 28;
 
   /// 胶囊形（人数、标签）。
   static const double pill = 999;

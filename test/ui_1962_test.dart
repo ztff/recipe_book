@@ -40,7 +40,10 @@ void main() {
 
     final scheme = buildTheme(Brightness.light).colorScheme;
     final style = tester.widget<Text>(find.text('主料')).style;
-    expect(style?.color, scheme.onSurfaceVariant);
+    // ⚠️ 规格变更（1.9.124 批三 U16）：组间分割线删掉之后，组名要从
+    // onSurfaceVariant 提到 onSurface 才扛得住分组（否则和勾完的条目同色，
+    // 又是 1.7.42 那个「一片糊」）。这条仍然守「不是焦糖」这件事。
+    expect(style?.color, scheme.onSurface);
     expect(style?.color, isNot(scheme.primary));
   });
 

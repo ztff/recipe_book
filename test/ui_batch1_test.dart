@@ -27,10 +27,12 @@ import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/settings/cook_settings_page.dart';
 import 'package:recipe_book/features/settings/data_settings_page.dart';
 import 'package:recipe_book/features/settings/ingredient_rules_page.dart';
+import 'package:recipe_book/features/settings/settings_page.dart';
 import 'package:recipe_book/features/shopping/shopping_page.dart';
 import 'package:recipe_book/main.dart' as app;
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/widgets/app_surfaces.dart';
+import 'package:recipe_book/widgets/cover_badge.dart';
 import 'package:recipe_book/widgets/today_card.dart';
 
 import 'support/test_cover.dart';
@@ -362,5 +364,49 @@ void main() {
       final label = tester.widget<Text>(find.text('换一个'));
       expect(label.style!.color!.computeLuminance(), greaterThan(0.85));
     }
+  });
+  // -------------------------------------------------------------------------
+  // 1.9.123 尾巴：「今天做」不再压封面 / 设置页写生效字号
+  // -------------------------------------------------------------------------
+  testWidgets('有图的今日卡：封面左上不留角标，「今天做」在文字区', (tester) async {
+    phone(tester);
+    debugCoverPlateJudge = (_) async => false; // 走照片分支
+    final r = addRecipe('回锅肉', writeTestCover('badge.png'));
+
+    await tester.pumpWidget(
+      host(
+        TodayCard(recipe: r, reason: '还没做过', onOpen: () {}, onShuffle: () {}),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byType(CoverBadge),
+      findsNothing,
+      reason: '角标压在封面自带的大标题上，盖掉头一个字',
+    );
+    expect(find.text('今天做'), findsOneWidget, reason: '词不能丢，只是换了位置');
+
+    // 位置：在菜名上方，和菜名同一块文字区。
+    final label = tester.getRect(find.text('今天做'));
+    final name = tester.getRect(find.text('回锅肉'));
+    expect(label.bottom, lessThanOrEqualTo(name.top));
+  });
+
+  testWidgets('设置页副标题写生效字号，不写滑块值', (tester) async {
+    phone(tester);
+    // App 设 130%，系统 135% —— 实际渲染取较大的那个。
+    appSettings.value = const AppSettings(textScale: 1.3);
+
+    await tester.pumpWidget(host(const SettingsPage(), textScale: 1.35));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      find.textContaining('字号 135%'),
+      findsOneWidget,
+      reason: '这行写 130%、整页按 135% 排，和外观页对不上',
+    );
+    expect(find.textContaining('字号 130%'), findsNothing);
   });
 }

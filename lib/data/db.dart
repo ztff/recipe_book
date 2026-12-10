@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../core/constants.dart';
 import '../core/ingredient_rules.dart';
 import '../core/paths.dart';
 import '../core/pinyin.dart';
@@ -82,32 +83,36 @@ class RecipeRow {
   /// 不清缓存的话色卡永远长不成真封面。
   void forgetCover() => _hasCover = null;
 
-  List<String> get tags =>
-      tagsText.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  List<String> get tags => tagsText
+      .split(',')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
 
   factory RecipeRow.fromRow(Row r) => RecipeRow(
-        id: r['id'] as int,
-        name: r['name'] as String,
-        searchKey: (r['search_key'] as String?) ?? '',
-        description: r['description'] as String?,
-        cuisine: (r['cuisine'] as String?) ?? '家常',
-        taste: (r['taste'] as String?) ?? '咸鲜',
-        difficulty: (r['difficulty'] as int?) ?? 1,
-        minutes: (r['minutes'] as int?) ?? 30,
-        servings: (r['servings'] as int?) ?? 2,
-        imagePath: r['image_path'] as String?,
-        tips: r['tips'] as String?,
-        tagsText: (r['tags_text'] as String?) ?? '',
-        cookCount: (r['cook_count'] as int?) ?? 0,
-        lastCookedAt: _dt(r['last_cooked_at']),
-        lastRating: r['last_rating'] as int?,
-        createdAt: _dt(r['created_at']) ?? DateTime.now(),
-        updatedAt: _dt(r['updated_at']) ?? DateTime.now(),
-        kind: (r['kind'] as String?) ?? '',
-      );
+    id: r['id'] as int,
+    name: r['name'] as String,
+    searchKey: (r['search_key'] as String?) ?? '',
+    description: r['description'] as String?,
+    cuisine: (r['cuisine'] as String?) ?? '家常',
+    taste: (r['taste'] as String?) ?? '咸鲜',
+    difficulty: (r['difficulty'] as int?) ?? 1,
+    minutes: (r['minutes'] as int?) ?? 30,
+    servings: (r['servings'] as int?) ?? 2,
+    imagePath: r['image_path'] as String?,
+    tips: r['tips'] as String?,
+    tagsText: (r['tags_text'] as String?) ?? '',
+    cookCount: (r['cook_count'] as int?) ?? 0,
+    lastCookedAt: _dt(r['last_cooked_at']),
+    lastRating: r['last_rating'] as int?,
+    createdAt: _dt(r['created_at']) ?? DateTime.now(),
+    updatedAt: _dt(r['updated_at']) ?? DateTime.now(),
+    kind: (r['kind'] as String?) ?? '',
+  );
 }
 
-DateTime? _dt(Object? v) => v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
+DateTime? _dt(Object? v) =>
+    v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
 
 class IngredientRow {
   IngredientRow({
@@ -129,14 +134,14 @@ class IngredientRow {
   final int position;
 
   factory IngredientRow.fromRow(Row r) => IngredientRow(
-        id: r['id'] as int,
-        recipeId: r['recipe_id'] as int,
-        grp: (r['grp'] as String?) ?? '主料',
-        name: r['name'] as String,
-        qty: (r['qty'] as num?)?.toDouble(),
-        unit: r['unit'] as String?,
-        position: (r['position'] as int?) ?? 0,
-      );
+    id: r['id'] as int,
+    recipeId: r['recipe_id'] as int,
+    grp: (r['grp'] as String?) ?? '主料',
+    name: r['name'] as String,
+    qty: (r['qty'] as num?)?.toDouble(),
+    unit: r['unit'] as String?,
+    position: (r['position'] as int?) ?? 0,
+  );
 }
 
 class StepRow {
@@ -157,17 +162,23 @@ class StepRow {
   final String? imagePath;
 
   factory StepRow.fromRow(Row r) => StepRow(
-        id: r['id'] as int,
-        recipeId: r['recipe_id'] as int,
-        position: (r['position'] as int?) ?? 0,
-        text: r['text'] as String,
-        timerSeconds: r['timer_seconds'] as int?,
-        imagePath: r['image_path'] as String?,
-      );
+    id: r['id'] as int,
+    recipeId: r['recipe_id'] as int,
+    position: (r['position'] as int?) ?? 0,
+    text: r['text'] as String,
+    timerSeconds: r['timer_seconds'] as int?,
+    imagePath: r['image_path'] as String?,
+  );
 }
 
 class CookLogRow {
-  CookLogRow({required this.id, required this.recipeId, required this.cookedAt, this.rating, this.note});
+  CookLogRow({
+    required this.id,
+    required this.recipeId,
+    required this.cookedAt,
+    this.rating,
+    this.note,
+  });
   final int id;
   final int recipeId;
   final DateTime cookedAt;
@@ -175,12 +186,12 @@ class CookLogRow {
   final String? note;
 
   factory CookLogRow.fromRow(Row r) => CookLogRow(
-        id: r['id'] as int,
-        recipeId: r['recipe_id'] as int,
-        cookedAt: _dt(r['cooked_at']) ?? DateTime.now(),
-        rating: r['rating'] as int?,
-        note: r['note'] as String?,
-      );
+    id: r['id'] as int,
+    recipeId: r['recipe_id'] as int,
+    cookedAt: _dt(r['cooked_at']) ?? DateTime.now(),
+    rating: r['rating'] as int?,
+    note: r['note'] as String?,
+  );
 }
 
 class ShoppingRow {
@@ -215,15 +226,15 @@ class ShoppingRow {
   final String? note;
 
   factory ShoppingRow.fromRow(Row r) => ShoppingRow(
-        id: r['id'] as int,
-        name: r['name'] as String,
-        qty: (r['qty'] as num?)?.toDouble(),
-        unit: r['unit'] as String?,
-        checked: ((r['checked'] as int?) ?? 0) == 1,
-        sortGroup: (r['sort_group'] as int?) ?? 0,
-        boughtQty: (r['bought_qty'] as num?)?.toDouble(),
-        note: r['note'] as String?,
-      );
+    id: r['id'] as int,
+    name: r['name'] as String,
+    qty: (r['qty'] as num?)?.toDouble(),
+    unit: r['unit'] as String?,
+    checked: ((r['checked'] as int?) ?? 0) == 1,
+    sortGroup: (r['sort_group'] as int?) ?? 0,
+    boughtQty: (r['bought_qty'] as num?)?.toDouble(),
+    note: r['note'] as String?,
+  );
 
   /// 已经买了，但后来需求量涨了：还差多少。
   double? get stillNeed {
@@ -253,15 +264,20 @@ class PlanDish {
 
   /// 落库用的小结构：调用方不用关心自增 id。
   factory PlanDish.fromRow(Row r) => PlanDish(
-        id: r['id'] as int,
-        recipeId: r['recipe_id'] as int,
-        name: r['name'] as String,
-        servings: (r['servings'] as int?) ?? 2,
-      );
+    id: r['id'] as int,
+    recipeId: r['recipe_id'] as int,
+    name: r['name'] as String,
+    servings: (r['servings'] as int?) ?? 2,
+  );
 }
 
 class RecipeDetail {
-  RecipeDetail({required this.recipe, required this.ingredients, required this.steps, required this.logs});
+  RecipeDetail({
+    required this.recipe,
+    required this.ingredients,
+    required this.steps,
+    required this.logs,
+  });
   final RecipeRow recipe;
   final List<IngredientRow> ingredients;
   final List<StepRow> steps;
@@ -338,13 +354,13 @@ class IngredientRuleRow {
   final bool enabled;
 
   factory IngredientRuleRow.fromRow(Row r) => IngredientRuleRow(
-        id: r['id'] as int,
-        name: r['name'] as String,
-        grp: (r['grp'] as String?) ?? '',
-        unit: (r['unit'] as String?) ?? '',
-        builtin: ((r['builtin'] as int?) ?? 0) == 1,
-        enabled: ((r['enabled'] as int?) ?? 1) == 1,
-      );
+    id: r['id'] as int,
+    name: r['name'] as String,
+    grp: (r['grp'] as String?) ?? '',
+    unit: (r['unit'] as String?) ?? '',
+    builtin: ((r['builtin'] as int?) ?? 0) == 1,
+    enabled: ((r['enabled'] as int?) ?? 1) == 1,
+  );
 }
 
 class StatsSummary {
@@ -575,12 +591,31 @@ class AppDb {
   List<IngredientRuleRow> ingredientRules({String keyword = ''}) {
     final k = keyword.trim();
     final rows = k.isEmpty
-        ? _db.select('SELECT * FROM ingredient_rules ORDER BY grp, name')
-        : _db.select(
-            "SELECT * FROM ingredient_rules WHERE name LIKE ? ORDER BY grp, name",
-            ['%' + k + '%'],
-          );
-    return rows.map(IngredientRuleRow.fromRow).toList();
+        ? _db.select('SELECT * FROM ingredient_rules')
+        : _db.select('SELECT * FROM ingredient_rules WHERE name LIKE ?', [
+            '%' + k + '%',
+          ]);
+    // 1.9.124（批二 U05）：不再信 SQL 的 ORDER BY。SQLite 对中文按 UTF-8 码点
+    // 排，「冰/冷/凉/开/水/清/温/热/纯」在码点上连成一段，首屏九行全是「xx 水」。
+    // 现在在 Dart 侧排：先按 kIngredientGroups 的业务顺序分组（主料→辅料→调料，
+    // 不在表里的组排最后），组内按拼音。只动展示顺序，不动表、不动识别逻辑。
+    final list = rows.map(IngredientRuleRow.fromRow).toList();
+    list.sort((a, b) {
+      final ga = _groupRank(a.grp);
+      final gb = _groupRank(b.grp);
+      if (ga != gb) return ga.compareTo(gb);
+      if (a.grp != b.grp) {
+        return pinyinSortKey(a.grp).compareTo(pinyinSortKey(b.grp));
+      }
+      final byName = pinyinSortKey(a.name).compareTo(pinyinSortKey(b.name));
+      return byName != 0 ? byName : a.name.compareTo(b.name);
+    });
+    return list;
+  }
+
+  static int _groupRank(String grp) {
+    final i = kIngredientGroups.indexOf(grp);
+    return i < 0 ? kIngredientGroups.length : i;
   }
 
   /// 识别时用：只要启用的，转成解析器认识的规则集。
@@ -588,13 +623,15 @@ class AppDb {
     final rows = _db.select(
       'SELECT name, grp, unit FROM ingredient_rules WHERE enabled = 1',
     );
-    return IngredientRuleSet(rows.map(
-      (r) => IngredientRule(
-        r['name'] as String,
-        (r['grp'] as String?) ?? '',
-        (r['unit'] as String?) ?? '',
+    return IngredientRuleSet(
+      rows.map(
+        (r) => IngredientRule(
+          r['name'] as String,
+          (r['grp'] as String?) ?? '',
+          (r['unit'] as String?) ?? '',
+        ),
       ),
-    ));
+    );
   }
 
   /// 新增或按名字覆盖一条规则。
@@ -616,10 +653,10 @@ class AppDb {
   }
 
   void setIngredientRuleEnabled(int id, bool enabled) {
-    _db.execute(
-      'UPDATE ingredient_rules SET enabled = ? WHERE id = ?',
-      [enabled ? 1 : 0, id],
-    );
+    _db.execute('UPDATE ingredient_rules SET enabled = ? WHERE id = ?', [
+      enabled ? 1 : 0,
+      id,
+    ]);
   }
 
   void deleteIngredientRule(int id) {
@@ -675,10 +712,9 @@ class AppDb {
         final newGrp = rule.grp.isNotEmpty ? rule.grp : null;
         if (newGrp == null && newUnit == unit) continue;
 
-        final old = _db.select(
-          'SELECT grp FROM ingredients WHERE id = ?',
-          [r['id']],
-        );
+        final old = _db.select('SELECT grp FROM ingredients WHERE id = ?', [
+          r['id'],
+        ]);
         final oldGrp = (old.isEmpty ? null : old.first['grp'] as String?);
         if (newGrp != null && newGrp != oldGrp) changed++;
         _db.execute(
@@ -826,7 +862,9 @@ class AppDb {
   }
 
   String? getSetting(String key) {
-    final rows = _db.select('SELECT value FROM app_settings WHERE key = ?', [key]);
+    final rows = _db.select('SELECT value FROM app_settings WHERE key = ?', [
+      key,
+    ]);
     return rows.isEmpty ? null : rows.first['value'] as String;
   }
 
@@ -892,8 +930,10 @@ class AppDb {
     if (search.trim().isNotEmpty) {
       final q = '%' + search.trim().toLowerCase() + '%';
       // 除了菜名、拼音、标签，也匹配用料：搜「排骨」能找出用到排骨的菜。
-      where.add('(search_key LIKE ? OR lower(name) LIKE ? OR tags_text LIKE ? OR '
-          'id IN (SELECT recipe_id FROM ingredients WHERE lower(name) LIKE ?))');
+      where.add(
+        '(search_key LIKE ? OR lower(name) LIKE ? OR tags_text LIKE ? OR '
+        'id IN (SELECT recipe_id FROM ingredients WHERE lower(name) LIKE ?))',
+      );
       args.addAll([q, q, q, q]);
     }
     if (cuisine != null && cuisine.isNotEmpty) {
@@ -937,46 +977,62 @@ class AppDb {
 
   /// 统计页用的汇总数据。
   StatsSummary queryStats() {
-    final total = _db.select('SELECT COUNT(*) AS c FROM recipes').first['c'] as int;
-    final cooked = _db
-        .select('SELECT COALESCE(SUM(cook_count), 0) AS c FROM recipes')
-        .first['c'] as int;
+    final total =
+        _db.select('SELECT COUNT(*) AS c FROM recipes').first['c'] as int;
+    final cooked =
+        _db
+                .select('SELECT COALESCE(SUM(cook_count), 0) AS c FROM recipes')
+                .first['c']
+            as int;
     // 跳过评分的老数据存的是 0，不能当成「打了 0 分」算进平均分。
     final avg = _db
-        .select('SELECT AVG(last_rating) AS r FROM recipes '
-            'WHERE last_rating IS NOT NULL AND last_rating > 0')
+        .select(
+          'SELECT AVG(last_rating) AS r FROM recipes '
+          'WHERE last_rating IS NOT NULL AND last_rating > 0',
+        )
         .first['r'];
-    final doneLast30 = _db.select(
-      'SELECT COUNT(*) AS c FROM cook_logs WHERE cooked_at >= ?',
-      [DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch],
-    ).first['c'] as int;
+    final doneLast30 =
+        _db.select('SELECT COUNT(*) AS c FROM cook_logs WHERE cooked_at >= ?', [
+              DateTime.now()
+                  .subtract(const Duration(days: 30))
+                  .millisecondsSinceEpoch,
+            ]).first['c']
+            as int;
     // 按本地时区的自然日去重：同一天做三道菜只算一天。
     // 时间戳存的是 UTC 毫秒，'localtime' 修饰符把它转回手机所在时区再取日期。
-    final days = _db.select(
-      "SELECT COUNT(DISTINCT date(cooked_at / 1000, 'unixepoch', 'localtime')) "
-      'AS c FROM cook_logs',
-    ).first['c'] as int;
+    final days =
+        _db
+                .select(
+                  "SELECT COUNT(DISTINCT date(cooked_at / 1000, 'unixepoch', 'localtime')) "
+                  'AS c FROM cook_logs',
+                )
+                .first['c']
+            as int;
     final top = _db
         .select(
           'SELECT id, name, cook_count FROM recipes WHERE cook_count > 0 '
           'ORDER BY cook_count DESC, name ASC LIMIT 5',
         )
-        .map((r) => (
-              id: r['id'] as int,
-              name: r['name'] as String,
-              count: r['cook_count'] as int,
-            ))
+        .map(
+          (r) => (
+            id: r['id'] as int,
+            name: r['name'] as String,
+            count: r['cook_count'] as int,
+          ),
+        )
         .toList();
     final recent = _db
         .select(
           'SELECT l.cooked_at, l.rating, r.name FROM cook_logs l '
           'JOIN recipes r ON r.id = l.recipe_id ORDER BY l.cooked_at DESC LIMIT 10',
         )
-        .map((r) => (
-              at: r['cooked_at'] as int,
-              rating: (r['rating'] as num?)?.toInt(),
-              name: r['name'] as String,
-            ))
+        .map(
+          (r) => (
+            at: r['cooked_at'] as int,
+            rating: (r['rating'] as num?)?.toInt(),
+            name: r['name'] as String,
+          ),
+        )
         .toList();
     return StatsSummary(
       totalRecipes: total,
@@ -1026,15 +1082,23 @@ class AppDb {
     return RecipeDetail(
       recipe: r,
       ingredients: _db
-          .select('SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY position', [id])
+          .select(
+            'SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY position',
+            [id],
+          )
           .map(IngredientRow.fromRow)
           .toList(),
       steps: _db
-          .select('SELECT * FROM steps WHERE recipe_id = ? ORDER BY position', [id])
+          .select('SELECT * FROM steps WHERE recipe_id = ? ORDER BY position', [
+            id,
+          ])
           .map(StepRow.fromRow)
           .toList(),
       logs: _db
-          .select('SELECT * FROM cook_logs WHERE recipe_id = ? ORDER BY cooked_at DESC', [id])
+          .select(
+            'SELECT * FROM cook_logs WHERE recipe_id = ? ORDER BY cooked_at DESC',
+            [id],
+          )
           .map(CookLogRow.fromRow)
           .toList(),
     );
@@ -1049,8 +1113,20 @@ class AppDb {
         _db.execute(
           'INSERT INTO recipes (name, search_key, description, cuisine, taste, difficulty, minutes, servings, image_path, tips, tags_text, kind, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
           [
-            d.name, searchKeyOfName, d.description, d.cuisine, d.taste, d.difficulty,
-            d.minutes, d.servings, d.imagePath, d.tips, d.tags.join(','), d.kind, now, now,
+            d.name,
+            searchKeyOfName,
+            d.description,
+            d.cuisine,
+            d.taste,
+            d.difficulty,
+            d.minutes,
+            d.servings,
+            d.imagePath,
+            d.tips,
+            d.tags.join(','),
+            d.kind,
+            now,
+            now,
           ],
         );
         id = _db.lastInsertRowId;
@@ -1059,8 +1135,20 @@ class AppDb {
         _db.execute(
           'UPDATE recipes SET name=?, search_key=?, description=?, cuisine=?, taste=?, difficulty=?, minutes=?, servings=?, image_path=?, tips=?, tags_text=?, kind=?, updated_at=? WHERE id=?',
           [
-            d.name, searchKeyOfName, d.description, d.cuisine, d.taste, d.difficulty,
-            d.minutes, d.servings, d.imagePath, d.tips, d.tags.join(','), d.kind, now, id,
+            d.name,
+            searchKeyOfName,
+            d.description,
+            d.cuisine,
+            d.taste,
+            d.difficulty,
+            d.minutes,
+            d.servings,
+            d.imagePath,
+            d.tips,
+            d.tags.join(','),
+            d.kind,
+            now,
+            id,
           ],
         );
         _db.execute('DELETE FROM ingredients WHERE recipe_id = ?', [id]);
@@ -1129,8 +1217,14 @@ class AppDb {
 
   /// 图片改名后同步引用。迁移时把 .png 换成 .jpg 要用。
   void renameImageReferences(String from, String to) {
-    _db.execute('UPDATE recipes SET image_path = ? WHERE image_path = ?', [to, from]);
-    _db.execute('UPDATE steps SET image_path = ? WHERE image_path = ?', [to, from]);
+    _db.execute('UPDATE recipes SET image_path = ? WHERE image_path = ?', [
+      to,
+      from,
+    ]);
+    _db.execute('UPDATE steps SET image_path = ? WHERE image_path = ?', [
+      to,
+      from,
+    ]);
   }
 
   /// 所有被引用的图片文件名（菜谱封面 + 步骤图）。
@@ -1196,14 +1290,18 @@ class AppDb {
     return out;
   }
 
-  List<RecipeRow> allRecipes() =>
-      _db.select('SELECT * FROM recipes ORDER BY name').map(RecipeRow.fromRow).toList();
-
-  List<IngredientRow> ingredientsOf(int recipeId) => _db
-      .select('SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY position', [recipeId])
-      .map(IngredientRow.fromRow)
+  List<RecipeRow> allRecipes() => _db
+      .select('SELECT * FROM recipes ORDER BY name')
+      .map(RecipeRow.fromRow)
       .toList();
 
+  List<IngredientRow> ingredientsOf(int recipeId) => _db
+      .select(
+        'SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY position',
+        [recipeId],
+      )
+      .map(IngredientRow.fromRow)
+      .toList();
 
   void wipeAll() {
     _db.execute('DELETE FROM shopping_items');

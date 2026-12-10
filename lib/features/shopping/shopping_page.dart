@@ -190,7 +190,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
             AppIconButton(
               tooltip: '清空清单',
               onPressed: _clearAll,
-              icon: const Icon(Icons.delete_sweep_outlined),
+              // 1.9.124（批二 U13）：原来是 delete_sweep——一个带扫帚线的方框，
+              // 和这一页的勾选框形状太像，得靠猜。换购物车减一：语境对得上，
+              // 也不会被读成"删除这一页"。
+              icon: const Icon(Icons.remove_shopping_cart_outlined),
             ),
           ],
         ),
@@ -480,16 +483,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
         ], next);
       }
 
-      // 组与组之间给一条分隔：之前全靠组标题的字色区分，勾完的条目灰下去之后
-      // 一片糊在一起（1.7.42 实测）。
-      if (out.isNotEmpty) {
-        out.add(
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
-            child: M3EDivider(),
-          ),
-        );
-      }
+      // 1.9.124（批三 U16）：组间不画线了。
+      //
+      // 原方案是「线换 32dp 间距」，但实测算下来扛不住：卡高 671dp、屏内可用
+      // 693dp，三处间距 +93dp 会把调料最后一行顶出屏幕，勾个清单要滚。
+      // 所以走零成本那条——线去掉、高度一点不动，分组交给组标题：
+      // 它自带 12dp 上边距，字色又从 onSurfaceVariant 提到 onSurface
+      // （比勾完的条目重一档），1.7.42 那个「勾完一片糊」不会再出现。
+      // 「本单 / 清单」之间那条线（上面 430 行）保留：那分的是两个语义块，
+      // 不是同类项，删了反而乱。
       out.add(
         AppTappable(
           onTap: toggleGroup,
@@ -503,8 +505,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   _groupNames[g],
                   // 1.9.62：组名是分类，不是动作。三组标题一排焦糖时，
                   // 整页的橙色点比按钮还多，反而把「继续加菜」压没了。
+                  //
+                  // 1.9.124（批三 U16）：组间线删掉之后，组名要自己扛住分组。
+                  // 勾完的条目是 onSurfaceVariant，组名不能再同一个色，
+                  // 否则又回到 1.7.42 那个「一片糊」。
                   style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                      ?.copyWith(color: scheme.onSurface),
                 ),
                 const SizedBox(width: 6),
                 Text(

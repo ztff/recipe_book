@@ -1,3 +1,4 @@
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -30,93 +31,112 @@ class RecipeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<AppSettings>(
-      valueListenable: appSettings,
-      builder: (context, s, _) => MaterialApp(
-        title: '我的食谱',
-        debugShowCheckedModeBanner: false,
-        navigatorKey: rootNavigatorKey,
-        // 1.9.114：界面全是中文，但之前没声明 locale，framework 那几句
-        // 自带语义只能落在英文——读屏在弹窗遮罩上念「Dismiss」、在食材抽屉
-        // 的拖手柄上念「Collapsed, Drag handle」，文本选择菜单也是英文。
-        // 只影响 framework 自带的这些串，页面里的中文一个字不动。
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: const [Locale('zh', 'CN')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-        ],
-        // 1.9.120（U19a）：纯黑纸在 theme 里切，这里只负责把开关传下去。
-        // 浅色那一支即使传了 true 也会被 appColorScheme 忽略（见那里的注释）。
-        theme: buildTheme(
-          Brightness.light,
-          seed: s.seedColor,
-          pureBlack: s.pureBlack,
-        ),
-        darkTheme: buildTheme(
-          Brightness.dark,
-          seed: s.seedColor,
-          pureBlack: s.pureBlack,
-        ),
-        themeMode: s.flutterMode,
-        builder: (context, child) {
-          final mq = MediaQuery.of(context);
-          final dark = Theme.of(context).brightness == Brightness.dark;
-          // 1.9.99：以前这里直接 `TextScaler.linear(s.textScale)`，是**替换**
-          // 系统字号而不是叠加。Android 把系统字体调到 150% 的用户，进这个 App
-          // 看到的是 100%——无障碍设置整个失效（当初这么写是为了修 1.7.42
-          // 「135% 下滑块拖不回来」，方向对，但一刀切过头了）。
-          //
-          // 合成规则（取较大的那个、上限 1.35）在 effectiveTextScale 里，
-          // 见 core/app_settings.dart，那里有完整理由和单测。
-          final scale = effectiveTextScale(
-            s.textScale,
-            mq.textScaler.scale(1.0),
-          );
-          Widget content = MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear(scale)),
-            child: child ?? const SizedBox.shrink(),
-          );
-          // 1.7.39：在 Material 之上再套一层 Expressive 主题。
-          // 这样两套树共存（Material 组件仍读 ThemeData，M3E 组件读 M3ETheme），
-          // 组件可以逐页替换，中途每一版都能发；最后一版再摘掉 MaterialApp。
-          if (kUseExpressiveTheme) {
-            content = M3ETheme(
-              data: buildExpressiveTheme(
-                Theme.of(context).brightness == Brightness.dark
-                    ? Brightness.dark
-                    : Brightness.light,
+    // 1.9.124（U19b）：动态取色。
+    //
+    // 包在这里而不是把系统色写进 AppSettings：它属于"这台机器此刻的壁纸"，
+    // 换壁纸就变、换机就变，存进库没有意义，还会让「跟随系统」在另一台设备
+    // 上显示成上一台的色。
+    //
+    // 代价是启动时多一次重建：DynamicColorBuilder 拿到色之后 setState 一次，
+    // 整棵 MaterialApp 重排。只在头 1–2 帧发生，之后不再触发。
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        // 拿不到时两个都是 null（Android 12 以下、桌面端），seedFor 退回手选色。
+        final system = lightDynamic?.primary ?? darkDynamic?.primary;
+        return ValueListenableBuilder<AppSettings>(
+          valueListenable: appSettings,
+          builder: (context, s, _) {
+            final seed = s.seedFor(system);
+            return MaterialApp(
+              title: '我的食谱',
+              debugShowCheckedModeBanner: false,
+              navigatorKey: rootNavigatorKey,
+              // 1.9.114：界面全是中文，但之前没声明 locale，framework 那几句
+              // 自带语义只能落在英文——读屏在弹窗遮罩上念「Dismiss」、在食材抽屉
+              // 的拖手柄上念「Collapsed, Drag handle」，文本选择菜单也是英文。
+              // 只影响 framework 自带的这些串，页面里的中文一个字不动。
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: const [Locale('zh', 'CN')],
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              // 1.9.120（U19a）：纯黑纸在 theme 里切，这里只负责把开关传下去。
+              // 浅色那一支即使传了 true 也会被 appColorScheme 忽略（见那里的注释）。
+              theme: buildTheme(
+                Brightness.light,
                 seed: s.seedColor,
                 pureBlack: s.pureBlack,
               ),
-              child: content,
-            );
-          }
-          // 1.7.46：状态栏图标色在这里兜底。M3E 的顶栏不像 Material 的 AppBar 那样
-          // 自己声明 SystemUiOverlayStyle，所以没有顶栏的页（或刚从别处返回）图标会
-          // 一直是白的，压在浅色底上就看不见。逐页里更靠内的声明仍然优先
-          // （比如详情页封面展开时换成白图标）。
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: dark
-                ? SystemUiOverlayStyle.light
-                : SystemUiOverlayStyle.dark,
-            // 1.8.92：纸纹铺在最底下，页面自己透明（见 buildTheme 的
-            // scaffoldBackgroundColor），纹路才能从每页的空白处透出来。
-            child: Stack(
-              children: [
-                // 1.9.120：纯黑纸上不画纤维（理由见 PaperTexture.showFiber）。
-                Positioned.fill(
-                  child: PaperTexture(
-                    showFiber: !s.pureBlackFor(Theme.of(context).brightness),
+              darkTheme: buildTheme(
+                Brightness.dark,
+                seed: s.seedColor,
+                pureBlack: s.pureBlack,
+              ),
+              themeMode: s.flutterMode,
+              builder: (context, child) {
+                final mq = MediaQuery.of(context);
+                final dark = Theme.of(context).brightness == Brightness.dark;
+                // 1.9.99：以前这里直接 `TextScaler.linear(s.textScale)`，是**替换**
+                // 系统字号而不是叠加。Android 把系统字体调到 150% 的用户，进这个 App
+                // 看到的是 100%——无障碍设置整个失效（当初这么写是为了修 1.7.42
+                // 「135% 下滑块拖不回来」，方向对，但一刀切过头了）。
+                //
+                // 合成规则（取较大的那个、上限 1.35）在 effectiveTextScale 里，
+                // 见 core/app_settings.dart，那里有完整理由和单测。
+                final scale = effectiveTextScale(
+                  s.textScale,
+                  mq.textScaler.scale(1.0),
+                );
+                Widget content = MediaQuery(
+                  data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child ?? const SizedBox.shrink(),
+                );
+                // 1.7.39：在 Material 之上再套一层 Expressive 主题。
+                // 这样两套树共存（Material 组件仍读 ThemeData，M3E 组件读 M3ETheme），
+                // 组件可以逐页替换，中途每一版都能发；最后一版再摘掉 MaterialApp。
+                if (kUseExpressiveTheme) {
+                  content = M3ETheme(
+                    data: buildExpressiveTheme(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Brightness.dark
+                          : Brightness.light,
+                      seed: seed,
+                      pureBlack: s.pureBlack,
+                    ),
+                    child: content,
+                  );
+                }
+                // 1.7.46：状态栏图标色在这里兜底。M3E 的顶栏不像 Material 的 AppBar 那样
+                // 自己声明 SystemUiOverlayStyle，所以没有顶栏的页（或刚从别处返回）图标会
+                // 一直是白的，压在浅色底上就看不见。逐页里更靠内的声明仍然优先
+                // （比如详情页封面展开时换成白图标）。
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: dark
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark,
+                  // 1.8.92：纸纹铺在最底下，页面自己透明（见 buildTheme 的
+                  // scaffoldBackgroundColor），纹路才能从每页的空白处透出来。
+                  child: Stack(
+                    children: [
+                      // 1.9.120：纯黑纸上不画纤维（理由见 PaperTexture.showFiber）。
+                      Positioned.fill(
+                        child: PaperTexture(
+                          showFiber: !s.pureBlackFor(
+                            Theme.of(context).brightness,
+                          ),
+                        ),
+                      ),
+                      content,
+                    ],
                   ),
-                ),
-                content,
-              ],
-            ),
-          );
-        },
-        home: HomeShell(key: appHomeKey),
-      ),
+                );
+              },
+              home: HomeShell(key: appHomeKey),
+            );
+          },
+        );
+      },
     );
   }
 }

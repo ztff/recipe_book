@@ -271,8 +271,12 @@ class _PickTabPageState extends State<PickTabPage> {
                           // （这一单要加的菜），「清单」只留给顶部那条料单进度；
                           // 清单页的卡头用的也是「本单 N 道 · 共 M 人份」，
                           // 选完提交过去，同一个说法接着用。
+                          // 1.9.124（批二 U12）：空态原来左边「本单还没挑」、
+                          // 右边再补一句「点一道菜，加进本单」——同色同档并排，
+                          // 而带方向的那句在最不显眼的位置。现在空态只说一句，
+                          // 有菜时照旧报数。
                           _servings.isEmpty
-                              ? '本单还没挑'
+                              ? '点一道菜，加进本单'
                               : '本单 ' +
                                     _servings.length.toString() +
                                     ' 道 · 共 ' +
@@ -281,18 +285,9 @@ class _PickTabPageState extends State<PickTabPage> {
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                       ),
-                      // 1.9.119：本单空着时，这两颗以前是 disabled 但仍在位——
-                      // 135% 下一屏两个灰按钮，点不动也没说该点什么，是死路。
-                      // 空态改成一句方向（点菜名把它加进来），按钮等真挑了菜再出。
-                      if (_servings.isEmpty)
-                        Text(
-                          '点一道菜，加进本单',
-                          style: TextStyle(
-                            fontSize: AppType.caption,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        )
-                      else ...[
+                      // 1.9.119：本单空着时这两颗按钮下线；1.9.124 连右边那句方向
+                      // 也并进左边了，空态底栏只剩一句话。
+                      if (_servings.isNotEmpty) ...[
                         AppTextButton(
                           onPressed: () => _submit(append: true),
                           child: const Text('追加'),

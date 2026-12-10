@@ -3,6 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../platform/material_bridge.dart';
 
+import '../../core/design_tokens.dart';
 import '../../core/motion.dart';
 import '../../core/theme.dart';
 import '../../data/image_store.dart';
@@ -169,23 +170,27 @@ class IngredientEditRow extends StatelessWidget {
       child: AppTextField(
         controller: e.qtyCtrl,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-        ],
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
         hint: '数量',
       ),
     );
 
     final Widget unitField = AppTappable(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       onTap: onPickUnit,
       child: Container(
         height: appFieldHeight(context),
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: 12),
+        // 1.9.124（批二 U07，同日修正）：用料单位框跟着输入框一起回
+        // surfaceContainerHighest（M3 filled 的容器档）。之前写的
+        // surfaceContainerLowest 是六档最低，深色下比纸面还暗。
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.9),
+          ),
         ),
         child: Text(
           e.unit.isEmpty ? '无' : e.unit,

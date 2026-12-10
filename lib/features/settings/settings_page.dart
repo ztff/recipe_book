@@ -102,6 +102,11 @@ class _SettingsPageState extends State<SettingsPage> {
       if (s.timerSound) '响铃',
       if (s.timerVibrate) '震动',
     ];
+    // 1.9.123：这行过去写 s.textScale（滑块的值），可实际渲染取的是
+    // 「App 设定」和「系统字号」里较大的那个。系统 135%、App 130% 时，
+    // 副标题写 130%、字却按 135% 排——和外观页行尾的口径打架（那边早就
+    // 改成了生效值）。这里同样写生效值，两处才对得上。
+    final effectiveScale = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: appTabBar(context, title: '设置'),
       body: ScrollShade(
@@ -135,7 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 // 说明它是排序），去掉它，剩下的读起来是「主题 · 字号 · 排序」。
                 themeLabel +
                     ' · 字号 ' +
-                    (s.textScale * 100).round().toString() +
+                    (effectiveScale * 100).round().toString() +
                     '% · ' +
                     kSortOptions
                         .firstWhere(

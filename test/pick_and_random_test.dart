@@ -13,30 +13,30 @@ import 'package:recipe_book/widgets/app_chips.dart';
 import 'package:recipe_book/widgets/app_controls.dart';
 
 int _ribs(AppDb db) => db.saveRecipe(
-      RecipeDraft(
-        name: '红烧排骨',
-        servings: 2,
-        ingredients: [
-          DraftIngredient(name: '猪肋排', qty: 500, unit: '克'),
-          DraftIngredient(name: '生抽', qty: 3, unit: '汤匙', grp: '调料'),
-        ],
-        steps: [DraftStep(text: '焯水')],
-      ),
-      'hongshaopaigu',
-    );
+  RecipeDraft(
+    name: '红烧排骨',
+    servings: 2,
+    ingredients: [
+      DraftIngredient(name: '猪肋排', qty: 500, unit: '克'),
+      DraftIngredient(name: '生抽', qty: 3, unit: '汤匙', grp: '调料'),
+    ],
+    steps: [DraftStep(text: '焯水')],
+  ),
+  'hongshaopaigu',
+);
 
 int _wings(AppDb db) => db.saveRecipe(
-      RecipeDraft(
-        name: '可乐鸡翅',
-        servings: 2,
-        ingredients: [
-          DraftIngredient(name: '鸡翅', qty: 10, unit: '个'),
-          DraftIngredient(name: '生抽', qty: 2, unit: '汤匙', grp: '调料'),
-        ],
-        steps: [DraftStep(text: '煎到金黄')],
-      ),
-      'kelejichi',
-    );
+  RecipeDraft(
+    name: '可乐鸡翅',
+    servings: 2,
+    ingredients: [
+      DraftIngredient(name: '鸡翅', qty: 10, unit: '个'),
+      DraftIngredient(name: '生抽', qty: 2, unit: '汤匙', grp: '调料'),
+    ],
+    steps: [DraftStep(text: '煎到金黄')],
+  ),
+  'kelejichi',
+);
 
 void main() {
   // appDb 是 late final，一个进程里只能赋一次，整个文件共用一份内存库。
@@ -57,8 +57,11 @@ void main() {
         ingredientsOf: db.ingredientsOf,
       );
 
-      expect(items.firstWhere((i) => i.name == '猪肋排').qty, 1000,
-          reason: '2 人份 500 克，按 4 人份翻倍');
+      expect(
+        items.firstWhere((i) => i.name == '猪肋排').qty,
+        1000,
+        reason: '2 人份 500 克，按 4 人份翻倍',
+      );
       final soy = items.firstWhere((i) => i.name == '生抽');
       expect(soy.qty, 8, reason: '3 汤匙翻倍 + 2 汤匙原份 = 8');
       expect(soy.group, 2, reason: '调料排在主料、辅料之后');
@@ -102,7 +105,12 @@ void main() {
       final all = db.allRecipes();
       final excluded = {all.first.id};
 
-      final picked = pickRandomDishes(all, 2, random: Random(3), exclude: excluded);
+      final picked = pickRandomDishes(
+        all,
+        2,
+        random: Random(3),
+        exclude: excluded,
+      );
       expect(picked.any((r) => excluded.contains(r.id)), isFalse);
 
       final fallback = pickRandomDishes(
@@ -210,7 +218,8 @@ void main() {
 
       // 追加完已选要清掉，否则再点一次会把这批菜再加一遍、量直接翻倍
       expect(find.text('本单 1 道 · 共 2 人份'), findsNothing);
-      expect(find.text('本单还没挑'), findsOneWidget);
+      // 1.9.124 批二 U12：空态并成一句方向。
+      expect(find.text('点一道菜，加进本单'), findsOneWidget);
     });
 
     testWidgets('选了「4 人份」再点菜，选中的菜直接按 4 人份算', (tester) async {
@@ -256,7 +265,11 @@ void main() {
         // 选一道，把「人份 ±」那一排也撑出来
         await tester.tap(find.text('红烧排骨'));
         await tester.pump();
-        expect(tester.takeException(), isNull, reason: w.toString() + ' 宽选中后溢出');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: w.toString() + ' 宽选中后溢出',
+        );
       }
       tester.view.reset();
       tester.platformDispatcher.clearTextScaleFactorTestValue();
@@ -290,7 +303,11 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: ShoppingPage()));
       await tester.pump();
 
-      await tester.tap(find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '今天吃什么'));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is AppIconButton && w.tooltip == '今天吃什么',
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('就这些'), findsOneWidget);
 
@@ -308,4 +325,3 @@ void main() {
     });
   });
 }
-

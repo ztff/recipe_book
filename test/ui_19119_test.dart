@@ -48,7 +48,9 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
 /// 只取第一段，`content-desc` 那种多行串在单测里不会出现。
 Color? _textColor(WidgetTester tester, String label) {
   final rich = tester.widget<RichText>(
-    find.descendant(of: find.text(label), matching: find.byType(RichText)).first,
+    find
+        .descendant(of: find.text(label), matching: find.byType(RichText))
+        .first,
   );
   return rich.text.style?.color;
 }
@@ -88,18 +90,22 @@ void main() {
 
       final t = tester.widget<Text>(find.text('暂无').first);
       expect(t.style!.fontSize, AppType.caption);
-      final scheme = Theme.of(tester.element(find.text('暂无').first)).colorScheme;
+      final scheme = Theme.of(tester.element(find.text('暂无').first))
+          .colorScheme;
       expect(t.style!.color, scheme.onSurfaceVariant);
     });
   });
 
+  // ⚠️ 规格变更（1.9.124 批二 U12）：空态底栏从"两句并排"收成一句。
+  // 原来左边写「本单还没挑」、右边补一句「点一道菜，加进本单」，同色同档，
+  // 带方向的那句反而在最不显眼的位置。现在左边直接就是那句方向，右边不再出字。
   group('选菜页：本单空着时不给死按钮', () {
     testWidgets('空本单只留一句方向，两颗按钮都不在', (tester) async {
       _dish(db, '葱油拌面', 2);
       await _pump(tester, const PickTabPage());
 
-      expect(find.text('本单还没挑'), findsOneWidget);
       expect(find.text('点一道菜，加进本单'), findsOneWidget);
+      expect(find.text('本单还没挑'), findsNothing, reason: '不再和一个方向句并排');
       expect(find.text('追加'), findsNothing, reason: '空态不该摆一颗点不动的按钮');
       expect(find.text('生成清单'), findsNothing);
     });
@@ -125,14 +131,18 @@ void main() {
       await tester.tap(find.text('今天吃什么'));
       await tester.pumpAndSettle();
 
-      final scheme = Theme.of(
-        tester.element(find.text('换一批')),
-      ).colorScheme;
-      expect(_textColor(tester, '换一批'), scheme.onSurface,
-          reason: '备选动作退回墨色，同 1.9.90 的「调整 / 框选」');
+      final scheme = Theme.of(tester.element(find.text('换一批'))).colorScheme;
+      expect(
+        _textColor(tester, '换一批'),
+        scheme.onSurface,
+        reason: '备选动作退回墨色，同 1.9.90 的「调整 / 框选」',
+      );
       expect(_textColor(tester, '换一批'), isNot(scheme.primary));
-      expect(_textColor(tester, '就这些'), scheme.onPrimary,
-          reason: '实心焦糖按钮上的字仍是 onPrimary');
+      expect(
+        _textColor(tester, '就这些'),
+        scheme.onPrimary,
+        reason: '实心焦糖按钮上的字仍是 onPrimary',
+      );
     });
   });
 
@@ -140,10 +150,10 @@ void main() {
     testWidgets('「外观与列表」那行保留主题 · 字号 · 排序三段', (tester) async {
       await _pump(tester, const SettingsPage());
 
-      final sub = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').firstWhere(
-            (t) => t.contains('字号'),
-            orElse: () => '',
-          );
+      final sub = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .firstWhere((t) => t.contains('字号'), orElse: () => '');
       expect(sub, isNotEmpty);
       expect(sub, contains('跟随系统'));
       expect(sub, contains('字号 100%'));

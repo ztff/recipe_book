@@ -56,7 +56,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('有图的今日卡：左上角一枚「今天做」', (tester) async {
+  // ⚠️ 规格变更（1.9.123）：这条原来是「有图的今日卡：左上角一枚「今天做」」，
+  // 断言徽章贴在左下角。改的不是断言松紧，是设计本身——那枚墨底徽章压在封面
+  // 自带的大标题上，把标题头一个字吃掉（用户报的 U01b）。徽章撤掉，词挪到
+  // 底部文字区第一行，和纸面版那行小字同一处。「没封面的今日卡」那条不受影响。
+  testWidgets('有图的今日卡：「今天做」在文字区，封面左上不留角标', (tester) async {
     final r = add('a可乐鸡翅', cover: 'today.jpg');
 
     await pumpCard(
@@ -65,13 +69,13 @@ void main() {
     );
 
     expect(find.text('今天做'), findsOneWidget);
-    expect(find.byType(CoverBadge), findsOneWidget);
+    expect(find.byType(CoverBadge), findsNothing);
 
     final card = tester.getRect(find.byType(TodayCard));
-    final badge = tester.getRect(find.byType(CoverBadge));
-    expect(badge.left - card.left, lessThan(40), reason: '角标要贴在左边的角上');
-    expect(badge.top - card.top, lessThan(40));
-    expect(card.right - badge.right, greaterThan(200), reason: '别居中，居中又变成一块标签');
+    final label = tester.getRect(find.text('今天做'));
+    final name = tester.getRect(find.text('a可乐鸡翅'));
+    expect(label.top - card.top, greaterThan(40), reason: '别回左上角去压封面标题');
+    expect(label.bottom, lessThanOrEqualTo(name.top), reason: '读起来是「今天做 / 菜名 / 理由」');
   });
 
   testWidgets('列表卡：角标还在右上角，左上角是空的', (tester) async {

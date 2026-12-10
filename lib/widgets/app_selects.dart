@@ -44,14 +44,24 @@ class AppSelectField<T> extends StatelessWidget {
     final text = _labelOf(value) ?? hint ?? '';
     return M3EMenu(
       anchorBuilder: (context, open) => AppTappable(
-        borderRadius: BorderRadius.circular(AppRadius.control),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         onTap: enabled ? open : null,
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+          // 1.9.124（批二 U07，同日修正）：这里最初从 surfaceContainerHighest
+          // 实底 + 圆角 12 改成"纸底 + 发丝边 + 圆角 16"，想和输入框讨同一套皮——
+          // 但输入框那一档写的是 surfaceContainerLowest（六档最低，深色下比纸还暗），
+          // 对齐过去等于把对的拉到错的一边。现在两处一起回到 M3 filled 规定的
+          // surfaceContainerHighest：浅色下比纸暗一档、深色下比纸亮一档，
+          // 边与圆角保留，读作"一张贴上去的容器"。
           decoration: smoothDecoration(
             color: scheme.surfaceContainerHighest,
-            radius: AppRadius.control,
+            radius: AppRadius.field,
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.9),
+              width: 1,
+            ),
           ),
           child: Row(
             children: [

@@ -49,7 +49,7 @@ void main() {
     _dish(db, '红烧排骨', 2);
     await _pump(tester);
 
-    expect(find.text('本单还没挑'), findsOneWidget);
+    expect(find.text('点一道菜，加进本单'), findsOneWidget);
     expect(find.text('还没选菜'), findsNothing);
   });
 
@@ -94,7 +94,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('本单还没挑'), findsOneWidget);
+    expect(find.text('点一道菜，加进本单'), findsOneWidget);
     expect(find.text('本单 1 道 · 共 2 人份'), findsNothing);
   });
 
@@ -108,20 +108,22 @@ void main() {
       _dish(db, '菜$i', 2);
     }
     await tester.pumpWidget(
-      MaterialApp(theme: buildTheme(Brightness.dark), home: const PickTabPage()),
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: const PickTabPage(),
+      ),
     );
     await tester.pump();
 
     // 底栏是 Row + Expanded 的文字，最长那句会自己折成两行；这里只要求
     // 135% 下不抛 RenderFlex overflow，并且文案仍在
     expect(tester.takeException(), isNull);
-    expect(find.text('本单还没挑'), findsOneWidget);
+    expect(find.text('点一道菜，加进本单'), findsOneWidget);
 
     // 135% 下把卡片网格和底栏一起渲染一遍就够了：底栏那句会折成两行，
     // 不能出现 RenderFlex overflow（这条断言会吃掉抛出来的异常）
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
-    expect(find.text('本单还没挑'), findsOneWidget);
+    expect(find.text('点一道菜，加进本单'), findsOneWidget);
   });
 }
-

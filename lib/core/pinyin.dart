@@ -36,3 +36,29 @@ String searchKey(String input) {
     return '|$raw';
   }
 }
+
+/// 排序键：不带声调的全拼，小写。
+///
+/// 1.9.124（批二 U05）：识别规则页原来靠 SQL 的 `ORDER BY name` 排，
+/// 而 SQLite 对中文是按 UTF-8 码点排的——「冰 51B0 / 冷 51B7 / 凉 51C9 /
+/// 开 5F00 / 水 6C34 / 清 6E05 / 温 6E29 / 热 70ED / 纯 7EAF」在码点上
+/// 正好连成一段，一屏九行全是「xx 水」。排序是有的，只是这道排序在中文里
+/// 等于没排。这里给出「人能读的顺序」用的键。
+///
+/// 取不到拼音（纯数字、符号、生僻到 lpinyin 也认不出的）就退回原文小写，
+/// 至少是个稳定的顺序，不会因为「键为空」全挤到一堆。
+String pinyinSortKey(String input) {
+  final raw = input.trim();
+  if (raw.isEmpty) return '';
+  try {
+    final out = PinyinHelper.getPinyinE(
+      raw,
+      separator: '',
+      defPinyin: '',
+      format: PinyinFormat.WITHOUT_TONE,
+    ).toLowerCase();
+    return out.isEmpty ? raw.toLowerCase() : out;
+  } catch (_) {
+    return raw.toLowerCase();
+  }
+}

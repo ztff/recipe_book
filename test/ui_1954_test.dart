@@ -52,7 +52,8 @@ void main() {
   ///
   /// 关键在**已经是 16:9**——库里存的封面全都是裁过的，
   /// 1.9.53 那条"竖长比 ≤ 0.50"在这里必然不成立，只能靠内容认。
-  Future<String> screenshotCover(String name) => writeImage(name, 190, 107, (c) {
+  Future<String> screenshotCover(String name) =>
+      writeImage(name, 190, 107, (c) {
         c.drawRect(
           const Rect.fromLTWH(0, 0, 190, 107),
           Paint()..color = const Color(0xFFF6F1E8),
@@ -68,16 +69,16 @@ void main() {
 
   /// 一张横向的菜照：整屏渐变，没有干净色带。
   Future<String> photoCover(String name) => writeImage(name, 190, 107, (c) {
-        c.drawRect(
-          const Rect.fromLTWH(0, 0, 190, 107),
-          Paint()
-            ..shader = ui.Gradient.linear(
-              const Offset(0, 0),
-              const Offset(190, 107),
-              [const Color(0xFF6B3A1E), const Color(0xFFE8C79A)],
-            ),
-        );
-      });
+    c.drawRect(
+      const Rect.fromLTWH(0, 0, 190, 107),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(0, 0),
+          const Offset(190, 107),
+          [const Color(0xFF6B3A1E), const Color(0xFFE8C79A)],
+        ),
+    );
+  });
 
   RecipeRow add(String name, String? cover) {
     final id = db.saveRecipe(
@@ -94,7 +95,11 @@ void main() {
 
   group('已裁封面的判据', () {
     /// 造一张 [w]×[h] 的采样图。
-    Uint8List build(int w, int h, void Function(Uint8List px, int w, int h) paint) {
+    Uint8List build(
+      int w,
+      int h,
+      void Function(Uint8List px, int w, int h) paint,
+    ) {
       final px = Uint8List(w * h * 4);
       for (var i = 3; i < px.length; i += 4) {
         px[i] = 255;
@@ -168,7 +173,10 @@ void main() {
     });
 
     test('尺寸太小直接放过', () {
-      expect(guessCoverPatch(Uint8List(4 * 4 * 4), width: 4, height: 4), isNull);
+      expect(
+        guessCoverPatch(Uint8List(4 * 4 * 4), width: 4, height: 4),
+        isNull,
+      );
     });
   });
 
@@ -212,15 +220,10 @@ void main() {
     ///
     /// 假时钟下 Future.value 会在第一帧后的微任务里完成，pump 两次就到最终态；
     /// 不用 pumpAndSettle——扫描期间是无限循环的进度圈，settle 不下来。
-    Future<void> pumpPage(
-      WidgetTester tester,
-      CoverScanResult result,
-    ) async {
+    Future<void> pumpPage(WidgetTester tester, CoverScanResult result) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: CoverCheckPage(
-            scanner: ({onProgress}) async => result,
-          ),
+          home: CoverCheckPage(scanner: ({onProgress}) async => result),
         ),
       );
       await tester.pump();
@@ -230,15 +233,16 @@ void main() {
     testWidgets('有可疑的：列出菜名 + 一枚「换一张」，并说明为什么', (tester) async {
       final r = add('a番茄牛腩汤', 'shot.jpg');
 
-      await pumpPage(
-        tester,
-        CoverScanResult(checked: 3, suspects: [r]),
-      );
+      await pumpPage(tester, CoverScanResult(checked: 3, suspects: [r]));
 
       expect(find.text('a番茄牛腩汤'), findsOneWidget);
       expect(find.text('换一张'), findsOneWidget);
-      expect(find.textContaining('看着是手机截图'), findsOneWidget);
+      // ⚠️ 规格变更（1.9.124 批二 U11）：头部说明从两段四行收成一句两行。
+      // 原来第一段「这几张封面看着是手机截图。」第二段讲 16:9 裁切与状态栏，
+      // 三行在解释成因、只有最后半句讲怎么做。现在合成一句：几张 + 为什么 + 点哪。
+      expect(find.textContaining('张封面是整屏截图'), findsOneWidget);
       expect(find.textContaining('16:9'), findsOneWidget);
+      expect(find.textContaining('换一张'), findsWidgets);
     });
 
     testWidgets('没有可疑的：检查过几张要说清楚', (tester) async {

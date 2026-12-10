@@ -126,7 +126,8 @@ void main() {
     db.replaceShopping([(name: '猪肋排', qty: 500, unit: '克', group: 0)]);
     await pumpShopping(tester);
 
-    await tester.tap(find.byIcon(Icons.delete_sweep_outlined));
+    // ⚠️ 规格变更（1.9.124 批二 U13）：图标换成 remove_shopping_cart_outlined。
+    await tester.tap(find.byIcon(Icons.remove_shopping_cart_outlined));
     await tester.pumpAndSettle();
 
     final cancel = tester.widget<AppTextButton>(

@@ -8,7 +8,6 @@ import '../data/db.dart';
 import '../data/image_store.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
-import 'cover_badge.dart';
 
 /// 今日卡的高度上限。
 ///
@@ -126,8 +125,12 @@ String _coverMemoKey(String path) {
 ///
 /// 1.9.55：右上角多一枚「换一个」。1.9.1 起的规矩是卡上只给一个答案，
 /// 刷到今天不想吃的就没有退路——这枚按钮把队列往下推一步。它刻意做得轻：
-/// 小字、无边框、不跟左上那枚墨底「今天做」抢角标的位置。只有一道菜时
+/// 小字、无边框、不抢角标的位置。只有一道菜时
 /// 传 `onShuffle: null`，按钮不出现——给一个点了没反应的按钮比不给更糟。
+///
+/// 1.9.123：有图版左上角原来有一枚墨底「今天做」徽章，压在封面左上角——
+/// 而封面是用户自己拍/裁的，左上角常常正是那张图的标题，徽章一盖就吃掉头一个字。
+/// 现在徽章撤掉，「今天做」挪到底部文字区第一行，和无图版那行小字同一处同一个词。
 class TodayCard extends StatelessWidget {
   const TodayCard({
     super.key,
@@ -402,13 +405,6 @@ class _TodayCoverState extends State<_TodayCover> {
               ),
             ),
           ),
-        // 1.9.52：左上角那枚墨底「今天做」，和纸面版左上角那行字同一个词、
-        // 同一个角，两套皮肤同一个意思。
-        Positioned(
-          top: AppSpace.sm + 2,
-          left: AppSpace.sm + 2,
-          child: const CoverBadge(text: '今天做', highlight: true),
-        ),
         if (widget.shuffleChip != null)
           Positioned(
             top: AppSpace.sm + 2,
@@ -446,6 +442,22 @@ class _TodayCoverState extends State<_TodayCover> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 1.9.123：这行「今天做」原来是一枚墨底徽章，压在封面左上角。
+                    // 封面是用户自己拍/裁的，左上角往往正是那张图的标题，
+                    // 徽章一盖就把标题的头一个字吃掉。挪到文字区第一行，
+                    // 封面一个像素不遮，和纸面版那行小字也就成了同一处、同一个词。
+                    Text(
+                      '今天做',
+                      style: TextStyle(
+                        fontSize: AppType.label,
+                        height: 1.2,
+                        letterSpacing: 1.2,
+                        color: plate
+                            ? scheme.onSurfaceVariant
+                            : const Color(0xCCFFFFFF),
+                      ),
+                    ),
+                    SizedBox(height: AppSpace.xs),
                     Text(
                       widget.recipe.name,
                       maxLines: 2,

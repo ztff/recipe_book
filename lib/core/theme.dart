@@ -46,7 +46,16 @@ TextStyle appTypeEmphasized(M3ETypeRole role) =>
 /// 不变的：强调色的**配额**仍然是一屏最多 2 处（`ui-framework` §3）；
 /// `primaryContainer` / `secondaryContainer` 仍然是墨色容器，选中态永远不用强调色。
 Color appAccentColor(Brightness brightness, Color seed) {
-  final hsl = HSLColor.fromColor(seed);
+  final raw = HSLColor.fromColor(seed);
+  // 1.9.124（U19b）：洋红带往红侧拉 20°。
+  //
+  // 系统壁纸上很容易落进 300–330°（洋红），而这一带在暖纸上最难看：明度被
+  // 下面那段二分拉到 0.16 之后，它变成一块"粉得发亮"的标记，和纸温完全不搭
+  // （实测系统粉落地 = #B73AA8，是全十一色里唯一跳出来的那一支）。
+  // 手选六色的色相是 25 / 145 / 205 / 270 / 6 / 177，没有一支落在这段区间，
+  // 所以这条只对动态取色生效，等于给系统色加的一道保险，不动已有观感。
+  final hue = raw.hue >= 300 && raw.hue <= 330 ? raw.hue - 20 : raw.hue;
+  final hsl = raw.withHue(hue);
   final lit = hsl.saturation.clamp(0.52, 0.64).toDouble();
   // 浅色 0.16 / 深色 0.46：1.9.120 之前那对焦糖（#B0561F / #F0A46A）的
   // 实测相对亮度，也就是这几年一直在用的重量。
@@ -352,6 +361,22 @@ M3EThemeData buildExpressiveTheme(
     // 让外面那张卡片当底，是更干净的一套。
     listTheme: const M3EListTheme(
       item: M3EListItemTheme(style: M3EListStyle.standard),
+    ),
+    // 1.9.125（U03 收尾）：胶囊左右内边距 16 → 12。
+    //
+    // 识别规则页那五枚（全部/主料/辅料/调料/自定义）在 135% 下内容 369dp，
+    // 加左右各 20 的边距是 409 对屏宽 411——右端那 20dp 边距一点不剩，
+    // 最后一枚的右缘贴死在屏幕上，再盖 56 宽的渐隐带，读起来就是"被切了"。
+    //
+    // 只收间距（8→4 省 16）或只改文案（「自定义」→「自定」省 19）都不够，
+    // 收内边距是唯一对**每一枚**都生效的杠杆：五枚一起省 40dp，内容落到 329，
+    // 20 的边距回来了。12 在 4pt 基准内（4/8/12/16/20），不破 §1。
+    //
+    // 作用面是全站六个调用点：首页标签行、选菜页份量行、编辑页三处、识别规则页。
+    // 每枚窄 8dp、高度仍是 32；首页那排因此能多露近一枚。
+    chipTheme: M3EChipTheme.defaults.copyWith(
+      labelStartPadding: 12,
+      endPadding: 12,
     ),
     // 卡片的三级高度（1.9 P1）：静止平铺，悬停抬一档，按下抬到 L2。
     // M3E 默认按下是 level0——按下去只有一层淡淡的状态色，厚度没有变化，
