@@ -234,6 +234,75 @@ class OcrEngine(
                                 alt = altNote,
                             )
                         )
+
+                        // 行首补检（1.9.117）。
+                        //
+                        // det 对「行首孤零零一个序号」几乎不响应：A5 回锅肉那张
+                        // `2、` `4、` `7、` 三处，概率整块压在阈值以下，
+                        // `dropped` 里连一条记录都没有，不是被阈值挡掉的。
+                        // 于是框的左边界正好落在序号右边，序号连图都没进裁剪，
+                        // rec 认不出来，解析层就少了 3 步（内容并进上一步）。
+                        //
+                        // 这里只看框左边那一小段（≤1.2 行高，够一两个字），
+                        // 单独裁出来认一次，认得准就当独立一行交给 Dart 按 y 合并。
+                        // 绝不动正文框的裁剪范围——rec 的输入宽高比一变整行结果就跟着抖。
+                        val lx = xs.min()
+                        val ly = ys.min()
+                        val ly1 = ys.max()
+                        val lh = (ly1 - ly).toDouble()
+                        if (lx > 100 && lh > 8) {
+                            val mark = inkMark(full, lx.toInt(), ly.toInt(), ly1.toInt(), lh)
+                            if (mark != null) {
+                                // 只裁墨迹那一段加两像素白边，不连它到框边的空白一起裁：
+                                // 空白里常混着装饰线、项目符号，认出来就是 `-2.` 这种
+                                val bx = (mark[0] - 2).coerceAtLeast(0)
+                                val by = ly.toInt().coerceAtLeast(0)
+                                val bw = (mark[1] + 3 - bx).coerceAtLeast(4)
+                                val bh = lh.toInt().coerceAtLeast(4)
+                                if (bx + bw <= full.width && by + bh <= full.height) {
+                                    val strip = Bitmap.createBitmap(full, bx, by, bw, bh)
+                                    val st: String
+                                    val ss: Float
+                                    try {
+                                        val r = recognizeLine(strip)
+                                        st = r.first
+                                        ss = r.second
+                                    } finally {
+                                        if (!strip.isRecycled) strip.recycle()
+                                    }
+                                    val clean = cleanStepMark(st)
+                                    val prev = all[all.size - 1]
+                                    val body = prev.text.trimStart(
+                                        '、', '，', ',', '。', '.', '·', '-', ':', '：', ' ', '\u3000'
+                                    )
+                                    // 只给长正文行补行首序号。
+                                    // 用料名、数量、菜名都短，左边那一列是相邻文字（`500克`、
+                                    // 勾选框），补进来就成了 `芥兰 2、`、`牛腩肉 5、` 这种脏条目。
+                                    // 已经以数字开头的行，说明序号本来就在框里（A4 海报认成
+                                    // `4炒番茄`），再补一遍会变成 `4、4炒番茄`。
+                                    val ok = clean != null && ss >= 0.5f &&
+                                        body.length >= 12 && !body[0].isDigit()
+                                    if (ok) {
+                                        // 前置拼到本行，不新增行：正文框的裁剪范围没动过，
+                                        // 多出一行反而会在 y 排序里和它抢位置。
+                                        // 这一步是整条修改能成立的关键 —— 一旦让 rec 重见
+                                        // 更宽的输入，`4、` 会带回前导逗号，B4 低清图丢用料。
+                                        val prev = all[all.size - 1]
+                                        all[all.size - 1] = OcrLine(
+                                            text = clean + prev.text.trimStart(
+                                                '、', '，', ',', '。', '.', '·', '-', ':', '：', ' ', '\u3000'
+                                            ),
+                                            left = bx * scaleBack,
+                                            top = prev.top,
+                                            right = prev.right,
+                                            bottom = prev.bottom,
+                                            score = prev.score,
+                                            tile = prev.tile,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 } finally {
                     // 单张图里任何一步抛异常，位图也要还回去，不能漏一片
@@ -533,6 +602,12 @@ class OcrEngine(
         // 用料的数量列、序号这类短词左边通常是一片空白或列间空隙，补回来是安全的。
         // 但不能碰到贴边的框：页面左边距只有二十来个像素，补出去会把边框线、
         // 噪点一起裁进来，认成「東淀粉水」这种。所以只在框离左边缘够远时才补。
+        // 1.9.117 试过把「左侧有墨迹就铺过去」套在所有框上，行首序号
+        // （`2、` `4、` `7、`）确实裁进来了，A5 的 8 条编号全回来；
+        // 但 rec 的输入宽高比一变，整行结果跟着抖 —— B4 低清图丢了一条用料、
+        // A4 海报的步骤被重排、C2 认出一个「蚝油伪」。
+        // 所以正文框的裁剪范围一个字都不动，行首序号改成单独裁一小条认
+        // （见 recognize() 里的行首补检），再交给 Dart 层按 y 合并回原行。
         val padL = if (w < 250 && points[0][0] > 120) min(24.0, w * 0.35) else 0.0
         val padLX = min(padL, max(0.0, points[0][0].toDouble())).toFloat()
 
@@ -563,6 +638,116 @@ class OcrEngine(
             isAntiAlias = true
         })
         return out
+    }
+
+    /**
+     * 框左边外侧那个「可能被 det 漏掉的短标记」，返回它在原图上的横坐标 [左, 右]，
+     * 找不到返回 null。
+     *
+     * A5 回锅肉那张 `2、` `4、` `7、` 三处，det 对「行首孤零零一个序号」几乎不响应
+     * （概率整块压在阈值以下，`dropped` 里连记录都没有），框的左边界就落在序号右边，
+     * 序号连图都没进裁剪，rec 认不出来，解析层就少 3 步。
+     *
+     * 三条判据：
+     *  - 墨迹本身窄，≤1.2 行高（够一两个字）。海报上的 `准备食材` 有 3 个多行高，
+     *    一并裁进来会把整个栏目标题拼进正文（A4 这么坏过）；
+     *  - 离框边近，≤1.0 行高。两栏排版的栏间距通常一整行高以上，够不到；
+     *  - 不贴图边，left ≥ 8px。
+     *
+     * 底色取这条行带亮度的中位数——一条行带里绝大多数像素是纸，
+     * 亮底黑字和暗底白字都适用，不用分别判。
+     */
+    private fun inkMark(full: Bitmap, left: Int, top: Int, bottom: Int, lineH: Double): IntArray? {
+        if (left < 8 || lineH < 6.0) return null
+        val maxPad = min(lineH * 1.6, left - 4.0).toInt()
+        if (maxPad < 6) return null
+        val x0 = left - maxPad
+        val y0 = top.coerceAtLeast(0)
+        val y1 = bottom.coerceAtMost(full.height)
+        val w = maxPad
+        val h = y1 - y0
+        if (w < 4 || h < 4) return null
+
+        val px = IntArray(w * h)
+        full.getPixels(px, 0, w, x0, y0, w, h)
+        val span = inkSpan(px, w, h) ?: return null
+        val a = span[0]
+        val b = span[1]
+        if (b - a + 1 > lineH * 1.2) return null
+        // 墨迹右边界到框边的那段空白太大，就不是同一行里的东西了
+        if (w - 1 - b > lineH * 1.0) return null
+        return intArrayOf(x0 + a, x0 + b)
+    }
+
+    /**
+     * 从右往左找最右边那一段连续墨迹，返回相对列号 [左, 右]；没有墨迹返回 null。
+     * 笔画之间允许 4px 断点，免得把 `2、` 断成 `2` 和 `、` 两段。
+     */
+    private fun inkSpan(px: IntArray, w: Int, h: Int): IntArray? {
+        val lum = IntArray(w * h)
+        for (i in px.indices) {
+            val p = px[i]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            lum[i] = (r * 299 + g * 587 + b * 114) / 1000
+        }
+        val sorted = lum.clone()
+        sorted.sort()
+        val bg = sorted[sorted.size / 2]
+        val need = max(2, h / 8)
+
+        fun colInk(x: Int): Boolean {
+            var hits = 0
+            for (y in 0 until h) if (abs(lum[y * w + x] - bg) > 64) hits++
+            return hits >= need
+        }
+
+        var inkRight = -1
+        for (x in w - 1 downTo 0) {
+            if (colInk(x)) {
+                inkRight = x
+                break
+            }
+        }
+        if (inkRight < 0) return null
+        var inkLeft = inkRight
+        var x = inkRight - 1
+        var gap = 0
+        while (x >= 0) {
+            if (colInk(x)) {
+                inkLeft = x
+                gap = 0
+            } else {
+                gap++
+                if (gap > 4) break
+            }
+            x--
+        }
+        return intArrayOf(inkLeft, inkRight)
+    }
+
+    /**
+     * 从小条识别结果里挑出「行首序号」，统一成 `2、` 这种带顿号的形状，
+     * 解析层的 _stepHeader 一定认。
+     *
+     * 左边常带着装饰线、项目符号被一起认进来（实际跑出过 `-2.`），先切掉再判。
+     * 只收 1–2 位数字或圈码；其余（正文、栏目名）一律返回 null，交回正文那一框。
+     */
+    private fun cleanStepMark(s: String): String? {
+        val t = s.trim().trimStart(
+            '-', '—', '–', '·', '•', '|', '_', '~', '^', ':', '：', ' ', '\u3000'
+        )
+        if (t.isEmpty() || t.length > 4) return null
+        val m = Regex("^([0-9０-９]{1,2}|[①-⑳])[ ]*([、.．。,，)）:：]?)").find(t) ?: return null
+        val num = m.groupValues[1]
+        val sep = m.groupValues[2]
+        // 没分隔符的只有「一位数 + 没别的字」才当序号，避免把 `2个` 这种东西当前缀
+        return if (sep.isEmpty()) {
+            if (num.length == 1 && t.length <= 2) "$num、" else null
+        } else {
+            "$num、"
+        }
     }
 
     // ---------- 识别 ----------
