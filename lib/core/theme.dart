@@ -1,4 +1,5 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../platform/material_bridge.dart';
 
 import 'design_tokens.dart';
@@ -26,24 +27,162 @@ final M3ETypeScale appTypeScaleEmphasized = M3ETypeScale.emphasized();
 TextStyle appTypeEmphasized(M3ETypeRole role) =>
     appTypeScaleEmphasized.roleStyle(role);
 
-/// 手工校准的角色色（1.8.7「质感」轮）。
+/// 强调色：种子真的决定它（1.9.120 · U17 路线 A）。
+///
+/// 1.9.120 之前这里是一对写死的焦糖（`#B0561F` / `#F0A46A`）：外观页点六个色点，
+/// 圆点里的勾会动，页面一动不动。当时的注释写的是"换种子是暖色的深度不同，
+/// 不是整个 App 换个色系"——那句话在源码里成立，在界面上看不出来，
+/// 所以它跟"主题色坏了"是同一件事。
+///
+/// 现在种子真的决定强调色，但只让它决定**色相**：饱和度收进 `[0.52, 0.64]`，
+/// 明度则不是取一个固定值，而是按**相对亮度**二分求解——浅色收到 `.16`、
+/// 深色 `.46`（正是原来那对焦糖的量级）。
+///
+/// 为什么不用固定的 HSL 明度：同样的 `.42`，橙色的相对亮度是 0.16，绿色是
+/// 0.28——绿种子上的白字只有 3.08:1，过不了正文那道线，而且六个色点会有
+/// "一重一轻"。按相对亮度钳制之后，六支强调色的**视觉重量**与对比度一致，
+/// 色相才是唯一在变的东西。
+///
+/// 不变的：强调色的**配额**仍然是一屏最多 2 处（`ui-framework` §3）；
+/// `primaryContainer` / `secondaryContainer` 仍然是墨色容器，选中态永远不用强调色。
+Color appAccentColor(Brightness brightness, Color seed) {
+  final hsl = HSLColor.fromColor(seed);
+  final lit = hsl.saturation.clamp(0.52, 0.64).toDouble();
+  // 浅色 0.16 / 深色 0.46：1.9.120 之前那对焦糖（#B0561F / #F0A46A）的
+  // 实测相对亮度，也就是这几年一直在用的重量。
+  final target = brightness == Brightness.light ? 0.16 : 0.46;
+  var lo = 0.0;
+  var hi = 1.0;
+  var out = hsl.withSaturation(lit).withLightness(0.42).toColor();
+  // 24 次二分 = 明度精度 6e-8，远小于 8 位色深的量化步长。
+  for (var i = 0; i < 24; i++) {
+    final mid = (lo + hi) / 2;
+    out = hsl.withSaturation(lit).withLightness(mid).toColor();
+    if (out.computeLuminance() > target) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return out;
+}
+
+/// 强调色上的字：浅色用纸白，深色用同一色相压到极暗。
+///
+/// 对比度：浅色 `.42` 底 + 纸白 ≈ 5.2:1，深色 `.70` 底 + `.13` 暗字 ≈ 6.7:1，
+/// 都过正文 4.5:1 那道线（`color_contrast_test.dart` 覆盖）。
+Color appOnAccentColor(Brightness brightness, Color seed) {
+  if (brightness == Brightness.light) return const Color(0xFFFFF8F2);
+  final hsl = HSLColor.fromColor(seed);
+  return hsl.withSaturation(0.55).withLightness(0.13).toColor();
+}
+
+/// 手工校准的角色色（1.8.7「质感」轮，1.9.120 把强调色交还给种子）。
 ///
 /// 起因：`fromSeed` + expressive 变体会把一颗橙色种子摊成好几套互不相干的
 /// 色相——FAB 是淡紫（primaryContainer）、选中的胶囊是浅绿
 /// （secondaryContainer）、主色是橙，一屏三种颜色各说各话，看着像素材拼的。
 ///
 /// 这里只覆盖真正决定观感的那十几个角色，收敛成「暖白纸面 + 墨色字 +
-/// 一点焦糖橙」：纸面留一点点暖，卡片比纸面更白，强调实底（FAB、选中的
+/// 一支强调色」：纸面留一点点暖，卡片比纸面更白，强调实底（FAB、选中的
 /// 胶囊、做过几次那个小标）一律走墨色，全屏饱和色只剩下主操作那一处。
 ///
-/// 种子色仍然参与（六个主题色仍然能换），只是不再由它决定整张色板——
-/// 换了种子之后是"暖色的深度不同"，而不是"整个 App 换个色系"。
-ColorScheme appColorScheme(Brightness brightness, Color seed) {
+/// 纸面与墨色**不跟种子走**（它们的值经过 1.8.7 一整轮对比度校准，
+/// 跟着种子漂会把深色下的 4.5:1 全部打乱）；跟种子走的是强调色一支，
+/// 见 [appAccentColor]。
+/// 纸面一族（1.9.120 · U19a 抽出来）。
+///
+/// 抽出来的理由：纯黑是**第四种纸**，而纸面一共有六档 surface + 墨 + 两档线，
+/// 全挤在 `copyWith` 里做三目运算的话，"深色且纯黑"要写成三层嵌套，
+/// 改一次要看半天。这里把三套纸做成数据。
+class _Paper {
+  const _Paper({
+    required this.surface,
+    required this.lowest,
+    required this.low,
+    required this.container,
+    required this.high,
+    required this.highest,
+    required this.onSurface,
+    required this.onSurfaceVariant,
+    required this.outline,
+    required this.outlineVariant,
+  });
+
+  final Color surface;
+  final Color lowest;
+  final Color low;
+  final Color container;
+  final Color high;
+  final Color highest;
+  final Color onSurface;
+  final Color onSurfaceVariant;
+  final Color outline;
+  final Color outlineVariant;
+
+  /// 暖白纸（浅色，1.8.7 校准）。
+  static const warm = _Paper(
+    surface: Color(0xFFFFFCF8),
+    lowest: Color(0xFFFFFFFF),
+    low: Color(0xFFFBF6F0),
+    container: Color(0xFFF7F1E9),
+    high: Color(0xFFF2EAE1),
+    highest: Color(0xFFECE2D7),
+    onSurface: Color(0xFF241A13),
+    onSurfaceVariant: Color(0xFF7A6A5C),
+    outline: Color(0xFFB3A093),
+    outlineVariant: Color(0xFFE5D8CA),
+  );
+
+  /// 暖褐纸（深色，1.8.7 校准）。
+  static const warmDark = _Paper(
+    surface: Color(0xFF14100C),
+    lowest: Color(0xFF0E0B08),
+    low: Color(0xFF1B1612),
+    container: Color(0xFF201A15),
+    high: Color(0xFF282119),
+    highest: Color(0xFF302820),
+    onSurface: Color(0xFFF3EADF),
+    onSurfaceVariant: Color(0xFFAC9B8B),
+    outline: Color(0xFF6F5F51),
+    outlineVariant: Color(0xFF3B322A),
+  );
+
+  /// 纯黑纸（1.9.120 · U19a）。
+  ///
+  /// 只有深色有这一套：底是**真黑** `#000000`（OLED 上不发光），卡片抬到 `#17140F`。
+  /// 抬升幅度比暖褐纸大——暖褐纸底本身就有 8% 的亮度，卡片只高两档就分得开；
+  /// 黑底上若只抬到 `#0F`，对比度约 1.05:1，等于没分。`#17140F` 对黑约 1.12:1，
+  /// 再加上那根 `outlineVariant` 描边，边界才读得出来。
+  ///
+  /// 色相仍是暖褐（R>G>B），不是中性灰：纯黑只是把"纸变黑"，不换材质。
+  /// 换成中性灰会和全站暖调的文字、封面、焦糖橙打架。
+  static const black = _Paper(
+    surface: Color(0xFF000000),
+    lowest: Color(0xFF0A0908),
+    low: Color(0xFF17140F),
+    container: Color(0xFF1C1813),
+    high: Color(0xFF231E18),
+    highest: Color(0xFF2B251E),
+    onSurface: Color(0xFFF1EAE0),
+    onSurfaceVariant: Color(0xFFA99C8D),
+    outline: Color(0xFF5E5248),
+    outlineVariant: Color(0xFF3A322A),
+  );
+}
+
+ColorScheme appColorScheme(
+  Brightness brightness,
+  Color seed, {
+  bool pureBlack = false,
+}) {
   // 1.9.99：按（亮度, 种子色）缓存。`ColorScheme.fromSeed` 的 expressive 变体
   // 要走一遍 HCT 色空间换算，单次 3~6ms。以前每次 buildTheme 都现算，
   // 而 buildTheme 挂在 MaterialApp 的 theme/darkTheme 上——字号滑块每跨一档
   // 就把亮暗两套色板各重算一次，拖起来是能感觉到的顿。
-  final key = (brightness, seed.hashCode);
+  //
+  // 1.9.120：key 加一位 pureBlack——漏了它，开纯黑会直接命中暖褐纸的缓存。
+  final key = (brightness, seed.hashCode, pureBlack);
   final hit = _schemeCache[key];
   if (hit != null) return hit;
   final base = ColorScheme.fromSeed(
@@ -52,8 +191,12 @@ ColorScheme appColorScheme(Brightness brightness, Color seed) {
     dynamicSchemeVariant: DynamicSchemeVariant.expressive,
   );
   final light = brightness == Brightness.light;
+  // 纯黑只在深色成立；浅色下"纯黑纸"没有对应物，按暖白纸走。
+  final paper = light
+      ? _Paper.warm
+      : (pureBlack ? _Paper.black : _Paper.warmDark);
   // 强调色底：浅色下用墨棕，深色下反过来用米白，两种都只占很小面积。
-  final ink = light ? const Color(0xFF241A13) : const Color(0xFFF3EADF);
+  final ink = paper.onSurface;
   final onInk = light ? const Color(0xFFFDF4EA) : const Color(0xFF201811);
   // 「我选了它」那块实底（1.9.63）。
   //
@@ -70,50 +213,48 @@ ColorScheme appColorScheme(Brightness brightness, Color seed) {
   // "另一支颜色"，而是同一个墨容器——左滑露出层、编辑页步骤序号、随机挑菜里的
   // 「荤」标都是它。深色巡检时那个「荤」标正是全屏最亮的一小块白，和「素」的
   // 深绿、「主食」的深灰并排时，一眼就看出这三个本来同级的标签分了等。
-  final selectedContainer = light ? ink : const Color(0xFF453930);
+  // 纯黑下这一档要单独抬：`#453930` 在暖褐纸（#14100C）上合适，压在真黑上
+  // 会显出一块偏亮的暖色斑，所以走 `#2A2320`，和 black 纸的 highest 同量级。
+  final selectedContainer = light
+      ? ink
+      : (pureBlack ? const Color(0xFF2A2320) : const Color(0xFF453930));
   final onSelectedContainer = light ? onInk : ink;
+  // 1.9.120（U17）：强调色交给种子。纸面 / 墨 / 线仍然写死，理由见上。
+  final accent = appAccentColor(brightness, seed);
+  final onAccent = appOnAccentColor(brightness, seed);
   final scheme = base.copyWith(
-    surface: light ? const Color(0xFFFFFCF8) : const Color(0xFF14100C),
-    surfaceContainerLowest: light
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF0E0B08),
-    surfaceContainerLow: light
-        ? const Color(0xFFFBF6F0)
-        : const Color(0xFF1B1612),
-    surfaceContainer: light
-        ? const Color(0xFFF7F1E9)
-        : const Color(0xFF201A15),
-    surfaceContainerHigh: light
-        ? const Color(0xFFF2EAE1)
-        : const Color(0xFF282119),
-    surfaceContainerHighest: light
-        ? const Color(0xFFECE2D7)
-        : const Color(0xFF302820),
-    onSurface: ink,
-    onSurfaceVariant: light
-        ? const Color(0xFF7A6A5C)
-        : const Color(0xFFAC9B8B),
-    outline: light ? const Color(0xFFB3A093) : const Color(0xFF6F5F51),
-    outlineVariant: light
-        ? const Color(0xFFE5D8CA)
-        : const Color(0xFF3B322A),
-    primary: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),
-    onPrimary: light ? const Color(0xFFFFF8F2) : const Color(0xFF3A1B08),
+    surface: paper.surface,
+    surfaceContainerLowest: paper.lowest,
+    surfaceContainerLow: paper.low,
+    surfaceContainer: paper.container,
+    surfaceContainerHigh: paper.high,
+    surfaceContainerHighest: paper.highest,
+    onSurface: paper.onSurface,
+    onSurfaceVariant: paper.onSurfaceVariant,
+    outline: paper.outline,
+    outlineVariant: paper.outlineVariant,
+    primary: accent,
+    onPrimary: onAccent,
     primaryContainer: selectedContainer,
     onPrimaryContainer: onSelectedContainer,
+    // 次色 / 三色不跟种子：它们在这套色板里只当"暖棕的家属"用
+    // （拖动手柄、评分星、极少量的次级标签），换一支色相就会和暖纸打架。
     secondary: light ? const Color(0xFF6F5B4B) : const Color(0xFFDCC6B3),
     onSecondary: light ? const Color(0xFFFFF8F2) : const Color(0xFF3A291C),
     secondaryContainer: selectedContainer,
     onSecondaryContainer: onSelectedContainer,
     tertiary: light ? const Color(0xFF6C7A57) : const Color(0xFFB9C7A3),
     onTertiary: light ? const Color(0xFFFFFFFF) : const Color(0xFF243016),
-    surfaceTint: light ? const Color(0xFFB0561F) : const Color(0xFFF0A46A),
+    surfaceTint: accent,
   );
   return _schemeCache[key] = scheme;
 }
 
 /// 色板缓存。ColorScheme 不可变，按 key 存住可以直接复用。
-final Map<(Brightness, int), ColorScheme> _schemeCache = {};
+///
+/// 1.9.120：key 从两位变三位（加 pureBlack）。纯黑纸和暖褐纸是两套完全不同的
+/// 角色值，共用一个 key 会让"刚打开纯黑，看到的还是暖褐"。
+final Map<(Brightness, int, bool), ColorScheme> _schemeCache = {};
 
 /// Material 侧的主题。
 ///
@@ -122,14 +263,15 @@ final Map<(Brightness, int), ColorScheme> _schemeCache = {};
 ThemeData buildTheme(
   Brightness brightness, {
   Color seed = const Color(0xFFD2601A),
+  bool pureBlack = false,
 }) {
   // 1.9.99：ThemeData 构造 + 15 档字阶 toTextTheme() 也不便宜，同样缓存。
-  final key = (brightness, seed.hashCode);
+  final key = (brightness, seed.hashCode, pureBlack);
   final hit = _themeCache[key];
   if (hit != null) return hit;
   // Material 与 M3E 用同一张色板，避免两套树的角色色漂移
   // （同一页里混着 Material 底栏和 M3E 按钮时最明显）。
-  final scheme = appColorScheme(brightness, seed);
+  final scheme = appColorScheme(brightness, seed, pureBlack: pureBlack);
   return _themeCache[key] = ThemeData(
     colorScheme: scheme,
     // 排版整条链交给 M3E 的 15 档：页面里 `textTheme.titleMedium` 这类写法
@@ -157,7 +299,7 @@ ThemeData buildTheme(
 }
 
 /// Material 侧主题缓存（同 [_expressiveCache] 的理由）。
-final Map<(Brightness, int), ThemeData> _themeCache = {};
+final Map<(Brightness, int, bool), ThemeData> _themeCache = {};
 
 /// 卡片底色（1.8.7 起）：亮色比纸面更白一档，深色比纸面亮一档。
 ///
@@ -194,12 +336,13 @@ Color warnTint(Brightness brightness) => brightness == Brightness.dark
 M3EThemeData buildExpressiveTheme(
   Brightness brightness, {
   Color seed = const Color(0xFFD2601A),
+  bool pureBlack = false,
 }) {
-  final key = (brightness, seed.hashCode);
+  final key = (brightness, seed.hashCode, pureBlack);
   final cached = _expressiveCache[key];
   if (cached != null) return cached;
 
-  final base = appColorScheme(brightness, seed);
+  final base = appColorScheme(brightness, seed, pureBlack: pureBlack);
   final data = M3EThemeData(
     colorScheme: M3EColorScheme.fromColorScheme(base),
     typography: M3ETypography.material3(),
@@ -234,4 +377,4 @@ M3EThemeData buildExpressiveTheme(
 
 /// 按（亮度, 种子色）缓存：主题对象在 widget 树里被反复读取，
 /// 每次 build 重算 scheme 会白掉帧。
-final Map<(Brightness, int), M3EThemeData> _expressiveCache = {};
+final Map<(Brightness, int, bool), M3EThemeData> _expressiveCache = {};

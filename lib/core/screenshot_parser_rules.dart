@@ -44,7 +44,15 @@ const List<String> _uiKeywords = [
   '查看更多', '查看详情',
 ];
 
-const List<String> _ingredientHeaders = ['用料', '食材', '配料', '原料', '材料', '主料', '调料'];
+const List<String> _ingredientHeaders = [
+  '用料',
+  '食材',
+  '配料',
+  '原料',
+  '材料',
+  '主料',
+  '调料',
+];
 const List<String> _tipsHeaders = ['小贴士', '贴士', '提示', '注意事项', 'tips', 'Tips'];
 
 /// 步骤头。
@@ -75,6 +83,7 @@ final RegExp _stepHeader = RegExp(
 final RegExp _ingredientAmount = RegExp(
   r'^(.+?)\s*(\d+(?:[.٫]\d+)?|[\d.]+\s*[~\-—]\s*[\d.]+)\s*(克|g|G|千克|kg|斤|两|毫升|ml|mL|升|个|只|片|根|棵|把|勺|汤勺|汤匙|茶匙|碗|杯|块|条|瓣|颗|粒|包|袋|瓶|盒|张|朵|撮|小把|大勺|小勺)?$',
 );
+
 /// 所有认得的单位。带数量和不带数量的正则都拼这一段，免得改漏。
 const String _unitWords =
     '千克|毫升|汤匙|汤勺|茶匙|小把|大勺|小勺|小碗|适量|少许|克|g|G|kg|ml|mL|升|'
@@ -90,12 +99,57 @@ final RegExp _amountOnly = RegExp(
 /// 被 `_parseAmount` 判成用料行，整条步骤直接丢掉。
 /// 只收明确动作，不手「炒」「煮」这类单字，「炒时蔬」也是菜名。
 const List<String> _stepVerbs = [
-  '加入', '放入', '倒入', '下锅', '捞出', '捞起', '洗净', '冲洗', '沥干',
-  '切片', '切块', '切丝', '切开', '剁', '拍碎',
-  '翻炒', '炒至', '炒香', '煎至', '煎到', '煎香', '炸至', '复炸',
-  '煮沸', '煮至', '烧开', '烧热', '焯水', '焯一下', '焖', '炖', '蒸熟', '蒸至',
-  '拌匀', '淋上', '撒上', '盛出', '装盘', '装碗', '起锅', '出锅',
-  '翻面', '盖盖', '转小火', '转中火', '转大火', '关火', '调匀', '搅匀', '收汁', '上色',
+  '加入',
+  '放入',
+  '倒入',
+  '下锅',
+  '捞出',
+  '捞起',
+  '洗净',
+  '冲洗',
+  '沥干',
+  '切片',
+  '切块',
+  '切丝',
+  '切开',
+  '剁',
+  '拍碎',
+  '翻炒',
+  '炒至',
+  '炒香',
+  '煎至',
+  '煎到',
+  '煎香',
+  '炸至',
+  '复炸',
+  '煮沸',
+  '煮至',
+  '烧开',
+  '烧热',
+  '焯水',
+  '焯一下',
+  '焖',
+  '炖',
+  '蒸熟',
+  '蒸至',
+  '拌匀',
+  '淋上',
+  '撒上',
+  '盛出',
+  '装盘',
+  '装碗',
+  '起锅',
+  '出锅',
+  '翻面',
+  '盖盖',
+  '转小火',
+  '转中火',
+  '转大火',
+  '关火',
+  '调匀',
+  '搅匀',
+  '收汁',
+  '上色',
 ];
 
 bool _hasStepVerb(String text) {
@@ -108,7 +162,9 @@ bool _hasStepVerb(String text) {
 /// 「一段」「半勺」「两大勺」这类中文数量词。
 final RegExp _cnAmount = RegExp(
   r'^(.+?)\s*((?:半|一|二|两|三|四|五|六|七|八|九|十|几)?[大中小]?\s*'
-  r'(?:' + _unitWords + r'))$',
+          r'(?:' +
+      _unitWords +
+      r'))$',
 );
 
 /// 整行只有数量：「4勺」「一壶」「半勺」「壶」「4」。
@@ -126,16 +182,14 @@ final RegExp _cnAmount = RegExp(
   final cnBare = RegExp(r'^([半一二两三四五六七八九十])$').firstMatch(t);
   if (cnBare != null) return (_cnDigits[cnBare.group(1)!], null);
 
-  final numUnit =
-      RegExp(r'^(\d+(?:\.\d+)?)\s*(' + _unitWords + r')$').firstMatch(t);
+  final numUnit = RegExp(r'^(\d+(?:\.\d+)?)\s*(' + _unitWords + r')$')
+      .firstMatch(t);
   if (numUnit != null) {
     return (double.tryParse(numUnit.group(1)!), numUnit.group(2));
   }
 
   final cn = RegExp(
-    r'^((?:半|一|二|两|三|四|五|六|七|八|九|十|几)?[大中小]?\s*(?:' +
-        _unitWords +
-        r'))$',
+    r'^((?:半|一|二|两|三|四|五|六|七|八|九|十|几)?[大中小]?\s*(?:' + _unitWords + r'))$',
   ).firstMatch(t);
   if (cn != null) {
     final split = _splitCnAmount(cn.group(1)!);
@@ -147,7 +201,24 @@ final RegExp _cnAmount = RegExp(
 /// 「任意多少」「按口味调料」这类没法量化的写法。
 final RegExp _vagueAmount = RegExp(r'^(.+?)\s*(适量|少许|若干|任意多少|随意|按口味.*|依口味.*)$');
 
-bool _hasAny(String text, List<String> keys) => keys.any((k) => text.contains(k));
+bool _hasAny(String text, List<String> keys) =>
+    keys.any((k) => text.contains(k));
+
+/// 行首孤零零一个收尾标点。
+///
+/// A6 那张两栏海报的 `3、炒香泡菜` 里，顿号被读成了 `）`；
+/// `_mergeRowFragments` 把 `3` 和 `炒香泡菜` 并成一行当步骤头之后，
+/// 下一行 `）加入泡菜、泡菜汁、` 就整段接在标题后面，出来是
+/// 「炒香泡菜：）加入泡菜…」。只剥收尾的半边括号和顿号，
+/// 半边的开括号（`（如豆瓣酱放的多`）是正文里的真括号，不能动。
+String _stripStrayLead(String t) {
+  if (t.isEmpty) return t;
+  final m = RegExp(r'^[）)】\]、]+').firstMatch(t);
+  if (m == null) return t;
+  final rest = t.substring(m.end);
+  // 整行只有标点（或剥完只剩一两个字）就不动了，交给 _isPunctuationNoise 判
+  return rest.trim().length >= 2 ? rest : t;
+}
 
 /// 中文数量词转成数字：「一小把」→ (1, 小把)、「半勺」→ (0.5, 勺)。
 /// 「几勺」这种约数返回 (null, 勺)。

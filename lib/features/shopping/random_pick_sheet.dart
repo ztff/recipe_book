@@ -232,10 +232,15 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
               const SizedBox(height: 10),
               Row(
                 children: [
+                  // 1.9.119：这一屏的焦糖只给「就这些」（把这一批收下的那一下）。
+                  // 「换一批」是备选动作——不满意才点，和它并排还同色时，两个
+                  // 都在喊"按我"，反而看不出主次。同 1.9.90 的「调整 / 框选」：
+                  // 备选退回墨色，可点、有按压反馈，只是不当路标。
                   AppTextButton.icon(
                     onPressed: empty ? null : () => _roll(avoidLast: true),
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('换一批'),
+                    color: scheme.onSurface,
                   ),
                   const Spacer(),
                   AppFilledButton(

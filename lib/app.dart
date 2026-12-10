@@ -2,9 +2,11 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import 'platform/material_bridge.dart';
 
 import 'core/app_settings.dart';
+import 'core/bottom_bar_extent.dart';
 import 'core/design_tokens.dart';
 import 'core/nav_intents.dart';
 import 'core/nav_pages.dart';
@@ -44,8 +46,18 @@ class RecipeApp extends StatelessWidget {
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
         ],
-        theme: buildTheme(Brightness.light, seed: s.seedColor),
-        darkTheme: buildTheme(Brightness.dark, seed: s.seedColor),
+        // 1.9.120（U19a）：纯黑纸在 theme 里切，这里只负责把开关传下去。
+        // 浅色那一支即使传了 true 也会被 appColorScheme 忽略（见那里的注释）。
+        theme: buildTheme(
+          Brightness.light,
+          seed: s.seedColor,
+          pureBlack: s.pureBlack,
+        ),
+        darkTheme: buildTheme(
+          Brightness.dark,
+          seed: s.seedColor,
+          pureBlack: s.pureBlack,
+        ),
         themeMode: s.flutterMode,
         builder: (context, child) {
           final mq = MediaQuery.of(context);
@@ -75,6 +87,7 @@ class RecipeApp extends StatelessWidget {
                     ? Brightness.dark
                     : Brightness.light,
                 seed: s.seedColor,
+                pureBlack: s.pureBlack,
               ),
               child: content,
             );
@@ -84,12 +97,19 @@ class RecipeApp extends StatelessWidget {
           // 一直是白的，压在浅色底上就看不见。逐页里更靠内的声明仍然优先
           // （比如详情页封面展开时换成白图标）。
           return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            value: dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
             // 1.8.92：纸纹铺在最底下，页面自己透明（见 buildTheme 的
             // scaffoldBackgroundColor），纹路才能从每页的空白处透出来。
             child: Stack(
               children: [
-                const Positioned.fill(child: PaperTexture()),
+                // 1.9.120：纯黑纸上不画纤维（理由见 PaperTexture.showFiber）。
+                Positioned.fill(
+                  child: PaperTexture(
+                    showFiber: !s.pureBlackFor(Theme.of(context).brightness),
+                  ),
+                ),
                 content,
               ],
             ),
@@ -114,11 +134,11 @@ class _HomeShellState extends State<HomeShell> {
   NavPage _current = NavPage.recipes;
 
   Widget _pageFor(NavPage p) => switch (p) {
-        NavPage.recipes => const RecipeListPage(),
-        NavPage.pick => const PickTabPage(),
-        NavPage.stats => const StatsPage(),
-        NavPage.settings => const SettingsPage(),
-      };
+    NavPage.recipes => const RecipeListPage(),
+    NavPage.pick => const PickTabPage(),
+    NavPage.stats => const StatsPage(),
+    NavPage.settings => const SettingsPage(),
+  };
 
   @override
   void initState() {
@@ -187,6 +207,32 @@ class _HomeShellState extends State<HomeShell> {
     return true;
   }
 
+  /// 底栏实测高度（含底部留白与手势条）。
+  ///
+  /// 为什么量而不是算：底栏是 M3E 的 NavigationBar，高由"图标 + 间距 + 标签"
+  /// 自然算出来；135% 字号下是 70 多，100% 下是 66。写死一个值，字号一大
+  /// 就会把最后一条内容压在胶囊底下——1.9.121 开了 extendBody 之后这个洞
+  /// 会直接暴露给用户。
+  static const double _barExtentFallback = 76;
+  double _barExtent = _barExtentFallback;
+  final GlobalKey _barKey = GlobalKey();
+  bool _measureScheduled = false;
+
+  /// 每帧最多排一次测量；post-frame 里读真尺寸，变了才 setState。
+  void _scheduleMeasureBar() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      if (!mounted) return;
+      final box = _barKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final h = box.size.height;
+      if ((h - _barExtent).abs() < 0.5) return;
+      setState(() => _barExtent = h);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppSettings>(
@@ -198,75 +244,115 @@ class _HomeShellState extends State<HomeShell> {
         // 外面再套一层 TabVisibility：IndexedStack 里切走的页面不 dispose，
         // 页面深处的动画（统计数字）靠它判断"用户刚进来"。
         final pages = _buildPages(order, index);
-        return LayoutBuilder(builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 900;
-          if (wide) {
-            return Scaffold(
-              body: Row(
-                children: [
-                  M3ENavigationRail(
-                    selectedIndex: index,
-                    onDestinationSelected: (i) =>
-                        setState(() => _current = order[i]),
-                    labelBehavior: M3ENavigationRailLabelBehavior.alwaysShow,
-                    leading: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Icon(Icons.menu_book,
-                          color: Theme.of(context).colorScheme.primary),
-                    ),
-                    sections: [
-                      M3ENavigationRailSection(
-                        destinations: [
-                          for (final p in order)
-                            M3ENavigationRailDestination(
-                              icon: Icon(navPageIcon(p)),
-                              selectedIcon: Icon(navPageSelectedIcon(p)),
-                              label: navPageLabel(p),
-                            ),
-                        ],
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900;
+            if (wide) {
+              return Scaffold(
+                body: Row(
+                  children: [
+                    M3ENavigationRail(
+                      selectedIndex: index,
+                      onDestinationSelected: (i) =>
+                          setState(() => _current = order[i]),
+                      labelBehavior: M3ENavigationRailLabelBehavior.alwaysShow,
+                      leading: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Icon(
+                          Icons.menu_book,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
-                    ],
+                      sections: [
+                        M3ENavigationRailSection(
+                          destinations: [
+                            for (final p in order)
+                              M3ENavigationRailDestination(
+                                icon: Icon(navPageIcon(p)),
+                                selectedIcon: Icon(navPageSelectedIcon(p)),
+                                label: navPageLabel(p),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const M3EDivider(axis: M3EDividerAxis.vertical),
+                    Expanded(
+                      child: TabFade(
+                        index: index,
+                        child: IndexedStack(index: index, children: pages),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            // 底栏是导航栏时，提示条要让开它（1.7.42：提示条原来会压在导航栏上）。
+            // 1.9.121：高度按**实测**报，不再写死 84——底栏是 M3E 的
+            // NavigationBar，135% 字号下会从 72 长到 90 以上。
+            _scheduleMeasureBar();
+            return AppBottomBarInset(
+              height: _barExtent,
+              child: Scaffold(
+                // 1.9.121：body 铺到胶囊底下，磨砂背后才有东西可糊。
+                //
+                // 1.9.120 的磨砂只能看到"底色变透"（实测 #231E18 → #191511），
+                // 因为默认 `extendBody: false` 把 body 挤出底栏高度，列表根本
+                // 滚不到胶囊后面，那层玻璃永远对着空白纸面。开了之后每个可滚
+                // 页面底部留白必须换成 `listBottomClearanceOf(context)`，
+                // 否则最后一条会被胶囊压住；选菜页还要把自己那条 68 高的操作条
+                // 抬到胶囊上方（见 pick_tab_page.dart）。
+                extendBody: true,
+                body: BottomBarExtent(
+                  height: _barExtent,
+                  child: TabFade(
+                    index: index,
+                    child: IndexedStack(index: index, children: pages),
                   ),
-                  const M3EDivider(axis: M3EDividerAxis.vertical),
-                  Expanded(
-                    child: TabFade(
-                      index: index,
-                      child: IndexedStack(index: index, children: pages),
+                ),
+                // 1.9.85 A3：底栏从"贴底一条带"变成"浮起来的一枚胶囊"。
+                // 1.9.120：收窄压矮（U18）+ 可选磨砂（U19d）。
+                // 磨砂只认 frostedGlassActive（自己开着、且没被"减少视觉效果"降级），
+                // 页面里不许再拼一次 `frostedGlass && !reduceEffects`。
+                bottomNavigationBar: KeyedSubtree(
+                  key: _barKey,
+                  child: AppFloatingBottomBar(
+                    frosted: s.frostedGlassActive,
+                    onBlackPaper: s.pureBlackFor(Theme.of(context).brightness),
+                    child: M3ENavigationBar(
+                      backgroundColor: Colors.transparent,
+                      // 1.9.122：胶囊里那圈过大的上下留白，两个来源都要断掉。
+                      //
+                      // `safeArea`: 外层 AppFloatingBottomBar 已经加过
+                      // `MediaQuery.viewPaddingOf().bottom`（24dp）让过手势条，
+                      // 这里默认的 `true` 会问同一个 `View.viewPadding.bottom`
+                      // 再让一次，而且是加在 NavigationBar **内部**的底部——
+                      // 那 24dp 全堆在文字下方，实测文字下留白 40.8dp、上 54.5dp，
+                      // 上下比例是反的。安全区只该让一次，归外层管。
+                      safeArea: false,
+                      // `size`: 默认的 medium 是 M3 的 baseline 档，上下各多出
+                      // 8dp 的 baselineExtraPadding（共 16dp）。浮起来的胶囊
+                      // 不是贴底通栏，该用 flexible 档（small，即 heightSmall 64）。
+                      // 两处合起来：135% 字号下 110 → 70，100% 下 104 → 64。
+                      size: M3ENavBarSize.small,
+                      selectedIndex: index,
+                      onDestinationSelected: (i) =>
+                          setState(() => _current = order[i]),
+                      destinations: [
+                        for (final p in order)
+                          M3ENavigationBarDestination(
+                            icon: Icon(navPageIcon(p)),
+                            selectedIcon: Icon(navPageSelectedIcon(p)),
+                            label: navPageLabel(p),
+                          ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             );
-          }
-          // 底栏是导航栏时，提示条要让开它（1.7.42：提示条原来会压在导航栏上）。
-          return AppBottomBarInset(
-            height: AppSpace.navBarInset,
-            child: Scaffold(
-            body: TabFade(
-              index: index,
-              child: IndexedStack(index: index, children: pages),
-            ),
-            // 1.9.85 A3：底栏从"贴底一条带"变成"浮起来的一枚胶囊"。
-            // 细节（留白 / 圆角 / 底色 / 为什么不做模糊）都在 AppFloatingBottomBar 里。
-            bottomNavigationBar: AppFloatingBottomBar(
-              child: M3ENavigationBar(
-                backgroundColor: Colors.transparent,
-                selectedIndex: index,
-                onDestinationSelected: (i) =>
-                    setState(() => _current = order[i]),
-                destinations: [
-                  for (final p in order)
-                    M3ENavigationBarDestination(
-                      icon: Icon(navPageIcon(p)),
-                      selectedIcon: Icon(navPageSelectedIcon(p)),
-                      label: navPageLabel(p),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          );
-        });
+          },
+        );
       },
     );
   }

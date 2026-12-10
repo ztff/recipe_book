@@ -59,8 +59,13 @@ void main() {
   testWidgets('字号与减少视觉效果两行都是列表项，不再是手拼的行', (tester) async {
     await pump(tester);
 
-    // 卡片里三行列表项：字号、减少视觉效果、默认排序。
-    expect(find.byType(M3EListItem), findsNWidgets(3));
+    // 卡片里五行列表项：字号、纯黑背景、半透毛玻璃、减少视觉效果、默认排序。
+    //
+    // 1.9.120 从三行变五行（U19a / U19d 加了两项效果开关）。这里原来写死
+    // `findsNWidgets(3)`，加行就红——**守的内容没变**（"这几行都归列表项管"），
+    // 变的是行数，所以改成下界而不是把数字从 3 改到 5 了事：
+    // 以后再加效果开关，这条不该再红一次。
+    expect(find.byType(M3EListItem), findsAtLeastNWidgets(5));
 
     expect(
       find.widgetWithText(AppListTile, '字号'),
@@ -72,6 +77,9 @@ void main() {
       findsOneWidget,
       reason: '减少视觉效果那行要回到带开关的列表项',
     );
+    // 1.9.120 新增的两行同样是列表项，不是手拼的。
+    expect(find.widgetWithText(AppSwitchTile, '纯黑背景'), findsOneWidget);
+    expect(find.widgetWithText(AppSwitchTile, '半透毛玻璃'), findsOneWidget);
     expect(find.byIcon(Icons.format_size), findsOneWidget);
     expect(find.byIcon(Icons.blur_on), findsOneWidget);
     // 值挪到行尾：标题只说「字号」，数字像「默认排序 → 最近更新」那样靠右。
@@ -114,10 +122,49 @@ void main() {
     await pump(tester);
     expect(appSettings.value.reduceEffects, isFalse);
 
-    await tester.tap(find.byType(M3ESwitch));
+    // 1.9.120：这一页现在有三枚开关（纯黑背景、半透毛玻璃、减少视觉效果），
+    // 裸 `find.byType(M3ESwitch)` 会撞上 "too many elements"。
+    // 守的还是「这一行的开关点得动」，只是要把范围收到那一行里。
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(AppSwitchTile, '减少视觉效果'),
+        matching: find.byType(M3ESwitch),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(appSettings.value.reduceEffects, isTrue);
+  });
+
+  testWidgets('新加的两枚效果开关也点得动（U19a / U19d）', (tester) async {
+    await pump(tester);
+    expect(appSettings.value.pureBlack, isFalse);
+    expect(appSettings.value.frostedGlass, isFalse);
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(AppSwitchTile, '纯黑背景'),
+        matching: find.byType(M3ESwitch),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(appSettings.value.pureBlack, isTrue);
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(AppSwitchTile, '半透毛玻璃'),
+        matching: find.byType(M3ESwitch),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(appSettings.value.frostedGlass, isTrue);
+
+    // 复原：这个文件共享同一个全局 appSettings，别把状态漏给后面的用例。
+    updateSettings(
+      appSettings.value.copyWith(pureBlack: false, frostedGlass: false),
+    );
   });
 }

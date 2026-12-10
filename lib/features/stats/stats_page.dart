@@ -3,6 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../platform/material_bridge.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/bottom_bar_extent.dart';
 import '../../core/nav_intents.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
@@ -65,18 +66,21 @@ class _StatsPageState extends State<StatsPage> {
     // 只留一块"记第一道菜"。
     if (s.totalCooks == 0) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(
+        // 1.9.121：主壳 extendBody 之后，底部让位换成含手势条的
+        // [AppSpace.listBottomFor]，否则最后一格会被胶囊压住。
+        padding: EdgeInsets.fromLTRB(
           AppSpace.page,
           AppSpace.md,
           AppSpace.page,
-          AppSpace.pageBottom,
+          listBottomClearanceOf(context),
         ),
         children: [
           if (s.totalRecipes == 0)
             _emptyGuide(
               context,
               title: '还没有菜谱',
-              body: '记下第一道菜，做完一次就有数：\n'
+              body:
+                  '记下第一道菜，做完一次就有数：\n'
                   '做过几次、平均几分、最常做的是哪道。',
               action: '记第一道菜',
               onPressed: requestRecipesTab,
@@ -90,7 +94,8 @@ class _StatsPageState extends State<StatsPage> {
               // 1.9.80：两句各占一行。写成一句 30 字时，135% 下折在
               // 「平 / 均」中间，把"平均几分"劈成两行——中文没有词边界，
               // 靠运气断不可控，这里直接按句子给硬换行。
-              body: '挑一道做完，这里就会记下：\n'
+              body:
+                  '挑一道做完，这里就会记下：\n'
                   '做过几次、平均几分、最常做的是哪道。',
               action: '去做第一道菜',
               onPressed: requestPickTab,
@@ -100,11 +105,12 @@ class _StatsPageState extends State<StatsPage> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      // 1.9.121：同上，底部让位含手势条。
+      padding: EdgeInsets.fromLTRB(
         AppSpace.page,
         AppSpace.md,
         AppSpace.page,
-        AppSpace.pageBottom,
+        listBottomClearanceOf(context),
       ),
       children: [
         _statsMatrix(context, s, top, last),
@@ -205,12 +211,7 @@ class _StatsPageState extends State<StatsPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _num(
-                  context,
-                  '菜谱',
-                  s.totalRecipes.toDouble(),
-                  suffix: ' 道',
-                ),
+                _num(context, '菜谱', s.totalRecipes.toDouble(), suffix: ' 道'),
                 _num(context, '做过', s.totalCooks.toDouble(), suffix: ' 次'),
               ],
             ),
@@ -218,12 +219,7 @@ class _StatsPageState extends State<StatsPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _num(
-                  context,
-                  '做过的天',
-                  s.cookedDays.toDouble(),
-                  suffix: ' 天',
-                ),
+                _num(context, '做过的天', s.cookedDays.toDouble(), suffix: ' 天'),
                 _num(context, '平均分', s.averageRating, decimals: 1),
               ],
             ),
@@ -372,8 +368,7 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   /// 一句白话总结：只说"最近"，不重复上面的数字。
-  String _summary(
-      StatsSummary s, String? topName, DateTime? lastAt) {
+  String _summary(StatsSummary s, String? topName, DateTime? lastAt) {
     if (s.totalCooks == 0) {
       return '还没有做过菜。做完第一道菜，这里就开始有数了。';
     }
@@ -515,11 +510,16 @@ class _StatsPageState extends State<StatsPage> {
   /// 现在空位只用 13 号的灰字「暂无」，重量落到和标签同一层：数字格只突出
   /// 真有数的那几格。
   Widget _empty(BuildContext context) {
+    // 1.9.119：空位的行盒原来是 13 × 1.4 = 18.2，在 26 高的数字位里居中摆；
+    // 而隔壁格的真数字是「Row + baseline」贴着上沿排的。135% 实测两者基线
+    // 差 31px——「暂无」比「0 天」低整整一档，六格读起来不在一张表上。
+    // 行盒撑到和数字位等高、字落在行盒底部，基线就回到同一条线上（还差约
+    // 2dp，肉眼看不到）；字号和颜色一个字没动，重量仍在标签那一层。
     return Text(
       '暂无',
       style: TextStyle(
         fontSize: AppType.caption,
-        height: 1.4,
+        height: (AppType.title * AppType.titleHeight) / AppType.caption,
         fontWeight: FontWeight.w500,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),

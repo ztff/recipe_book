@@ -1,8 +1,8 @@
-
 import '../../platform/material_bridge.dart';
 
 import '../../core/nav_intents.dart';
 import '../../core/design_tokens.dart';
+import '../../core/bottom_bar_extent.dart';
 import '../../data/image_store.dart';
 import '../../core/servings_scale.dart';
 import '../../core/theme.dart';
@@ -148,129 +148,165 @@ class _PickTabPageState extends State<PickTabPage> {
     // 底栏内容高约 68，提示条要让开它。
     return AppBottomBarInset(
       height: 68,
-      child: Scaffold(
-        appBar: appTabBar(
-          context,
-          title: '选菜',
-          actions: [
-            if (_servings.isNotEmpty)
-              AppTextButton(
-                onPressed: () => setState(() {
-                  _servings.clear();
-                  _names.clear();
-                }),
-                child: const Text('清空'),
-              ),
-            const SizedBox(width: 4),
-          ],
+      // 1.9.121：主壳开了 extendBody（磨砂背后要有内容），body 变全屏高，
+      // 这一页自己的 68 高操作条会落到底栏胶囊底下。把它整页抬到胶囊上方：
+      // 抬的高度 = 胶囊本身 + 底栏自己吃掉的系统手势条。
+      //
+      // 1.9.122：另外补一个 `AppSpace.sm` 的呼吸。胶囊从 110 压到 70 之后，
+      // 这个 clearance 的数值变得**精确等于胶囊顶边**——以前它比实际多含一圈
+      // border，那点误差正好被当成呼吸，实测有 8.8dp 缝；现在误差没了，
+      // 操作条直接贴上胶囊（实测 3.4dp）。呼吸必须显式给，不能靠误差。
+      //
+      // 同时把 MediaQuery 底部的 padding 清掉——手势条已经由上面那截让位
+      // 负责，操作条内部的 SafeArea 再吃一次就会多出一条空白。
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: bottomBarClearanceOf(context) + AppSpace.sm,
         ),
-        body: StreamBuilder<List<RecipeRow>>(
-          stream: _stream,
-          builder: (context, snap) {
-            if (!snap.hasData) {
-              return const Center(child: AppProgress.circular());
-            }
-            final rows = _sorted(snap.data!);
-            return Column(
-              children: [
-                _shoppingBanner(scheme),
-                if (_servings.isNotEmpty) _selectedBar(scheme),
-                _decideBar(scheme),
-                _peopleBar(scheme),
-                _sortBar(scheme),
-                Expanded(
-                  child: rows.isEmpty
-                      ? _empty(scheme)
-                      : LayoutBuilder(
-                          builder: (context, c) {
-                            final cols = c.maxWidth >= 900
-                                ? 5
-                                : (c.maxWidth >= 600 ? 3 : 2);
-                            // 卡片高度不能靠固定宽高比：名字和「时长 · 菜系」
-                            // 会随系统字号放大，字号一大文字区就顶出去
-                            // （360dp / 135% 实测溢 13px）。这里按「封面 + 文字区」
-                            // 估一个绝对高度，文字区随字号增量长。
-                            final tileW =
-                                (c.maxWidth - 12 * 2 - (cols - 1) * 10) / cols;
-                            final scale = MediaQuery.textScalerOf(context)
-                                .scale(1);
-                            // 83 是 1.0 字号下文字区实测要的高度（含内边距），
-                            // 每放大 1 倍字号再多给 43，实测 135% 要 98 左右。
-                            // 1.9.73：卡片上「时长 · 菜系」和「N 人份」从 12 收到
-                            // 13，文字区多出约 1dp（1.0）到 3dp（135%），这里跟着抬；
-                            // 不抬就是 0.875px 的 RenderFlex overflow。
-                            final textRoom =
-                                83 + (43 * (scale - 1)).clamp(0, 90).toDouble();
-                            return GridView.builder(
-                              padding: const EdgeInsets.fromLTRB(12, 2, 12, 20),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: cols,
-                                    crossAxisSpacing: 10,
-                                    mainAxisSpacing: 10,
-                                    mainAxisExtent:
-                                        tileW / kCoverAspect + textRoom,
-                                  ),
-                              itemCount: rows.length,
-                              itemBuilder: (context, i) => _PickCard(
-                                recipe: rows[i],
-                                servings: _servings[rows[i].id],
-                                onTap: () => _toggle(rows[i]),
-                                onMinus: () => _bump(rows[i], -1),
-                                onPlus: () => _bump(rows[i], 1),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            );
-          },
-        ),
-        bottomNavigationBar: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            border: Border(top: BorderSide(color: scheme.outlineVariant)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      // 1.9.91：这里原来写「还没选菜 / 已选 N 道」，而顶部胶囊
-                      // 写的是「清单 2/16」——两个数一个叫清单一个叫已选，
-                      // 读起来像同一件事的两个答案。现在底栏一律说「本单」
-                      // （这一单要加的菜），「清单」只留给顶部那条料单进度；
-                      // 清单页的卡头用的也是「本单 N 道 · 共 M 人份」，
-                      // 选完提交过去，同一个说法接着用。
-                      _servings.isEmpty
-                          ? '本单还没挑'
-                          : '本单 ' +
-                                _servings.length.toString() +
-                                ' 道 · 共 ' +
-                                _totalServings.toString() +
-                                ' 人份',
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  ),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: Scaffold(
+            appBar: appTabBar(
+              context,
+              title: '选菜',
+              actions: [
+                if (_servings.isNotEmpty)
                   AppTextButton(
-                    onPressed: _servings.isEmpty
-                        ? null
-                        : () => _submit(append: true),
-                    child: const Text('追加'),
+                    onPressed: () => setState(() {
+                      _servings.clear();
+                      _names.clear();
+                    }),
+                    child: const Text('清空'),
                   ),
-                  const SizedBox(width: 4),
-                  AppFilledButton.icon(
-                    onPressed: _servings.isEmpty
-                        ? null
-                        : () => _submit(append: false),
-                    icon: const Icon(Icons.receipt_long_outlined),
-                    label: const Text('生成清单'),
+                const SizedBox(width: 4),
+              ],
+            ),
+            body: StreamBuilder<List<RecipeRow>>(
+              stream: _stream,
+              builder: (context, snap) {
+                if (!snap.hasData) {
+                  return const Center(child: AppProgress.circular());
+                }
+                final rows = _sorted(snap.data!);
+                return Column(
+                  children: [
+                    _shoppingBanner(scheme),
+                    if (_servings.isNotEmpty) _selectedBar(scheme),
+                    _decideBar(scheme),
+                    _peopleBar(scheme),
+                    _sortBar(scheme),
+                    Expanded(
+                      child: rows.isEmpty
+                          ? _empty(scheme)
+                          : LayoutBuilder(
+                              builder: (context, c) {
+                                final cols = c.maxWidth >= 900
+                                    ? 5
+                                    : (c.maxWidth >= 600 ? 3 : 2);
+                                // 卡片高度不能靠固定宽高比：名字和「时长 · 菜系」
+                                // 会随系统字号放大，字号一大文字区就顶出去
+                                // （360dp / 135% 实测溢 13px）。这里按「封面 + 文字区」
+                                // 估一个绝对高度，文字区随字号增量长。
+                                final tileW =
+                                    (c.maxWidth - 12 * 2 - (cols - 1) * 10) /
+                                    cols;
+                                final scale = MediaQuery.textScalerOf(context)
+                                    .scale(1);
+                                // 83 是 1.0 字号下文字区实测要的高度（含内边距），
+                                // 每放大 1 倍字号再多给 43，实测 135% 要 98 左右。
+                                // 1.9.73：卡片上「时长 · 菜系」和「N 人份」从 12 收到
+                                // 13，文字区多出约 1dp（1.0）到 3dp（135%），这里跟着抬；
+                                // 不抬就是 0.875px 的 RenderFlex overflow。
+                                final textRoom =
+                                    83 +
+                                    (43 * (scale - 1)).clamp(0, 90).toDouble();
+                                return GridView.builder(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    2,
+                                    12,
+                                    20,
+                                  ),
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: cols,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                        mainAxisExtent:
+                                            tileW / kCoverAspect + textRoom,
+                                      ),
+                                  itemCount: rows.length,
+                                  itemBuilder: (context, i) => _PickCard(
+                                    recipe: rows[i],
+                                    servings: _servings[rows[i].id],
+                                    onTap: () => _toggle(rows[i]),
+                                    onMinus: () => _bump(rows[i], -1),
+                                    onPlus: () => _bump(rows[i], 1),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            bottomNavigationBar: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                border: Border(top: BorderSide(color: scheme.outlineVariant)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          // 1.9.91：这里原来写「还没选菜 / 已选 N 道」，而顶部胶囊
+                          // 写的是「清单 2/16」——两个数一个叫清单一个叫已选，
+                          // 读起来像同一件事的两个答案。现在底栏一律说「本单」
+                          // （这一单要加的菜），「清单」只留给顶部那条料单进度；
+                          // 清单页的卡头用的也是「本单 N 道 · 共 M 人份」，
+                          // 选完提交过去，同一个说法接着用。
+                          _servings.isEmpty
+                              ? '本单还没挑'
+                              : '本单 ' +
+                                    _servings.length.toString() +
+                                    ' 道 · 共 ' +
+                                    _totalServings.toString() +
+                                    ' 人份',
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                      // 1.9.119：本单空着时，这两颗以前是 disabled 但仍在位——
+                      // 135% 下一屏两个灰按钮，点不动也没说该点什么，是死路。
+                      // 空态改成一句方向（点菜名把它加进来），按钮等真挑了菜再出。
+                      if (_servings.isEmpty)
+                        Text(
+                          '点一道菜，加进本单',
+                          style: TextStyle(
+                            fontSize: AppType.caption,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        )
+                      else ...[
+                        AppTextButton(
+                          onPressed: () => _submit(append: true),
+                          child: const Text('追加'),
+                        ),
+                        const SizedBox(width: 4),
+                        AppFilledButton.icon(
+                          onPressed: () => _submit(append: false),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: const Text('生成清单'),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -369,9 +405,8 @@ class _PickTabPageState extends State<PickTabPage> {
       padding: const EdgeInsets.only(right: 8, top: 9),
       child: Text(
         text,
-        style: Theme.of(
-          context,
-        ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: scheme.onSurfaceVariant),
       ),
     );
   }

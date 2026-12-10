@@ -31,6 +31,8 @@ class AppSettings {
     this.lanReceive = false,
     this.navOrder = kDefaultNavOrder,
     this.reduceEffects = false,
+    this.pureBlack = false,
+    this.frostedGlass = false,
   });
 
   final AppThemeMode themeMode;
@@ -62,16 +64,42 @@ class AppSettings {
   /// 这个是给低端机留的出口：毛玻璃在老机器上会明显掉帧，关掉就退回纯色。
   final bool reduceEffects;
 
+  /// 背景纯黑（1.9.120 · U19a）：深色下纸面从暖褐 `#14100C` 换成真黑 `#000000`。
+  ///
+  /// 只在**深色**生效——浅色下"纯黑"没有对应物，选了也按暖白纸渲染
+  /// （外观页那一行的副标题会写明这一点，不做静默忽略）。
+  /// 纯黑下纸纹不画：黑底上 4% 的暖白纤维会读成一层灰噪点，把"黑"弄脏。
+  final bool pureBlack;
+
+  /// 半透毛玻璃（1.9.120 · U19d）：底栏背后做高斯模糊 + 70% 半透明底色。
+  ///
+  /// 与 [reduceEffects] 是降级关系：`reduceEffects` 打开时这一项失效、退回纯色
+  /// （老机器上 BackdropFilter 每帧重绘，掉帧明显）。外观页那一行也据实显示。
+  final bool frostedGlass;
+
+  /// 底栏这一刻到底要不要磨砂：自身开关 + 没被"减少视觉效果"降级。
+  ///
+  /// 调用点只读这个，别在页面里自己拼 `frostedGlass && !reduceEffects`——
+  /// 漏一处就会出现"外观页说关了、底栏还在糊"。
+  bool get frostedGlassActive => frostedGlass && !reduceEffects;
+
+  /// 这一刻纸面要不要走纯黑：只在当前是深色时成立。
+  ///
+  /// 浅色 + 纯黑 = 暖白纸；传进来的是**实际生效的亮度**（`Theme.of(context).brightness`），
+  /// 不是 `themeMode`——跟随系统时后者永远是 system，判不出当前是哪一态。
+  bool pureBlackFor(Brightness brightness) =>
+      pureBlack && brightness == Brightness.dark;
+
   Color get seedColor {
     final i = seedIndex.clamp(0, kSeedColors.length - 1);
     return kSeedColors[i].$1;
   }
 
   ThemeMode get flutterMode => switch (themeMode) {
-        AppThemeMode.light => ThemeMode.light,
-        AppThemeMode.dark => ThemeMode.dark,
-        AppThemeMode.system => ThemeMode.system,
-      };
+    AppThemeMode.light => ThemeMode.light,
+    AppThemeMode.dark => ThemeMode.dark,
+    AppThemeMode.system => ThemeMode.system,
+  };
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -85,6 +113,8 @@ class AppSettings {
     bool? lanReceive,
     List<NavPage>? navOrder,
     bool? reduceEffects,
+    bool? pureBlack,
+    bool? frostedGlass,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -98,6 +128,8 @@ class AppSettings {
       lanReceive: lanReceive ?? this.lanReceive,
       navOrder: navOrder ?? this.navOrder,
       reduceEffects: reduceEffects ?? this.reduceEffects,
+      pureBlack: pureBlack ?? this.pureBlack,
+      frostedGlass: frostedGlass ?? this.frostedGlass,
     );
   }
 
@@ -117,7 +149,10 @@ class AppSettings {
       ),
       seedIndex: int.tryParse(g('seed_index') ?? '0') ?? 0,
       // 库里的值可能来自旧版本或被改坏：跟滑块范围对齐，别让 0 或 10 把整站排版搞崩
-      textScale: (double.tryParse(g('text_scale') ?? '1') ?? 1.0).clamp(0.85, 1.35),
+      textScale: (double.tryParse(g('text_scale') ?? '1') ?? 1.0).clamp(
+        0.85,
+        1.35,
+      ),
       keepAwake: (g('keep_awake') ?? '1') == '1',
       timerSound: (g('timer_sound') ?? '1') == '1',
       timerVibrate: (g('timer_vibrate') ?? '1') == '1',
@@ -130,11 +165,15 @@ class AppSettings {
       navOrder: parseNavOrder(g('nav_order')),
       // 默认关闭：新机器不需要为了省电牺牲效果，老机器用户自己关
       reduceEffects: (g('reduce_effects') ?? '0') == '1',
+      // 两项都默认关：纯黑和毛玻璃都会改掉整站观感，是"要了才给"的效果，
+      // 不该让第一次打开的人先看到一版奇怪的界面。
+      pureBlack: (g('pure_black') ?? '0') == '1',
+      frostedGlass: (g('frosted_glass') ?? '0') == '1',
     );
   }
 
   void persist(AppDb db) {
-    // 十条设置一次提交：中途被打断时不会出现「主题存了、字号没存」
+    // 一次事务提交完：中途被打断时不会出现「主题存了、字号没存」
     db.runInTransaction(() {
       db.setSetting('theme_mode', themeMode.name);
       db.setSetting('seed_index', seedIndex.toString());
@@ -147,13 +186,16 @@ class AppSettings {
       db.setSetting('lan_receive', lanReceive ? '1' : '0');
       db.setSetting('nav_order', encodeNavOrder(navOrder));
       db.setSetting('reduce_effects', reduceEffects ? '1' : '0');
+      db.setSetting('pure_black', pureBlack ? '1' : '0');
+      db.setSetting('frosted_glass', frostedGlass ? '1' : '0');
     });
   }
 }
 
 /// 全局设置：改一次，整个应用跟着重建。
-final ValueNotifier<AppSettings> appSettings =
-    ValueNotifier<AppSettings>(const AppSettings());
+final ValueNotifier<AppSettings> appSettings = ValueNotifier<AppSettings>(
+  const AppSettings(),
+);
 
 /// App 内字号滑块和系统字号合成之后的实际倍数（1.9.99）。
 ///

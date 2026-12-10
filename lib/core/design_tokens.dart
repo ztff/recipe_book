@@ -35,36 +35,70 @@ abstract final class AppSpace {
   /// 列表最后一项离底栏的距离（原来各处 24/32 混用）。
   static const double pageBottom = 32;
 
-  /// 可滚动列表底部给底栏让出的高度。
-  ///
-  /// 1.9.85 从 96 提到 104：底栏浮起来之后下面多出 8 的留白，列表最后一行
-  /// 会从胶囊底下透出来——这一档必须跟着底栏一起动，不然就压着最后一条。
-  static const double listBottom = 104;
-
   /// 底部导航栏内容高度（不含浮起留白，也不含系统手势条）。
-  static const double navBarHeight = 80;
-
-  /// 底栏浮起后与屏幕左 / 右 / 下三边留的空白。
   ///
-  /// 四周同宽才像"浮起来的一片"，只留底下会变成贴在左右边缘的横条。
-  static const double barFloat = 8;
+  /// 1.9.120 从 80 压到 72：80 那一档是 M3 NavigationBar 的默认高，
+  /// 用在"贴底一条带"上合适；浮成胶囊之后，80 撑出来是一枚横躺的椭圆，
+  /// 不是胶囊。
+  ///
+  /// 1.9.122 从 72 压到 64：72 仍是"M3 baseline 档"的估算。实测 135% 字号下
+  /// 真实高度是 110——其中 24 是**重复算了两遍的手势条**（外层胶囊让过一次，
+  /// 里面 NavigationBar 的 safeArea 又让一次，全堆在文字下方），另有 16 是
+  /// baseline 档上下各 8 的额外内边距。改用 M3E 的 flexible 档
+  /// （`M3ENavBarSize.small`）+ 关掉内层 safeArea 之后，100% 字号实测正好 64dp，
+  /// 135% 是 70dp。这个数只作"还没测到"时的兜底，现役口径是实测。
+  static const double navBarHeight = 64;
 
-  /// 底栏占掉的高度：内容 + 浮起留白。提示条 / 页面留白都按它算。
-  static const double navBarInset = navBarHeight + barFloat;
+  /// 底栏与屏幕左 / 右两边留的空白（1.9.120 从 8 收到 28）。
+  ///
+  /// 1.9.85 四周同留 8，读出来仍是一条"几乎通栏的横带"——屏宽 411 时
+  /// 两边各 8，胶囊宽 395，和通栏只差一指。收窄到 28 之后宽度 355，
+  /// 两侧各有三指宽的白，才真的"浮"起来。
+  static const double barInsetX = 28;
+
+  /// 底栏与屏幕下沿的空白（系统手势条的高度另外加）。
+  static const double barInsetBottom = 12;
+
+  /// 底栏占掉的高度：内容 + 底部留白。提示条 / 页面留白都按它算。
+  static const double navBarInset = navBarHeight + barInsetBottom;
+
+  /// 系统手势条的高度（逻辑像素）。
+  ///
+  /// **不能用 `MediaQuery.viewPaddingOf`**：主壳的 Scaffold 在
+  /// `extendBody: true` 时会把 body 的底部 viewPadding 清成 0（它认为 body
+  /// 已经铺满，安全区归自己管），于是页面里读到的永远是 0——虚拟键机上
+  /// 一切正常，手势导航机上底部就差一截。这里直接问 View，拿到的是屏幕
+  /// 原始值，不受 Scaffold 那层 remove 影响。
+  static double gestureBarOf(BuildContext context) {
+    final view = View.of(context);
+    return view.viewPadding.bottom / view.devicePixelRatio;
+  }
+
+  /// 可滚动内容底部要留的高度（1.9.121 · U19e）。
+  ///
+  /// 1.9.120 的底栏是"body 被压缩 84"的布局，页面底部留 [listBottom]=100
+  /// 就够。1.9.121 主壳开了 `extendBody: true`（磨砂背后要真有内容在动），
+  /// body 变成全屏高，底栏**盖在内容上**——这时留白必须按底栏**实测**高度
+  /// 让位，不能再估：底栏是 M3E 的 NavigationBar，高度按内容算，135% 字号下
+  /// 比 100% 字体时高 6dp，估的值必然不够。
+  ///
+  /// 现役入口是 `listBottomClearanceOf(context)`（core/bottom_bar_extent.dart），
+  /// 它读主壳量出来的真实高度。本常量只作"没测量时"的兜底估计。
+  static const double listBottom = navBarInset + lg;
 }
 
 /// 阴影：全站只留这一条（1.9 P0）。
 ///
-/// 只有"浮起来"的东西才配用它：今日卡、FAB 下沿。普通卡片靠 1px 描边立边界，
-/// 不叠阴影——大范围模糊的投影会让整屏发脏，这是廉价感最常见的来源。
+/// 只有"浮起来"的东西才配用它：今日卡、FAB 下沿、1.9.120 起加上的浮起底栏。
+/// 普通卡片靠 1px 描边立边界，不叠阴影——大范围模糊的投影会让整屏发脏，
+/// 这是廉价感最常见的来源。
+///
+/// 类型是 [BoxShadow] 而不是基类 [Shadow]：唯一的落点是 `BoxDecoration.boxShadow`，
+/// 而它不收 `Shadow`（1.9.120 加底栏阴影时才发现这一点，之前这个常量没有任何调用点）。
 abstract final class AppShadows {
   /// 光从上来：垂直偏移 2、模糊 8、墨色 5%。
-  static const List<Shadow> card = [
-    Shadow(
-      color: Color(0x0D241A13),
-      offset: Offset(0, 2),
-      blurRadius: 8,
-    ),
+  static const List<BoxShadow> card = [
+    BoxShadow(color: Color(0x0D241A13), offset: Offset(0, 2), blurRadius: 8),
   ];
 }
 
@@ -85,9 +119,12 @@ abstract final class AppRadius {
   /// 胶囊形（人数、标签）。
   static const double pill = 999;
 
-  /// 浮起来的底栏。比卡片（20）再圆一档：它四周都是屏幕边缘，
-  /// 20 在 8 的留白里看着还是"一条带"，24 才读得出是一枚胶囊。
-  static const double bar = 24;
+  /// 浮起来的底栏。
+  ///
+  /// 1.9.85 定的 24：在 8 的留白里 20 看着还是"一条带"，24 才读得出是一枚胶囊。
+  /// 1.9.120 留白收到 28、内容压到 72，圆角跟着提到 **36**——正好是高度的一半，
+  /// 上下两端各是一个半圆，这才叫胶囊；24 在 72 高的块上只算"圆角矩形"。
+  static const double bar = 36;
 }
 
 /// 封面照片的比例：**全站唯一出处**（1.9.1）。

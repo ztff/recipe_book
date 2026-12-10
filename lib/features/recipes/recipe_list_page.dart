@@ -1,9 +1,11 @@
 import '../../platform/material_bridge.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/constants.dart';
 import '../../core/design_tokens.dart';
+import '../../core/bottom_bar_extent.dart';
 import '../../core/nav_intents.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
@@ -256,7 +258,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
     } else if (_sort == 'fast') {
       out.sort((a, b) => tie(a.minutes.compareTo(b.minutes), a, b));
     } else if (_sort == 'rating') {
-      out.sort((a, b) => tie((b.lastRating ?? 0).compareTo(a.lastRating ?? 0), a, b));
+      out.sort(
+        (a, b) => tie((b.lastRating ?? 0).compareTo(a.lastRating ?? 0), a, b),
+      );
     } else if (_sort == 'name') {
       out.sort((a, b) => tie(a.name.compareTo(b.name), a, b));
     } else {
@@ -603,12 +607,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
                   )
                 else
                   SliverPadding(
-                    // 卡片间距 12；底部留 96 给 FAB 让位。
-                    padding: const EdgeInsets.fromLTRB(
+                    // 卡片间距 12；底部留 [AppSpace.listBottomFor] 给浮起的胶囊让位。
+                    // 1.9.121：主壳开了 extendBody，内容会真的滑到胶囊底下，
+                    // 这档必须把手势条也含进去（用手势导航的机器上会短一截）。
+                    padding: EdgeInsets.fromLTRB(
                       20,
                       0,
                       20,
-                      AppSpace.listBottom,
+                      listBottomClearanceOf(context),
                     ),
                     sliver: SliverList.builder(
                       itemCount: listRows.length,
@@ -643,7 +649,10 @@ class _RecipeListPageState extends State<RecipeListPage> {
                                 // `placeholderIndexFor` 会把这屏的主角让给下一道
                                 // 没图的菜，这张卡自己长成真封面（Hero 也会跟着换）。
                                 onAddPhoto: () async {
-                                  final ok = await addCoverInline(context, r.id);
+                                  final ok = await addCoverInline(
+                                    context,
+                                    r.id,
+                                  );
                                   if (ok && mounted) {
                                     // 1.9.99：这条路径不重查数据源，同一个
                                     // RecipeRow 实例还在，得把 hasCover 缓存清掉，

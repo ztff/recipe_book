@@ -4,16 +4,20 @@ import 'package:recipe_book/core/theme.dart';
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/widgets/bottom_bar.dart';
 
-/// 1.9.85 A3：底栏浮起来。
+/// 底栏是一枚浮起的胶囊。
 ///
-/// 1.8.7 只解决了颜色（纸面同色 + 发丝顶线），形状还是"贴底一条带"：左右下
-/// 三边全压在屏幕边缘，内容读到底就是一刀切。这一版改成四周各留 8、圆角 24、
-/// 底色抬一档的胶囊。这里钉住三件事，避免以后"顺手"改回去：
+/// 历史：1.8.7 只解决了颜色（纸面同色 + 发丝顶线），形状还是"贴底一条带"；
+/// 1.9.85 让它浮起来（四周各 8、圆角 24）；1.9.120 收窄压矮成真胶囊
+/// （左右 28、底 12、圆角 36）；**1.9.122 把内容高从 72 压到 64**
+/// （M3E flexible 档 + 关掉内层重复的安全区，见 `app.dart` 的 M3ENavigationBar）。
 ///
-/// 1. 几何——左右 8、下 8（外加系统手势条），底边不贴屏幕；
-/// 2. 形状与底色——24 圆角 + `surfaceContainerHigh` + 一根 `outlineVariant`；
-/// 3. 联动——`navBarInset` 比旧值大 8、`listBottom` 跟着让出这 8，
-///    否则列表最后一条会从胶囊底下透出来。
+/// ⚠️ 规格变更说明（两处，都不是"改断言迁就实现"）：
+/// 1. 1.9.120 把 8/80/24/88/104 换成了 28/12/72/36/84/100 —— 用户批复批四（U18）
+///    明确要求底栏"短一点窄一点、做成悬浮胶囊型"，旧规格被覆盖；
+/// 2. 1.9.122 把内容高 72 → 64，navBarInset 84 → 76，listBottom 100 → 92 ——
+///    用户批复"导航栏胶囊内文字上下留空太大，出方案变窄"里的方案 B。
+///    72 这一档本身是估算（135% 字号实测 110dp），新值来自实测量测。
+/// 断言仍然逐条对应"规格说了什么"，只是规格换了值。
 void main() {
   Widget host(Widget child, {Brightness brightness = Brightness.dark}) {
     return MaterialApp(
@@ -23,23 +27,25 @@ void main() {
   }
 
   group('几何：四周留白', () {
-    testWidgets('手机 392：左右各 8、底 8，胶囊不贴屏幕边', (tester) async {
+    testWidgets('手机 392：左右各 28、底 12，胶囊不贴屏幕边', (tester) async {
       tester.view.physicalSize = const Size(392, 850);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        host(const AppFloatingBottomBar(child: SizedBox(height: 80))),
+        host(const AppFloatingBottomBar(child: SizedBox(height: 64))),
       );
       await tester.pump();
 
       final rect = tester.getRect(
         find.byKey(const ValueKey('bottom-nav-float')),
       );
-      expect(rect.left, closeTo(AppSpace.barFloat, 0.01));
-      expect(rect.right, closeTo(392 - AppSpace.barFloat, 0.01));
-      expect(rect.bottom, closeTo(850 - AppSpace.barFloat, 0.01));
-      expect(rect.width, closeTo(392 - AppSpace.barFloat * 2, 0.01));
+      expect(rect.left, closeTo(AppSpace.barInsetX, 0.01));
+      expect(rect.right, closeTo(392 - AppSpace.barInsetX, 0.01));
+      expect(rect.bottom, closeTo(850 - AppSpace.barInsetBottom, 0.01));
+      expect(rect.width, closeTo(392 - AppSpace.barInsetX * 2, 0.01));
+      // 收窄的证据：355 < 392 - 8*2（1.9.85 的宽度 376）。窄了至少 20。
+      expect(rect.width, lessThan(392 - 16 - 20));
     });
 
     testWidgets('有手势条时再往上让出安全区', (tester) async {
@@ -50,22 +56,22 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        host(const AppFloatingBottomBar(child: SizedBox(height: 80))),
+        host(const AppFloatingBottomBar(child: SizedBox(height: 64))),
       );
       await tester.pump();
 
       final rect = tester.getRect(
         find.byKey(const ValueKey('bottom-nav-float')),
       );
-      // 850 - 34（手势条） - 8（浮起留白）
-      expect(rect.bottom, closeTo(850 - 34 - AppSpace.barFloat, 0.01));
+      // 850 - 34（手势条） - 12（底留白）
+      expect(rect.bottom, closeTo(850 - 34 - AppSpace.barInsetBottom, 0.01));
     });
   });
 
   group('形状与底色', () {
-    testWidgets('圆角 24、底色 surfaceContainerHigh、一根 outlineVariant', (tester) async {
+    testWidgets('圆角 36、底色 surfaceContainerHigh、一根 outlineVariant', (tester) async {
       await tester.pumpWidget(
-        host(const AppFloatingBottomBar(child: SizedBox(height: 80))),
+        host(const AppFloatingBottomBar(child: SizedBox(height: 64))),
       );
       await tester.pump();
 
@@ -85,7 +91,13 @@ void main() {
         (deco.borderRadius! as BorderRadius).topLeft.x,
         closeTo(AppRadius.bar, 0.01),
       );
-      expect(AppRadius.bar, 24);
+      expect(AppRadius.bar, 36);
+      // 胶囊的判据：圆角 × 2 不小于高度，两端各是一个半圆。
+      expect(
+        AppRadius.bar * 2,
+        greaterThanOrEqualTo(AppSpace.navBarHeight),
+        reason: '圆角不够高的一半，读出来只是圆角矩形，不是胶囊',
+      );
       final border = deco.border! as Border;
       expect(border.top.width, 1);
       expect(border.top.style, BorderStyle.solid);
@@ -94,15 +106,17 @@ void main() {
         scheme.outlineVariant,
         reason: '描边色仍是 outlineVariant，只是压到 .9',
       );
-      // 不做阴影、不做模糊：这一版浮起来只靠底色和留白
-      expect(deco.boxShadow, isNull);
+      // 1.9.120：加了全站唯一那条阴影。1.9.85 的"不加阴影"前提是胶囊几乎通栏、
+      // 投影没有落下去的地方；收窄到 355 之后两侧各 28 的纸面带得住这点投影。
+      expect(deco.boxShadow, AppShadows.card);
+      expect(deco.boxShadow, hasLength(1), reason: '全站只有这一条阴影');
       expect(box.clipBehavior, Clip.antiAlias);
     });
 
     testWidgets('浅色主题同一套参数，不改回纸面色', (tester) async {
       await tester.pumpWidget(
         host(
-          const AppFloatingBottomBar(child: SizedBox(height: 80)),
+          const AppFloatingBottomBar(child: SizedBox(height: 64)),
           brightness: Brightness.light,
         ),
       );
@@ -119,17 +133,23 @@ void main() {
   });
 
   group('联动：留白必须跟着底栏一起动', () {
-    test('navBarInset = 内容 80 + 浮起 8', () {
-      expect(AppSpace.barFloat, 8);
-      expect(AppSpace.navBarHeight, 80);
-      expect(AppSpace.navBarInset, AppSpace.navBarHeight + AppSpace.barFloat);
-      expect(AppSpace.navBarInset, closeTo(88, 0.001));
+    test('navBarInset = 内容 64 + 底留白 12', () {
+      expect(AppSpace.barInsetX, 28);
+      expect(AppSpace.barInsetBottom, 12);
+      expect(AppSpace.navBarHeight, 64);
+      expect(
+        AppSpace.navBarInset,
+        AppSpace.navBarHeight + AppSpace.barInsetBottom,
+      );
+      expect(AppSpace.navBarInset, closeTo(76, 0.001));
     });
 
-    test('列表底部留白比旧值（96）多给 8，最后一条不会从胶囊下透出', () {
-      expect(AppSpace.listBottom, closeTo(96 + AppSpace.barFloat, 0.001));
-      expect(AppSpace.listBottom, closeTo(104, 0.001));
-      // 底栏占 88，留 104 → 最后一条离胶囊还有 16 的呼吸
+    test('列表底部留白 = 占位 + 16 的呼吸，最后一条不会从胶囊下透出', () {
+      expect(
+        AppSpace.listBottom,
+        closeTo(AppSpace.navBarInset + AppSpace.lg, 0.001),
+      );
+      expect(AppSpace.listBottom, closeTo(92, 0.001));
       expect(
         AppSpace.listBottom,
         greaterThan(AppSpace.navBarInset + AppSpace.sm - 0.001),

@@ -8,7 +8,6 @@ import 'vocab.dart';
 part 'screenshot_parser_lines.dart';
 part 'screenshot_parser_rules.dart';
 
-
 /// 从手机长截图里解析出来的一道菜。
 class ScreenRecipe {
   ScreenRecipe({
@@ -29,6 +28,7 @@ class ScreenRecipe {
   final List<ScreenIngredient> ingredients;
   final List<ScreenStep> steps;
   final String? tips;
+
   /// 步骤是按段落切的，不是按「第N步」切的（图上没认出步骤号）。
   /// 复核页据此换个说法，别让用户以为原文就长这样。
   final bool stepsFallback;
@@ -73,7 +73,9 @@ class ScreenIngredient {
   final bool low;
 
   String get display {
-    final q = qty == null ? '' : (qty! % 1 == 0 ? qty!.toInt().toString() : qty!.toString());
+    final q = qty == null
+        ? ''
+        : (qty! % 1 == 0 ? qty!.toInt().toString() : qty!.toString());
     if (q.isEmpty) {
       // 没有数字时 unit 里存的是「一段」「适量」这种整串数量
       return unit == null ? name : name + ' ' + unit!;
@@ -93,14 +95,55 @@ class ScreenStep {
   final Rect? imageRect;
 }
 
-
-
 /// 紧跟数字的量词：`2个中等大小` 是数量不是步骤标题，`2煎香午餐肉` 才是。
 const Set<String> _measureHeads = {
-  '个', '只', '片', '根', '棵', '把', '勺', '碗', '杯', '块', '条', '瓣', '颗',
-  '粒', '包', '袋', '瓶', '盒', '张', '朵', '克', '斤', '两', '升', '段', '壶',
-  '盅', '碟', '罐', '扎', '筒', '铲', '盘', '层', '捏', '人', '分', '秒', '小',
-  '大', '半', 'g', 'G', 'm', 'k', '即', '次',
+  '个',
+  '只',
+  '片',
+  '根',
+  '棵',
+  '把',
+  '勺',
+  '碗',
+  '杯',
+  '块',
+  '条',
+  '瓣',
+  '颗',
+  '粒',
+  '包',
+  '袋',
+  '瓶',
+  '盒',
+  '张',
+  '朵',
+  '克',
+  '斤',
+  '两',
+  '升',
+  '段',
+  '壶',
+  '盅',
+  '碟',
+  '罐',
+  '扎',
+  '筒',
+  '铲',
+  '盘',
+  '层',
+  '捏',
+  '人',
+  '分',
+  '秒',
+  '小',
+  '大',
+  '半',
+  'g',
+  'G',
+  'm',
+  'k',
+  '即',
+  '次',
 };
 
 /// 找右侧「贴士」那一列的左边界；没有返回 null。
@@ -121,9 +164,7 @@ double? _tipsColumnLeft(List<OcrLine> rows, int width) {
 /// 行高的中位数。用来判断某一行是不是明显的大字标题。
 double _medianLineHeight(List<OcrLine> rows) {
   if (rows.isEmpty) return 0;
-  final hs = rows
-      .map((e) => (e.bottom - e.top).clamp(1.0, 400.0))
-      .toList()
+  final hs = rows.map((e) => (e.bottom - e.top).clamp(1.0, 400.0)).toList()
     ..sort();
   return hs[hs.length ~/ 2];
 }
@@ -134,19 +175,13 @@ double _medianLineHeight(List<OcrLine> rows) {
 /// 变成「2煎香午餐肉贴士」这种，含「贴士」但整行是正文。要求标题词出现在
 /// 行首、且后面只剩标点；后面还跟着字的（「贴士：少放盐」）算内容行。
 bool _isTipsHeaderLine(String t) {
-  final s = t.replaceFirst(
-    RegExp(r'^[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉]+'),
-    '',
-  );
+  final s = t.replaceFirst(RegExp(r'^[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉]+'), '');
   for (final h in _tipsHeaders) {
     if (s.length < h.length) continue;
     if (s.substring(0, h.length).toLowerCase() != h.toLowerCase()) continue;
     final rest = s
         .substring(h.length)
-        .replaceAll(
-          RegExp(r'[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉“”‘’（）【】]'),
-          '',
-        );
+        .replaceAll(RegExp(r'[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉“”‘’（）【】]'), '');
     if (rest.isEmpty) return true;
   }
   return false;
@@ -157,10 +192,7 @@ bool _isTipsHeaderLine(String t) {
 /// `_isTipsHeaderLine` 要求标题词后面只剩标点，这种带着正文的写法它不认，
 /// 于是整行掉进步骤区。判据反过来：行首是标题词、紧跟冒号、冒号后面还有字。
 bool _isTipsInlineLine(String t) {
-  final s = t.replaceFirst(
-    RegExp(r'^[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉]+'),
-    '',
-  );
+  final s = t.replaceFirst(RegExp(r'^[\s!-/:-@\[-`{-~。，、；：？！…—·《》〈〉]+'), '');
   for (final h in _tipsHeaders) {
     if (s.length <= h.length + 1) continue;
     if (s.substring(0, h.length).toLowerCase() != h.toLowerCase()) continue;
@@ -254,8 +286,8 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   final source = columnLeft == null
       ? layout.lines
       : layout.lines
-          .where((e) => (e.left - columnLeft).abs() > layout.width * 0.015)
-          .toList();
+            .where((e) => (e.left - columnLeft).abs() > layout.width * 0.015)
+            .toList();
   for (final line in _joinContinuation(_mergeRowFragments(source))) {
     final t = line.text.trim();
     if (t.isEmpty) continue;
@@ -288,7 +320,8 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   final stepHeads = <({double top, String rest, OcrLine line})>[];
   for (final line in usable) {
     final t = line.text.trim();
-    if (ingTop == null && _ingredientHeaders.any((h) => t == h || t.startsWith(h))) {
+    if (ingTop == null &&
+        _ingredientHeaders.any((h) => t == h || t.startsWith(h))) {
       ingTop = line.top;
       continue;
     }
@@ -315,7 +348,10 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       // 「83 + 综会评分」（4 个汉字），不加这道上限就会被当成步骤头，
       // 还会把用料区的下边界顶到它下面去。
       final numValue = int.tryParse(num?.group(0) ?? '') ?? 0;
-      if (num != null && num.end < t.length && numValue >= 1 && numValue <= 30) {
+      if (num != null &&
+          num.end < t.length &&
+          numValue >= 1 &&
+          numValue <= 30) {
         // 编号后面可能先跟一个点再是标题（海报常写成「2·煎香午餐肉」）。
         // 识别层给窄框补过左边界之后，这个点有时会留在框里变成「，煎香午餐肉」，
         // 所以先剥掉前导标点再判首字，否则整条步骤头认不出来。
@@ -374,7 +410,9 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   // 只在零步骤头时启用，且要求切出 ≥2 段、每段 ≥8 字，避免把一句正文拆成好几步。
   var stepsFallback = false;
   if (stepHeads.isEmpty) {
-    final anchor = ingTop != null ? null : (usable.length > 2 ? usable[1] : null);
+    final anchor = ingTop != null
+        ? null
+        : (usable.length > 2 ? usable[1] : null);
     final floor = ingTop ?? anchor?.top;
     // 没有「用料」标题时地板只能落到第二行，可这行常常是菜名或大标题。
     // 字号明显大于正文、又只有几个字（中文菜名一般不超过 8 个），说明下面
@@ -382,7 +420,8 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
     // 切出「翻炒均匀。」这种），不如 0 步让用户手填。英文图那一行是长标题，
     // 不会命中，fallback 照常。
     final anchorText = anchor?.text.trim() ?? '';
-    final bigTitle = anchor != null &&
+    final bigTitle =
+        anchor != null &&
         anchor.height > _medianLineHeight(usable) * 1.8 &&
         anchorText.length <= 8;
     if (floor != null && !bigTitle) {
@@ -424,7 +463,8 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   }
 
   // 菜名：最上面那几行里的第一行
-  final headLimit = ingTop ?? (usable.length > 3 ? usable[3].top : layout.height.toDouble());
+  final headLimit =
+      ingTop ?? (usable.length > 3 ? usable[3].top : layout.height.toDouble());
   final headLines = usable.where((e) => e.top < headLimit).toList();
 
   // 1.9.116（B15-4）：头部第一行经常不是菜名。
@@ -502,6 +542,13 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       final picked = <OcrLine>[];
       for (final e in block) {
         if (_isNoise(e.text.trim())) break;
+        // 1.9.118：说明区不能吃进步骤。
+        //
+        // A5 那张纯文字海报没有「用料」标题，`headLimit` 只能退到第四行，
+        // 头部三行就成了「回锅肉美味做法 / 快动手做起 / 1、连皮猪肉，去毛洗净…」——
+        // 第三步其实是第一条步骤，却被当成说明收进去，详情页标题下面
+        // 原样重复一遍第一步。撞到步骤头就断掉，这一块也就空了。
+        if (_stepHeader.hasMatch(e.text.trim())) break;
         picked.add(e);
       }
       if (picked.isEmpty) continue;
@@ -533,8 +580,15 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   // 用料
   final ingredients = <ScreenIngredient>[];
   if (ingTop != null) {
-    final endY = _firstAfter(stepHeads, tipsTop, layout.height.toDouble(), ingTop);
-    final ingLines = usable.where((e) => e.top >= ingTop! && e.top < endY).toList();
+    final endY = _firstAfter(
+      stepHeads,
+      tipsTop,
+      layout.height.toDouble(),
+      ingTop,
+    );
+    final ingLines = usable
+        .where((e) => e.top >= ingTop! && e.top < endY)
+        .toList();
     var curGroup = '';
 
     // 1.9.107：「4片」「半个」这种只剩数量的一行，是数量列掉下来了。
@@ -564,6 +618,7 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       pendingTop = null;
       return p;
     }
+
     for (var i = 0; i < ingLines.length; i++) {
       final rawLine = ingLines[i].text.trim();
       // 1.9.110：括号说明被切开之后，尾巴那半截会单独成行。
@@ -603,13 +658,15 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
             q.$2 != null && (last.unit == null || last.unit!.isEmpty);
         if (takeQty || takeUnit) {
           ingredients.removeLast();
-          ingredients.add(ScreenIngredient(
-            name: last.name,
-            qty: takeQty ? q.$1 : last.qty,
-            unit: takeUnit ? q.$2 : last.unit,
-            group: last.group,
-            low: last.low || _isLowScore(ingLines[i]),
-          ));
+          ingredients.add(
+            ScreenIngredient(
+              name: last.name,
+              qty: takeQty ? q.$1 : last.qty,
+              unit: takeUnit ? q.$2 : last.unit,
+              group: last.group,
+              low: last.low || _isLowScore(ingLines[i]),
+            ),
+          );
           continue;
         }
         // 上一行已经齐了：这多半是同一行左边的菜名还没到。攥住，等它来认领。
@@ -631,13 +688,15 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         // 1.9.116：「步骤 5 分钟」这种标题带数字的行，别当成名字 + 数量。
         if (_isSectionWord(parsed.name)) continue;
         final p = takePending(ingLines[i].top);
-        ingredients.add(ScreenIngredient(
-          name: parsed.name,
-          qty: parsed.qty ?? p.$1,
-          unit: parsed.unit ?? p.$2,
-          group: curGroup,
-          low: _isLowScore(ingLines[i]),
-        ));
+        ingredients.add(
+          ScreenIngredient(
+            name: parsed.name,
+            qty: parsed.qty ?? p.$1,
+            unit: parsed.unit ?? p.$2,
+            group: curGroup,
+            low: _isLowScore(ingLines[i]),
+          ),
+        );
         continue;
       }
       // 「葱 一段」「五花肉 任意多少」「盐 按口味调料」：数量是文字不是数字
@@ -647,13 +706,15 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         if (_isSectionWord((cn.group(1) ?? '').trim())) continue;
         final split = _splitCnAmount(cn.group(2) ?? '');
         final p = takePending(ingLines[i].top);
-        ingredients.add(ScreenIngredient(
-          name: (cn.group(1) ?? '').trim(),
-          qty: split.$1 ?? p.$1,
-          unit: split.$2.isEmpty ? p.$2 : split.$2,
-          group: curGroup,
-          low: _isLowScore(ingLines[i]),
-        ));
+        ingredients.add(
+          ScreenIngredient(
+            name: (cn.group(1) ?? '').trim(),
+            qty: split.$1 ?? p.$1,
+            unit: split.$2.isEmpty ? p.$2 : split.$2,
+            group: curGroup,
+            low: _isLowScore(ingLines[i]),
+          ),
+        );
         continue;
       }
       final vague = _vagueAmount.firstMatch(t);
@@ -665,25 +726,29 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         // 真机上番茄牛腩汤那条「步骤 —— 数量空 —— 克」就是这一步放进去的。
         if (_isSectionWord(nm)) continue;
         final p = takePending(ingLines[i].top);
-        ingredients.add(ScreenIngredient(
-          name: nm,
-          qty: p.$1,
-          unit: vague.group(2) ?? p.$2,
-          group: curGroup,
-          low: _isLowScore(ingLines[i]),
-        ));
+        ingredients.add(
+          ScreenIngredient(
+            name: nm,
+            qty: p.$1,
+            unit: vague.group(2) ?? p.$2,
+            group: curGroup,
+            low: _isLowScore(ingLines[i]),
+          ),
+        );
         continue;
       }
       if (t.length <= 20 && !_isJunkName(t)) {
         if (_isSingleCharNoise(t)) continue;
         final p = takePending(ingLines[i].top);
-        ingredients.add(ScreenIngredient(
-          name: t,
-          qty: p.$1,
-          unit: p.$2,
-          group: curGroup,
-          low: _isLowScore(ingLines[i]),
-        ));
+        ingredients.add(
+          ScreenIngredient(
+            name: t,
+            qty: p.$1,
+            unit: p.$2,
+            group: curGroup,
+            low: _isLowScore(ingLines[i]),
+          ),
+        );
       }
     }
   }
@@ -695,12 +760,7 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   // 让用户自己框，也别给一个框到广告的错候选。
   final firstTextTop = usable.isEmpty ? null : usable.first.top;
   final coverRect = (firstTextTop != null && firstTextTop > 200)
-      ? Rect.fromLTRB(
-          layout.width * 0.04,
-          0,
-          layout.width * 0.96,
-          firstTextTop,
-        )
+      ? Rect.fromLTRB(layout.width * 0.04, 0, layout.width * 0.96, firstTextTop)
       : null;
 
   // 步骤
@@ -743,19 +803,24 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       if (head.rest.isNotEmpty && !_isPunctuationNoise(head.rest))
         _asStepTitle(head.rest, head.line, rows),
       ...rows
-          .map((e) => e.text.trim())
+          .map((e) => _stripStrayLead(e.text.trim()))
           .where((e) => e.isNotEmpty && !_isPunctuationNoise(e)),
     ];
     final text = _joinBySentence(body);
     if (dropThinSteps && _isThinStep(text)) continue;
     // 退化切段时不给配图：段边界本来就不准，框出来的多半是空白或下一段的内容。
-    final rect = stepsFallback ? null : _findImageBlock(layout, startY, endY, body);
-    steps.add(ScreenStep(
-      text: text,
-      imageRect: rect,
-      low: rows.any(_isLowScore) ||
-          (head.rest.isNotEmpty && _isLowScore(head.line)),
-    ));
+    final rect = stepsFallback
+        ? null
+        : _findImageBlock(layout, startY, endY, body);
+    steps.add(
+      ScreenStep(
+        text: text,
+        imageRect: rect,
+        low:
+            rows.any(_isLowScore) ||
+            (head.rest.isNotEmpty && _isLowScore(head.line)),
+      ),
+    );
   }
 
   // 小贴士
@@ -799,17 +864,11 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
     name: name == null ? null : fixTypos(name),
     nameConfident: nameConfident,
     description: description == null ? null : fixTypos(description),
-    ingredients: [
-      for (final i in ingredients) _finalizeIngredient(i, rules),
-    ],
+    ingredients: [for (final i in ingredients) _finalizeIngredient(i, rules)],
     coverRect: coverRect,
     steps: [
       for (final s in steps)
-        ScreenStep(
-          text: fixTypos(s.text),
-          imageRect: s.imageRect,
-          low: s.low,
-        ),
+        ScreenStep(text: fixTypos(s.text), imageRect: s.imageRect, low: s.low),
     ],
     tips: tips == null ? null : fixTypos(tips),
     droppedLines: dropped,
@@ -862,8 +921,7 @@ double _firstAfter(
   final candidates = <double>[
     ...stepHeads.map((e) => e.top),
     ?tipsTop,
-  ].where((e) => e > afterY).toList()
-    ..sort();
+  ].where((e) => e > afterY).toList()..sort();
   return candidates.isEmpty ? fallback : candidates.first;
 }
 
@@ -989,15 +1047,7 @@ bool _isSectionWord(String text) {
 
 /// 只有数量、没有名字的行。它们单独出现时是上一行的「数量列」掉下来了，
 /// 不是一条新用料；真机上见过「适量」「少许」被当成用料名。
-const _vagueOnly = {
-  '适量',
-  '少许',
-  '少量',
-  '若干',
-  '按口味',
-  '适量即可',
-  '随意',
-};
+const _vagueOnly = {'适量', '少许', '少量', '若干', '按口味', '适量即可', '随意'};
 
 bool _isJunkName(String text) {
   final t = text.trim();
@@ -1060,7 +1110,10 @@ bool _isNoise(String text) {
 
 /// 词法解析完再统一修错字、补分组、补量具。
 /// 菜谱自己写了分组的就尊重菜谱，没写的按常识猜。
-ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rules) {
+ScreenIngredient _finalizeIngredient(
+  ScreenIngredient i,
+  IngredientRuleSet? rules,
+) {
   var name = fixTypos(i.name);
   var qty = i.qty;
   var unitIn = i.unit;
@@ -1091,8 +1144,8 @@ ScreenIngredient _finalizeIngredient(ScreenIngredient i, IngredientRuleSet? rule
   final grp = i.group.isNotEmpty
       ? i.group
       : (rule != null && rule.grp.isNotEmpty
-          ? rule.grp
-          : guessIngredientGroup(name));
+            ? rule.grp
+            : guessIngredientGroup(name));
 
   // 命中规则就完全按规则来：规则里的单位是空的，意思就是「这个别补」。
   final blank = unitIn == null || unitIn.trim().isEmpty;
@@ -1195,7 +1248,20 @@ bool _isBracketTail(String s) {
 /// 这里不按分值判——低清图里真正的「盐」也可能只有 0.7，反而会误伤，
 /// 单字用料就那么几个，列出来比猜稳。
 const Set<String> _singleCharNames = {
-  '盐', '糖', '油', '水', '醋', '米', '姜', '葱', '蒜', '酒', '面', '粉', '蛋', '肉',
+  '盐',
+  '糖',
+  '油',
+  '水',
+  '醋',
+  '米',
+  '姜',
+  '葱',
+  '蒜',
+  '酒',
+  '面',
+  '粉',
+  '蛋',
+  '肉',
 };
 
 bool _isSingleCharNoise(String name) =>
@@ -1224,7 +1290,12 @@ ScreenIngredient? _parseAmount(String source) {
 }
 
 /// 在一段区域里找出最大的「没有文字」的空白块，大概率就是配图。
-Rect? _findImageBlock(OcrLayout layout, double startY, double endY, List<String> body) {
+Rect? _findImageBlock(
+  OcrLayout layout,
+  double startY,
+  double endY,
+  List<String> body,
+) {
   final occupied = <List<double>>[];
   for (final line in layout.lines) {
     if (line.bottom < startY || line.top > endY) continue;
@@ -1349,10 +1420,57 @@ const _sectionBannerWords = {
 /// 菜名里该出现的烹饪动词和食材字。两处用：
 /// `cleanDishName` 打分挑候选、`_crossesWord` 判断截断点会不会劈开一个词。
 const _dishWords = [
-  '炒', '炖', '煮', '蒸', '烧', '焖', '烤', '拌', '炸', '煎', '卤', '熬', '煲', '焗',
-  '汤', '粥', '面', '饭', '饼', '包子', '饺子', '卷', '丝', '片', '丁', '块', '羹',
-  '鸡', '鸭', '牛', '羊', '猪', '鱼', '虾', '蟹', '蛋', '豆腐', '肉', '菜', '叶',
-  '瓜', '椒', '菇', '藕', '茄', '笋', '豆', '萝卜', '土豆', '排骨', '土豆丝',
+  '炒',
+  '炖',
+  '煮',
+  '蒸',
+  '烧',
+  '焖',
+  '烤',
+  '拌',
+  '炸',
+  '煎',
+  '卤',
+  '熬',
+  '煲',
+  '焗',
+  '汤',
+  '粥',
+  '面',
+  '饭',
+  '饼',
+  '包子',
+  '饺子',
+  '卷',
+  '丝',
+  '片',
+  '丁',
+  '块',
+  '羹',
+  '鸡',
+  '鸭',
+  '牛',
+  '羊',
+  '猪',
+  '鱼',
+  '虾',
+  '蟹',
+  '蛋',
+  '豆腐',
+  '肉',
+  '菜',
+  '叶',
+  '瓜',
+  '椒',
+  '菇',
+  '藕',
+  '茄',
+  '笋',
+  '豆',
+  '萝卜',
+  '土豆',
+  '排骨',
+  '土豆丝',
 ];
 
 /// [s] 里有没有词横跨 [pos]：某个多字词起于 pos 之前、止于 pos 之后。
@@ -1402,7 +1520,22 @@ String? cleanDishName(String? raw) {
   if (best == null || bestScore == 0) return null;
 
   // 「脆嫩好吃的清炒红薯叶」这种标题：从最后一个烹饪动词往前留一个字截断
-  const verbs = ['炒', '炖', '煮', '蒸', '烧', '焖', '烤', '拌', '炸', '煎', '卤', '熬', '煲', '焗'];
+  const verbs = [
+    '炒',
+    '炖',
+    '煮',
+    '蒸',
+    '烧',
+    '焖',
+    '烤',
+    '拌',
+    '炸',
+    '煎',
+    '卤',
+    '熬',
+    '煲',
+    '焗',
+  ];
   if (best.length > 6) {
     for (final v in verbs) {
       final idx = best.indexOf(v);
@@ -1417,4 +1550,3 @@ String? cleanDishName(String? raw) {
   }
   return best;
 }
-

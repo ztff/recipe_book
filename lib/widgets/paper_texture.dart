@@ -14,7 +14,14 @@ import '../platform/material_bridge.dart';
 /// 加载失败（测试环境没有 shader bundle、或个别机型不支持）就静默退回
 /// 1.8.92 的点阵画家，界面不会因此变空。
 class PaperTexture extends StatefulWidget {
-  const PaperTexture({super.key});
+  const PaperTexture({super.key, this.showFiber = true});
+
+  /// 要不要画纤维（1.9.120 · U19a）。
+  ///
+  /// 纯黑纸上不画：那层纤维是 4% 的墨色/暖白，压在 `#000000` 上不会读成
+  /// "纸有厚度"，只会被看成一层灰噪点——把好不容易黑下去的画面弄脏。
+  /// 底色照旧由本组件铺（不然纯黑页会露出 Scaffold 的透明）。
+  final bool showFiber;
 
   @override
   State<PaperTexture> createState() => _PaperTextureState();
@@ -52,19 +59,21 @@ class _PaperTextureState extends State<PaperTexture> {
     final shader = _shader;
     return ColoredBox(
       color: scheme.surface,
-      child: CustomPaint(
-        painter: shader == null
-            ? _PaperPainter(
-                // 浅色主题用墨色点、深色主题用暖白点，都是 3% 透明度。
-                color: scheme.onSurface.withValues(alpha: 0.03),
-              )
-            : _PaperFiberPainter(
-                shader: shader,
-                ink: scheme.onSurface,
-                pixelRatio: MediaQuery.devicePixelRatioOf(context),
-              ),
-        size: Size.infinite,
-      ),
+      child: !widget.showFiber
+          ? const SizedBox.expand()
+          : CustomPaint(
+              painter: shader == null
+                  ? _PaperPainter(
+                      // 浅色主题用墨色点、深色主题用暖白点，都是 3% 透明度。
+                      color: scheme.onSurface.withValues(alpha: 0.03),
+                    )
+                  : _PaperFiberPainter(
+                      shader: shader,
+                      ink: scheme.onSurface,
+                      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                    ),
+              size: Size.infinite,
+            ),
     );
   }
 }

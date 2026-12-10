@@ -75,7 +75,9 @@ void main() {
     expect(supporting, 14);
 
     final title = styleOf(tester, '外观与列表');
-    final subtitle = styleOf(tester, '浅色 · 字号 135% · 默认排序 最近更新');
+    // 1.9.119：副标题去掉了「默认排序」四个字（135% 下整串塞不进一行，
+    // 尾巴被省略号吃掉）。字号档位没动，这条测试要钉的还是 16 / 14。
+    final subtitle = styleOf(tester, '浅色 · 字号 135% · 最近更新');
     expect(title.fontSize, headline);
     expect(title.fontWeight, isNot(FontWeight.w500));
     expect(subtitle.fontSize, supporting);

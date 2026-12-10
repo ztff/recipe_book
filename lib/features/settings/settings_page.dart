@@ -3,6 +3,7 @@ import '../../platform/material_bridge.dart';
 import '../../core/app_settings.dart';
 import '../../core/backup.dart';
 import '../../core/design_tokens.dart';
+import '../../core/bottom_bar_extent.dart';
 import '../../core/nav_pages.dart';
 import '../../data/db_holder.dart';
 import 'about_settings_page.dart';
@@ -105,11 +106,12 @@ class _SettingsPageState extends State<SettingsPage> {
       appBar: appTabBar(context, title: '设置'),
       body: ScrollShade(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          // 1.9.121：主壳 extendBody 之后，最后一组要能被完整推到胶囊上方。
+          padding: EdgeInsets.fromLTRB(
             AppSpace.page,
             AppSpace.sm,
             AppSpace.page,
-            AppSpace.pageBottom,
+            listBottomClearanceOf(context),
           ),
           children: [
             // 顶部三格：只是数字，不是卡片。
@@ -126,10 +128,15 @@ class _SettingsPageState extends State<SettingsPage> {
             _group(context, '界面', [
               _Entry(
                 '外观与列表',
+                // 1.9.119：副标题原来是「跟随系统 · 字号 135% · 默认排序 最近更新」，
+                // 135% 下这一行 335dp 塞不进 340dp 的位，尾巴被省略号吃掉，
+                // 只剩「…默认排序 最近…」——三个信息点丢了一个半。
+                // 「默认排序」四个字是这三个里最没信息量的（排序的名字本身就
+                // 说明它是排序），去掉它，剩下的读起来是「主题 · 字号 · 排序」。
                 themeLabel +
                     ' · 字号 ' +
                     (s.textScale * 100).round().toString() +
-                    '% · 默认排序 ' +
+                    '% · ' +
                     kSortOptions
                         .firstWhere(
                           (o) => o.$1 == s.defaultSort,
@@ -264,7 +271,8 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
-    return Semantics(      label: e.title + '，' + e.subtitle,
+    return Semantics(
+      label: e.title + '，' + e.subtitle,
       button: true,
       container: true,
       excludeSemantics: true,
