@@ -384,10 +384,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
             color: scheme.error.withValues(alpha: 0.13),
             border: BorderSide(color: scheme.error.withValues(alpha: 0.5)),
             child: AppListTile(
-              leading: Icon(
-                Icons.delete_forever_outlined,
-                color: scheme.error,
-              ),
+              leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
               title: Text(
                 '清空全部数据',
                 style: TextStyle(
@@ -403,7 +400,14 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               semanticLabel: '清空全部数据，不可撤销，图片文件一起删',
             ),
           ),
-          if (_backupNote().isNotEmpty) AppNote(_backupNote()),
+          // 批一 U10：AppNote 默认 top 8、下面跟 SizedBox 12——135% 下这行浅灰
+          // 说明离上面那张红卡只有 8dp、离下面那张卡 12dp，读起来像"粘"在
+          // 红卡上。上下改成 16 / 12，两头都拉开一点。
+          if (_backupNote().isNotEmpty)
+            AppNote(
+              _backupNote(),
+              padding: const EdgeInsets.only(left: 4, top: 16),
+            ),
           const SizedBox(height: 12),
           if (_missingCover.isNotEmpty)
             AppCard(

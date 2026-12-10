@@ -228,16 +228,25 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                     onChanged: (_) => _load(),
                   ),
                 ),
+                // 批一 U03：边距从 12 收到 20、间距 6 收到 8 之后左端对齐了首页，
+                // 但五枚在 130% 下总宽约 1148px（屏 1080），仍然放不下——「自定义」
+                // 一进来就顶在屏幕右缘上，"义"的右半被硬切。横向列表能滚是对的，
+                // 切一半读起来像坏了。渐隐带从默认 40 加宽到 56（148px），
+                // 让最后一枚在滚到位之前先淡出去，读成"还有更多"而不是"被裁掉"。
                 AppEdgeFade(
+                  width: 56,
                   child: SizedBox(
                     height: 44,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      // 批一 U03：原来是 12 / 6，135% 字号下最后一枚离屏幕右缘
+                      // 只剩 4dp、五枚之间只剩 3dp，读起来像一坨。跟首页标签行
+                      // 对齐到 20 / 8——同一套横滑胶囊，两页不该有两套边距。
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
                       children: [
                         for (final f in _filters)
                           Padding(
-                            padding: const EdgeInsets.only(right: 6),
+                            padding: const EdgeInsets.only(right: 8),
                             child: AppChoiceChip(
                               label: Text(f),
                               selected: _filter == f,

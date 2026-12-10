@@ -46,6 +46,11 @@ class _CookSettingsPageState extends State<CookSettingsPage> {
                 AppSwitchTile(
                   leading: const Icon(Icons.volume_up_outlined),
                   title: const Text('计时到点响提示音'),
+                  // 批一 U08：这一行原来只有标题，上面"常亮"和下面"震动""通知"
+                  // 都带一句说明，四行里就它短一截，看着像漏写。补的这句照
+                  // 原生实现写（TimerAlarm.playSound 走 RingtoneManager 的
+                  // TYPE_ALARM + USAGE_ALARM）：响的是闹钟音轨，不是媒体音轨。
+                  subtitle: const Text('跟系统闹钟音量'),
                   value: s.timerSound,
                   onChanged: (v) => _apply(s.copyWith(timerSound: v)),
                 ),

@@ -19,6 +19,12 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 ///    （1.9.75 在调序页踩过同样的坑）。
 /// 2. 数据与备份：行标题写「备份到 Download」，卡片下面那句写
 ///    「下载/recipe_book_backup 有 1 份」——同一屏里同一个目录两种叫法。
+///
+/// ⚠️ 规格变更（批一 U08）：第二行「计时到点响提示音」原来没有说明，四行里
+/// 它最短一截。批一给它补了「跟系统闹钟音量」（照 TimerAlarm.playSound 的实现
+/// 写的：走 TYPE_ALARM / USAGE_ALARM，响的是闹钟音轨）。下面那张表里那一行
+/// 的 subtitle 从 `null` 换成这句，不是把断言改松去迁就实现——原来那个 `null`
+/// 本身就是这条 U08 要修掉的现状。
 void main() {
   late AppDb db;
 
@@ -63,7 +69,7 @@ void main() {
 
     const rows = <(String, String?, IconData)>[
       ('保持屏幕常亮', '做菜时不让屏幕自动熄灭', Icons.screen_lock_portrait_outlined),
-      ('计时到点响提示音', null, Icons.volume_up_outlined),
+      ('计时到点响提示音', '跟系统闹钟音量', Icons.volume_up_outlined),
       ('计时到点震动', '手机端生效', Icons.vibration),
       ('到点系统通知', '切到后台或锁屏也能提醒', Icons.notifications_active_outlined),
     ];

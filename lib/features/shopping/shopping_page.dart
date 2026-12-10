@@ -347,10 +347,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           Text(
                             _planOpen ? '收起' : '展开',
                             style: TextStyle(
-                                fontSize: AppType.caption,
-                                height: 1.3,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              fontSize: AppType.caption,
+                              height: 1.3,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                           Icon(
                             _planOpen ? Icons.expand_less : Icons.expand_more,
@@ -367,10 +367,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: AppType.caption,
-                                height: 1.3,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              fontSize: AppType.caption,
+                              height: 1.3,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                     ],
@@ -400,10 +400,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           Text(
                             d.servings.toString() + ' 人份',
                             style: TextStyle(
-                                fontSize: AppType.caption,
-                                height: 1.3,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              fontSize: AppType.caption,
+                              height: 1.3,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
@@ -512,10 +512,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       '/' +
                       items.length.toString(),
                   style: TextStyle(
-                        fontSize: AppType.caption,
-                        height: 1.3,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    fontSize: AppType.caption,
+                    height: 1.3,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 if (doneAll) ...[
                   const SizedBox(width: 6),
@@ -614,13 +614,24 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   checkedChild: DecoratedBox(
                     decoration: BoxDecoration(
                       color: scheme.onSurface,
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Center(
-                      child: Icon(
-                        Icons.check,
-                        size: 14,
-                        color: scheme.surface,
+                      child: Icon(Icons.check, size: 14, color: scheme.surface),
+                    ),
+                  ),
+                  // 批一 U02：未选中态原来是 M3E 的默认画法——18dp 的方框配
+                  // 2dp 描边、圆角 2。2 在这个尺寸上肉眼就是直角，于是这一颗
+                  // 勾选框成了全站第五档圆角（0），选中态又是自绘的 2，同一样
+                  // 东西勾前勾后两个角。两态统一收到 4：和 AppRadius 里最小那
+                  // 一档（control 12）不是一回事，它是 18dp 见方的小控件，
+                  // 4 是这颗尺寸上能看出"圆"又不至于像胶囊的值。
+                  uncheckedChild: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: scheme.onSurfaceVariant,
+                        width: 2,
                       ),
                     ),
                   ),
@@ -659,9 +670,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       if (leftText != null)
                         Text(
                           leftText,
-                          style: appTypeEmphasized(
-                            M3ETypeRole.labelMedium,
-                          ).copyWith(color: scheme.tertiary),
+                          style: appTypeEmphasized(M3ETypeRole.labelMedium)
+                              .copyWith(color: scheme.tertiary),
                         ),
                     ],
                   ),
