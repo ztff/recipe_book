@@ -284,6 +284,37 @@ A4 步骤结构变差、A6 丢菜名。收紧阈值也甩不掉——抖动来�
 - 耗时：合计 87.5s → 103.8s，平均 4.37s → 5.19s（每张多约 0.8s，补检多跑一次短图识别）
 - `flutter test` 688 条全过
 
+**真机路径验收（1.9.117 已发版后补做）**
+
+压测走的是批量入口，只到识别结束。真实用户路径单独走了一遍
+（全访问模拟器 `recipe_light`，Android 16 / 1080×2400）：
+
+记一道菜 → 右上扫图图标 → 系统选图器选 A5 → 检查配图（截了 2 张）→ 完成 →
+编辑页提示「已识别 8 个步骤、1 张步骤图」→ 保存 → 详情页 8 步全部正确
+
+| 截图 | 说明 |
+| --- | --- |
+| `docs/screenshots/ocr-8steps-editor.png` | 编辑页，提示条「已识别 8 个步骤」 |
+| `docs/screenshots/ocr-8steps-detail.png` | 详情页，编号 1–8 全在，正文一字不差 |
+
+顺带记两个**既有现象**（1.9.116 就一模一样，不是这轮引入的，别当回归看）：
+
+- 说明字段被填成第一步的正文（`description` 字段两版完全相同）
+- 菜名带后缀 `回锅肉美味做法`，`cleanDishName` 没剥掉「美味做法」
+
+**踩过的坑：往模拟器相册塞图不能只 `adb push`**
+
+`adb push` 到 `/sdcard/Pictures/` 会由 FileObserver 生成一条 MediaStore 记录，
+但 `_size` 是 NULL，选图器里那一格画不出来（空白或拿旧缩略图顶替），
+选出来的会是别的图。必须补一次扫描：
+
+```
+adb shell content call --uri content://media/external --method scan_file --arg /storage/emulated/0/Pictures/xxx.png
+```
+
+另外 `adb shell screencap -p /sdcard/sN.png` 会把截图塞进相册网格最前面，
+把要选的那张挤走。截图一律写 `/data/local/tmp/` 再 pull。
+
 
 ### B21 界面压测会点错图：画廊里的 cover16x9.png 抢在样本前面　✅ 已修（1.9.116 工具批）
 
