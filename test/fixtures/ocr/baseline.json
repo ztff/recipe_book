@@ -1,6 +1,6 @@
 {
   "A1-豆包对话-孜然土豆炒牛肉": {
-    "name": null,
+    "name": "孜然土豆炒牛肉",
     "ingredients": 0,
     "steps": 6,
     "fallback": false,
@@ -14,7 +14,7 @@
       "热锅倒油，油热后放入#M",
       "锅中留底油，放入洋葱#M",
       "倒入土豆翻炒混合，再#M",
-      "关火出锅前撒入孜然粒#M"
+      "关火出锅前撒入孜然粒#S"
     ],
     "tipsDigest": null
   },
@@ -95,7 +95,7 @@
     "tipsDigest": null
   },
   "A6-海报-奶香泡菜炒饭": {
-    "name": null,
+    "name": "奶香泡菜炒饭",
     "ingredients": 0,
     "steps": 4,
     "fallback": false,
@@ -144,7 +144,7 @@
     "tipsDigest": null
   },
   "B1-合成-标准长截图": {
-    "name": null,
+    "name": "番茄牛腩汤",
     "ingredients": 4,
     "steps": 6,
     "fallback": false,
@@ -173,7 +173,7 @@
     "tipsDigest": null
   },
   "B2-合成-超长12步": {
-    "name": null,
+    "name": "番茄牛腩汤",
     "ingredients": 4,
     "steps": 12,
     "fallback": false,
@@ -208,7 +208,7 @@
     "tipsDigest": null
   },
   "B3-合成-深色底": {
-    "name": null,
+    "name": "番茄牛腩汤",
     "ingredients": 3,
     "steps": 6,
     "fallback": false,
@@ -235,7 +235,7 @@
     "tipsDigest": null
   },
   "B4-合成-低清480": {
-    "name": null,
+    "name": "番茄牛腩汤",
     "ingredients": 5,
     "steps": 6,
     "fallback": false,
@@ -295,7 +295,7 @@
     "tipsDigest": null
   },
   "B6-合成-两屏拼接": {
-    "name": null,
+    "name": "番茄牛腩汤",
     "ingredients": 4,
     "steps": 12,
     "fallback": false,
@@ -330,7 +330,7 @@
     "tipsDigest": null
   },
   "B7-合成-三屏拼接": {
-    "name": null,
+    "name": "番茄牛腩汤",
     "ingredients": 4,
     "steps": 18,
     "fallback": false,

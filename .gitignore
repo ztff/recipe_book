@@ -67,3 +67,6 @@ dist/
 key.properties
 docs/screenshots/tmp-*.png
 ocr_dump.txt
+
+# 模拟器数据归档、系统备份（二进制，不进仓库）
+系统备份/

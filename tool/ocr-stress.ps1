@@ -107,16 +107,22 @@ function Move-Gallery {
   if ($Restore) {
     $held = (& $Adb shell ls /sdcard/ocr_hold 2>&1) -join "`n"
     foreach ($f in ($held -split "`n")) {
-      if ($f -match '\.png$') {
-        Invoke-Adb @('shell', 'mv', "/sdcard/ocr_hold/$f", '/sdcard/Pictures/') | Out-Null
+      $n = $f.Trim()
+      if ($n -match '\.(png|jpg|jpeg)$') {
+        Invoke-Adb @('shell', 'mv', "/sdcard/ocr_hold/$n", '/sdcard/Pictures/') | Out-Null
       }
     }
     return
   }
+  # adb shell 在 Windows 上回的是 CRLF，按 `n 切完每行尾巴还挂着 \r。
+  # 不 Trim 的话 `\.png$` 一条都匹配不上，图一张也挪不走 —— 选图器第一格
+  # 还是 cover16x9.png 这种旧图，点下去识别的是别的样本的内容（B21 的真因）。
+  # 后缀也放开到 jpg：只认 png 的话，压测之外的图会一直占着第一格。
   $list = (& $Adb shell ls /sdcard/Pictures 2>&1) -join "`n"
   foreach ($f in ($list -split "`n")) {
-    if ($f -match '\.png$' -and $f -notlike 'ocr-*') {
-      Invoke-Adb @('shell', 'mv', "/sdcard/Pictures/$f", '/sdcard/ocr_hold/') | Out-Null
+    $n = $f.Trim()
+    if ($n -match '\.(png|jpg|jpeg)$' -and $n -notlike 'ocr-*') {
+      Invoke-Adb @('shell', 'mv', "/sdcard/Pictures/$n", '/sdcard/ocr_hold/') | Out-Null
     }
   }
 }

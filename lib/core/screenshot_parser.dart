@@ -426,7 +426,38 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
   // 菜名：最上面那几行里的第一行
   final headLimit = ingTop ?? (usable.length > 3 ? usable[3].top : layout.height.toDouble());
   final headLines = usable.where((e) => e.top < headLimit).toList();
-  var name = headLines.isEmpty ? null : headLines.first.text.trim();
+
+  // 1.9.116（B15-4）：头部第一行经常不是菜名。
+  //
+  // A1 对话截图的第一行是发送者残留 `豆包〉`（被 _looksLikeChrome 判掉了），
+  // 真正的菜名 `孜然土豆炒牛肉` 在下面两行，结果整栏是空的 —— 用户得自己敲。
+  // 旧逻辑只试 headLines.first，试不到就留空（1.9.106 的「宁可空着」）。
+  //
+  // 边界收得很紧，宁可漏也不能认错：
+  //   - 只看头部前三行，不往下翻（A3 的真菜名压根不在 OCR 结果里，
+  //     往下翻会捞到 `酒拌匀腌制15分钟` 这种折行尾巴）
+  //   - 至少 4 个字（`牛肉`、`炒鸡蛋` 是折行和栏内小标题，不是菜名）
+  //   - 不含句读（长句和用料清单都带逗号）
+  //   - 不含做法动词（`_stepVerbs` 收的是「拌匀 / 洗净 / 切块」这类，
+  //     折行尾巴几乎必然命中）
+  //   - 还要自己过 cleanDishName 的菜名打分（含烹饪动词或食材字）
+  // 一个都试不出来仍然回退到 headLines.first，交给下面的 _looksLikeChrome 判空。
+  OcrLine? nameLine;
+  for (final line in headLines.take(3)) {
+    final t = line.text.trim();
+    if (t.length < 4 || t.length > 14) continue;
+    if (RegExp(r'[，,。；;、|：:]').hasMatch(t)) continue;
+    if (_looksLikeChrome(t) || _isSectionWord(t)) continue;
+    if (_hasStepVerb(t)) continue;
+    // 必须整行就是菜名，不能是「从一行里挑出一个段」。
+    // 两栏海报被 _mergeRowFragments 并成 `炒鸡蛋 4炒番茄` 时，
+    // cleanDishName 会挑出「炒鸡蛋」——那是栏目标题，不是菜名。
+    if (cleanDishName(t) != t) continue;
+    nameLine = line;
+    break;
+  }
+  final head = nameLine ?? (headLines.isEmpty ? null : headLines.first);
+  var name = head?.text.trim();
   var nameConfident = false;
 
   // 1.9.106：头部第一行经常根本不是菜名。
@@ -546,7 +577,18 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         curGroup = head;
         continue;
       }
-      if (ingredients.isEmpty && _ingredientHeaders.any((h) => t.contains(h))) continue;
+      // 1.9.116：段落小标题不管落在用料区哪个位置，都不是一条用料。
+      //
+      // 这里原来是 `if (ingredients.isEmpty && _ingredientHeaders.any(contains))`，
+      // 只在用料区最前面生效。真机的版面是「主料 / 牛肉 / 原料 / 番茄」这种，
+      // 第二个小标题出现时 `ingredients` 已经非空，`contains` 那道闸直接失效，
+      // 「原料」就掉到下面 628 行被当成食材名收进来。
+      //
+      // 现在换成两道精确判定：整行等于标题词（[_isSectionWord]），
+      // 或者标题词后面紧跟界面按钮文字（[_isIngredientHeaderLine]，
+      // 真机见过「用料  丢进菜篮子」）。都用整行 / 后缀比对，不做裸 `contains`，
+      // 否则「调料包」「材料包」这种真食材会被误伤。
+      if (_isSectionWord(t) || _isIngredientHeaderLine(t)) continue;
 
       // 「名称」和「数量」被识别成两行时，数量行会单独出现。
       // 这一步要排在长度过滤之前，否则只认出「4」的那种行会被当成单字丢掉。
@@ -586,6 +628,8 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       if (t.length < 2) continue;
       final parsed = _parseAmount(t);
       if (parsed != null) {
+        // 1.9.116：「步骤 5 分钟」这种标题带数字的行，别当成名字 + 数量。
+        if (_isSectionWord(parsed.name)) continue;
         final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: parsed.name,
@@ -599,6 +643,8 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
       // 「葱 一段」「五花肉 任意多少」「盐 按口味调料」：数量是文字不是数字
       final cn = _cnAmount.firstMatch(tq);
       if (cn != null && (cn.group(1) ?? '').trim().isNotEmpty) {
+        // 1.9.116：「原料 一大把」这种标题 + 中文数量，同样不是食材。
+        if (_isSectionWord((cn.group(1) ?? '').trim())) continue;
         final split = _splitCnAmount(cn.group(2) ?? '');
         final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
@@ -615,6 +661,9 @@ ScreenRecipe parseScreenRecipe(OcrLayout layout, {IngredientRuleSet? rules}) {
         final nm = (vague.group(1) ?? '').trim();
         // 单个字的名字只在白名单里才收：「脱」认崩的不能当一条用料。
         if (_isSingleCharNoise(nm)) continue;
+        // 1.9.116：「步骤 适量」「原料 少许」是标题带个占位数量，不是食材。
+        // 真机上番茄牛腩汤那条「步骤 —— 数量空 —— 克」就是这一步放进去的。
+        if (_isSectionWord(nm)) continue;
         final p = takePending(ingLines[i].top);
         ingredients.add(ScreenIngredient(
           name: nm,
@@ -850,6 +899,16 @@ bool _isThinStep(String text) {
 /// 1.9.105：真机留档里 B1–B7 六张都把「做法」当成了一条用料（分组还猜成
 /// 「主料」），编辑页上就多出一行「做法 ——」。这类词在菜谱正文里只当分隔用，
 /// 不会有人真的往里放「做法」这两个字当食材。
+/// 1.9.116：补进「原料 / 材料 / 用料清单」这批同义词。
+///
+/// 1.9.115 的实机留档里，番茄牛腩汤的用料表多出一条「步骤 —— 数量空 —— 克」。
+/// 追下去是三个漏洞叠在一起：
+///   1. 段落词表只有「做法 / 步骤 / 用料 / 食材」这一批，而截图里写的是
+///      「原料」「材料」「用料清单」的版面，词表对不上；
+///   2. 第 549 行的跳过条件带 `ingredients.isEmpty`，只在用料区最前面生效，
+///      小标题出现在中段就漏成一条用料；
+///   3. `_parseAmount` / `_cnAmount` / `_vagueAmount` 三条分支压根不过词表，
+///      「步骤 适量」被当成「名字 + 数量」收了进来，下一个「克」再挂上去补单位。
 const _sectionWords = {
   '做法',
   '步骤',
@@ -862,7 +921,71 @@ const _sectionWords = {
   '食材',
   '食材清单',
   '准备材料',
+  '原料',
+  '材料',
+  '用料清单',
+  '用料明细',
+  '所需材料',
+  '食材准备',
+  '主材',
+  '辅材',
+  '佐料',
+  '调味品',
+  '调料表',
+  '配料表',
 };
+
+/// 标题词后面常跟的修饰语（1.9.116）。
+///
+/// 真机留档里的反例：A2 下厨房页脚有「用料换算」，A1 对话页有条「食材预处理」。
+/// 这两行都是「标题词 + 流程词」，整体仍然不是一条用料。
+/// 但「调料包」「材料包」是实打实的食材，所以不能按 `contains` 一刀切，
+/// 只认后接的这几个词。
+const _sectionSuffixes = {
+  '换算',
+  '预处理',
+  '处理',
+  '明细',
+  '清单',
+  '准备',
+  '说明',
+  '表',
+  '步骤',
+  '做法',
+};
+
+/// 整行是不是一个段落 / 分组小标题（1.9.116）。
+///
+/// 和 [_isJunkName] 分开：这里只回答「这行是不是标题词」，不带长度、
+/// 不带中文占比那套过滤。单字用料（「盐」「糖」）走 [_isSingleCharNoise]
+/// 的白名单，不能被 [_isJunkName] 的「少于 2 字算噪声」一并干掉，
+/// 所以「标题词」这个判断要能单独成立。
+///
+/// 三张表合起来看：
+///   - [_sectionWords]：段落标题（做法 / 步骤 / 原料 / 材料 …）
+///   - [_ingredientHeaders]：用料区标题（用料 / 食材 / 配料 / 主料 / 调料 …）
+///   - [kIngredientGroupHeaders]：分组标题（辅料 / 腌料 / 酱汁 …）
+/// 主体按「整行相等」判；另有一条「标题词 + [_sectionSuffixes] 里的流程词」，
+/// 用来说「用料换算」「食材预处理」这种。整行 `contains` 是不行的 ——
+/// 「调料包」会跟着一起被误杀。
+bool _isSectionWord(String text) {
+  final t = text.replaceAll(RegExp(r'[：:（(].*$'), '').trim();
+  if (t.isEmpty) return false;
+  if (_sectionWords.contains(t)) return true;
+  if (_ingredientHeaders.contains(t)) return true;
+  if (kIngredientGroupHeaders.contains(t)) return true;
+  for (final h in _ingredientHeaders) {
+    if (t.length > h.length && t.startsWith(h)) {
+      if (_sectionSuffixes.contains(t.substring(h.length))) return true;
+    }
+  }
+  for (final h in _sectionWords) {
+    if (t.length > h.length && t.startsWith(h)) {
+      if (_sectionSuffixes.contains(t.substring(h.length))) return true;
+    }
+  }
+  return false;
+}
 
 /// 只有数量、没有名字的行。它们单独出现时是上一行的「数量列」掉下来了，
 /// 不是一条新用料；真机上见过「适量」「少许」被当成用料名。
@@ -879,7 +1002,7 @@ const _vagueOnly = {
 bool _isJunkName(String text) {
   final t = text.trim();
   if (t.length < 2) return true;
-  if (_sectionWords.contains(t) || _vagueOnly.contains(t)) return true;
+  if (_isSectionWord(t) || _vagueOnly.contains(t)) return true;
   // 1.9.107：`4片` `3个` `4月` 这种「一位数字 + 至多一个字」的整行，
   // 是用料区右列的数量掉下来了，不是菜名。菜名不会只有一个字
   //（「3杯鸡」三个字符，不在此列）。低清样本里「片」被认成「月」，
@@ -1223,18 +1346,37 @@ const _sectionBannerWords = {
   '摆盘',
 };
 
+/// 菜名里该出现的烹饪动词和食材字。两处用：
+/// `cleanDishName` 打分挑候选、`_crossesWord` 判断截断点会不会劈开一个词。
+const _dishWords = [
+  '炒', '炖', '煮', '蒸', '烧', '焖', '烤', '拌', '炸', '煎', '卤', '熬', '煲', '焗',
+  '汤', '粥', '面', '饭', '饼', '包子', '饺子', '卷', '丝', '片', '丁', '块', '羹',
+  '鸡', '鸭', '牛', '羊', '猪', '鱼', '虾', '蟹', '蛋', '豆腐', '肉', '菜', '叶',
+  '瓜', '椒', '菇', '藕', '茄', '笋', '豆', '萝卜', '土豆', '排骨', '土豆丝',
+];
+
+/// [s] 里有没有词横跨 [pos]：某个多字词起于 pos 之前、止于 pos 之后。
+///
+/// 1.9.116：`cleanDishName` 的截断原来只按「最后一个烹饪动词」切，
+/// `孜然土豆炒牛肉` 的「炒」在第 4 位，往前留一个字切在 3，
+/// 出来是「豆炒牛肉」——「土豆」被劈成两半，比不认菜名更糟。
+bool _crossesWord(String s, int pos) {
+  for (final w in _dishWords) {
+    if (w.length < 2) continue;
+    var i = s.indexOf(w);
+    while (i >= 0) {
+      if (i < pos && pos < i + w.length) return true;
+      i = s.indexOf(w, i + 1);
+    }
+  }
+  return false;
+}
+
 String? cleanDishName(String? raw) {
   if (raw == null) return null;
   var s = raw.trim();
   if (s.isEmpty) return null;
   s = s.replaceAll(RegExp(r'^[\s\d.、]+'), '');
-
-  const dishWords = [
-    '炒', '炖', '煮', '蒸', '烧', '焖', '烤', '拌', '炸', '煎', '卤', '熬', '煲', '焗',
-    '汤', '粥', '面', '饭', '饼', '包子', '饺子', '卷', '丝', '片', '丁', '块', '羹',
-    '鸡', '鸭', '牛', '羊', '猪', '鱼', '虾', '蟹', '蛋', '豆腐', '肉', '菜', '叶',
-    '瓜', '椒', '菇', '藕', '茄', '笋', '豆', '萝卜', '土豆', '排骨', '土豆丝',
-  ];
 
   final segments = s
       .split(RegExp(r'[，,。！!？?；;、|\s]+'))
@@ -1249,7 +1391,7 @@ String? cleanDishName(String? raw) {
     final cleaned = seg.trim();
     if (cleaned.length < 2 || cleaned.length > 12) continue;
     var score = 0;
-    for (final w in dishWords) {
+    for (final w in _dishWords) {
       if (cleaned.contains(w)) score += w.length;
     }
     if (score > bestScore) {
@@ -1266,6 +1408,8 @@ String? cleanDishName(String? raw) {
       final idx = best.indexOf(v);
       if (idx > 2 && best.length - idx <= 8) {
         final start = math.max(0, idx - 1);
+        // 这一刀会不会劈开一个食材词（「土豆」→「豆」）？会就换下一个动词。
+        if (_crossesWord(best, start)) continue;
         final cut = best.substring(start);
         if (cut.length >= 2) return cut;
       }

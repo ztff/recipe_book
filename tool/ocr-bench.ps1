@@ -134,3 +134,11 @@ foreach ($n in $listing) {
   if ($n) { & $Adb pull "/sdcard/Android/data/$Package/files/ocr_raw/$n" (Join-Path $rawOut $n) 2>$null | Out-Null }
 }
 Write-Host ("原始行留档 " + @($listing).Count + " 份 → " + $rawOut)
+
+# 跑完必须把队列清掉（B21）。
+#
+# 留着 queue.txt 的话，下一次**手动**打开 App（做界面验证、跑巡检）会被批量入口
+# 直接接管：界面根本起不来，dump 出来是空的，看上去像「App 崩了」或者「等了 8 秒
+# 没见到『菜谱』」。1.9.98 那次排查就绕在这上面，最后发现是队列没清。
+# done.txt 一起删，免得下一轮轮询误判成「已经跑完」。
+& $Adb shell "rm -f $remote/queue.txt $remote/done.txt" | Out-Null
