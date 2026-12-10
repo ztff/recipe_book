@@ -47,7 +47,10 @@ class RecipeCard extends StatelessWidget {
       child: AppTappable(
         onTap: onTap,
         onLongPress: onLongPress,
-        semanticLabel: recipe.name,
+        // 1.9.114：这里原来传 `semanticLabel: recipe.name`，而卡片里又渲染了
+        // 一遍菜名 → 读屏念成「红烧排骨\n红烧排骨\n70 分钟 · 家常」。
+        // AppTappable 内部是 Semantics(container: true)，不传 label 就会把
+        // 子节点自然合成一句，名字只出现一次，后面的时间/菜系/人份也带上了。
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -169,7 +172,8 @@ class DishPlaceholderCard extends StatelessWidget {
       child: AppTappable(
         onTap: onTap,
         onLongPress: onLongPress,
-        semanticLabel: recipe.name,
+        // 1.9.114：同 RecipeCard——不传 label，让子节点自己合成一句。
+        // 卡里那个「拍一张照片」是独立可点的，留着它自己的语义即可。
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -416,7 +420,8 @@ class RecipeListRow extends StatelessWidget {
         AppTappable(
           onTap: onTap,
           onLongPress: onLongPress,
-          semanticLabel: recipe.name,
+          // 1.9.114：不传 label，子节点合成「红烧排骨 70 分钟 · 家常」；
+          // 行首那枚菜系章的单个首字已由 DishGlyph 自己排掉。
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.md - 2),
             child: Row(
@@ -518,7 +523,7 @@ class RecipeCompactTile extends StatelessWidget {
       child: AppTappable(
         onTap: onTap,
         onLongPress: onLongPress,
-        semanticLabel: recipe.name,
+        // 1.9.114：不传 label，靠子节点合成一句（同 RecipeCard）。
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Row(

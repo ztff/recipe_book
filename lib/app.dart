@@ -1,3 +1,5 @@
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'platform/material_bridge.dart';
@@ -32,6 +34,16 @@ class RecipeApp extends StatelessWidget {
         title: '我的食谱',
         debugShowCheckedModeBanner: false,
         navigatorKey: rootNavigatorKey,
+        // 1.9.114：界面全是中文，但之前没声明 locale，framework 那几句
+        // 自带语义只能落在英文——读屏在弹窗遮罩上念「Dismiss」、在食材抽屉
+        // 的拖手柄上念「Collapsed, Drag handle」，文本选择菜单也是英文。
+        // 只影响 framework 自带的这些串，页面里的中文一个字不动。
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: const [Locale('zh', 'CN')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
         theme: buildTheme(Brightness.light, seed: s.seedColor),
         darkTheme: buildTheme(Brightness.dark, seed: s.seedColor),
         themeMode: s.flutterMode,

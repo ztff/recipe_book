@@ -247,10 +247,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         ),
         actions: [
           AppTextButton(
+            muted: true,
             onPressed: () => Navigator.pop(c, false),
             child: const Text('继续编辑'),
           ),
-          AppTextButton(
+          AppFilledButton(
+            danger: true,
             onPressed: () => Navigator.pop(c, true),
             child: const Text('放弃'),
           ),
@@ -876,7 +878,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 AppTappable(
                   onTap: _coverOptions,
                   borderRadius: BorderRadius.circular(16),
-                  semanticLabel: _imagePath == null ? '加一张成品图' : '换一张成品图',
+                  // 1.9.114：空白态里面那两个 Icon + Text 自己会报语义，
+                  // 再给一层 label 就成了「加一张成品图\n加一张成品图（可选）」，
+                  // 读屏念两遍。有图时块里只有一个 Image，才需要这一句。
+                  semanticLabel: _imagePath == null ? null : '换一张成品图',
                   child: Container(
                     height: 150,
                     decoration: BoxDecoration(

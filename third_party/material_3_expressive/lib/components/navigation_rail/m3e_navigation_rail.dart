@@ -50,8 +50,9 @@ class M3ENavigationRail extends StatefulWidget {
     this.trailing,
     this.trailingAtBottom = true,
     this.background,
-    this.expandTooltip = 'Expand',
-    this.collapseTooltip = 'Collapse',
+    // 1.9.114：默认英文 tooltip 改中文（本项目 vendored，见 VENDORED.md）。
+    this.expandTooltip = '展开',
+    this.collapseTooltip = '收起',
     this.alignment = M3ENavigationRailAlignment.top,
     this.leading,
     this.showDivider = false,

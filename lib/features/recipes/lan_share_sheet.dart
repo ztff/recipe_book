@@ -311,8 +311,12 @@ class LanEmptyBlock extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (canOpen)
+                  // 1.9.114：改中性灰。这颗是"换条路线"的次选，主操作是
+                  // 右边那颗实心的「重新找」；以前它吃焦糖字，一颗红字一颗
+                  // 实心并排，看着像两个并列主按钮。
                   AppTextButton.icon(
                     onPressed: onOpenReceive,
+                    color: scheme.onSurfaceVariant,
                     icon: const Icon(Icons.wifi_tethering, size: 18),
                     label: const Text('去打开接收'),
                   ),

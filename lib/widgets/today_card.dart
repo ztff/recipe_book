@@ -109,7 +109,9 @@ class TodayCard extends StatelessWidget {
         child: AppTappable(
           onTap: onOpen,
           onLongPress: onLongPress,
-          semanticLabel: '今天做 ' + recipe.name,
+          // 1.9.114：原来传 `semanticLabel: '今天做 ' + recipe.name`，卡里又各
+          // 排了一遍「今天做」和菜名 → 读屏念「今天做 葱油拌面 / 今天做 /
+          // 葱油拌面 / 今天做过 · 用了 20 分钟」。不传 label，子节点合成一句。
           child: _PaperBox(
             child: Container(
               color: scheme.surfaceContainerLow,
@@ -188,7 +190,7 @@ class TodayCard extends StatelessWidget {
       child: AppTappable(
         onTap: onOpen,
         onLongPress: onLongPress,
-        semanticLabel: '今天做 ' + recipe.name,
+        // 1.9.114：同上，不传 label，靠子节点合成一句。
         child: _SizeClamp(
           child: Stack(
             fit: StackFit.expand,

@@ -385,7 +385,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         builder: (_) => RecipeDetailPage(recipeId: d.recipeId),
                       ),
                     ),
-                    semanticLabel: d.name,
+                    // 1.9.114：不传 label（原来传 d.name，行里又排了一遍菜名）。
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                       child: Row(

@@ -168,8 +168,17 @@ class _CookModePageState extends State<CookModePage>
                                 ),
                                 child: Text(
                                   g,
-                                  style: Theme.of(c).textTheme.labelLarge
-                                      ?.copyWith(color: scheme.primary),
+                                  // 1.9.114：改回灰字小标题，和详情页同名分组一致。
+                                  // 这里原来是焦糖 labelLarge，一拉抽屉三个橙色
+                                  // 小标题同时出现，和份量 +/- 抢注意力；
+                                  // 详情页 1.8.90 就把分组名压成灰了，两页对不上。
+                                  style: TextStyle(
+                                    fontSize: AppType.label,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w500,
+                                    letterSpacing: 1.2,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                               for (final i in items)
@@ -763,7 +772,9 @@ class _CookModePageState extends State<CookModePage>
           child: AppTappable(
             onTap: toggle,
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            semanticLabel: '计时 ' + _fmt(liveShown),
+            // 1.9.114：以前传 `semanticLabel: '计时 ' + _fmt(...)`，胶囊里又排了
+            // 一遍读数 → 念成「计时 03:00 / 03:00 / 开始计时」。不传 label，
+            // 让「03:00 开始计时」自己合成一句。
             semanticButton: true,
             child: Container(
               height: 48,

@@ -96,10 +96,13 @@ void main() {
     expect(style.color, scheme.onSurfaceVariant);
   });
 
-  testWidgets('选菜页行首标签「按 / 排序」用 onSurfaceVariant', (tester) async {
+  testWidgets('选菜页行首标签「排序」用 onSurfaceVariant', (tester) async {
     await pumpPage(tester, const PickTabPage());
-    final scheme = Theme.of(tester.element(find.text('按'))).colorScheme;
-    expect(tester.widget<Text>(find.text('按')).style!.color, scheme.onSurfaceVariant);
+    // 1.9.114：份量那排的行首标签已去掉（「6 人份」会被顶出屏外），
+    // 这一排不需要标签；只剩排序这排有。
+    expect(find.text('份量'), findsNothing);
+    expect(find.text('按'), findsNothing);
+    final scheme = Theme.of(tester.element(find.text('排序'))).colorScheme;
     expect(
       tester.widget<Text>(find.text('排序')).style!.color,
       scheme.onSurfaceVariant,

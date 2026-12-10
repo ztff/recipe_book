@@ -137,6 +137,7 @@ class AppTappable extends StatelessWidget {
     this.borderRadius,
     this.semanticLabel,
     this.semanticButton = false,
+    this.semanticToggled,
   });
 
   final Widget child;
@@ -150,6 +151,10 @@ class AppTappable extends StatelessWidget {
   /// 卡片这种「整块可点」的容器不要报成按钮，读屏会重复。
   final bool semanticButton;
 
+  /// 选没选中（1.9.114）。筛选胶囊这类"按下去会变成另一个状态"的控件，
+  /// 以前读屏只报得出名字，报不出现在是不是选中——加了这条才有「已开启/已关闭」。
+  final bool? semanticToggled;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -159,6 +164,7 @@ class AppTappable extends StatelessWidget {
       pressedScale: 1,
       semanticLabel: semanticLabel,
       semanticButton: semanticButton,
+      semanticToggled: semanticToggled,
       builder: (context, state) {
         if (state.opacity <= 0) return child;
         return Stack(

@@ -320,9 +320,14 @@ class _PickTabPageState extends State<PickTabPage> {
   /// 现在把说明压成这一排的**行首标签**，把「原份量」也做成一个能点的胶囊：
   /// 当前是什么状态看得见，想回到原份量也不用先点掉再猜。
   ///
-  /// 标签只留一个字「按」，是因为「点选的菜按」加上四枚胶囊在 392dp 上
-  /// 会把「6 人份」推出屏外（实拍里只剩一个「6」半截）。「按 原份量 / 按 2 人份」
-  /// 读起来是同一句话，字数却省下三格，四枚胶囊整整齐齐留在首屏。
+  /// 行首标签整个去掉（1.9.114）。1.9.51 留了一个「按」字给四枚胶囊省宽度，
+  /// 实机上孤零零挂在最左，每轮看界面都要重新确认一次"这不是被截断"；
+  /// 补成「份量」两个字，实测在 392dp 上把「6 人份」顶出屏外（右缘被裁）。
+  ///
+  /// 这一排不需要标签：四枚胶囊里的「原份量 / 2 人份 / 4 人份 / 6 人份」
+  /// 自带单位，本来就是一句话；下面「排序」那排则留着标签——「最近 / 常做 /
+  /// 高分」离开「排序」两个字就看不出是一组什么。省下的宽度正好让
+  /// 四枚胶囊整整齐齐留在首屏。
   ///
   /// 早先全塞在一个 Wrap 里：135% 字号下「6 人份」会被挤到第二行、
   /// 孤零零挂在左边（1.7.44 实拍）；改成定宽 Row 又在 320dp 窄屏下溢出
@@ -335,7 +340,6 @@ class _PickTabPageState extends State<PickTabPage> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
         children: [
-          _barLabel('按', scheme),
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: AppChoiceChip(
@@ -538,7 +542,10 @@ class _PickCard extends StatelessWidget {
       child: AppTappable(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        semanticLabel: recipe.name,
+        // 1.9.114：原来传 `semanticLabel: recipe.name`，卡片里又有一遍菜名，
+        // 读屏念「葱油拌面\n葱油拌面\n20 分钟 · 江浙\n2 人份」。
+        // 不传 label，子节点会合成一句；份量行的两个加减按钮是独立节点，
+        // 不传 label 也不影响它们各自可点。
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

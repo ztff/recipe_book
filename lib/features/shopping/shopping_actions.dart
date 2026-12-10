@@ -44,12 +44,17 @@ Future<void> addRecipeToShopping(BuildContext context, RecipeRow recipe) async {
           (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : ''),
     );
   } else {
+    // 1.9.114：条数按落库之后的算（同名同单位会被并成一行），
+    // 否则提示说 11 条、清单上只有 10 行。
+    final written = mergeSameName(items);
+    final mergedCount = items.length - written.length;
     final kept = appDb.replaceShopping(items, dishes: planDishes);
     _snack(
       context,
       '清单已换成「' + recipe.name + '」：' +
-          items.length.toString() +
+          written.length.toString() +
           ' 条' +
+          (mergedCount > 0 ? '，合并 ' + mergedCount.toString() + ' 条' : '') +
           (kept > 0 ? '，保住了 ' + kept.toString() + ' 条已买' : ''),
     );
   }

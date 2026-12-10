@@ -36,9 +36,15 @@ String? applyPickedDishes(
         ' 条' +
         (r.merged > 0 ? '，合并 ' + r.merged.toString() + ' 条' : '');
   }
+  // 1.9.114：提示里的条数要用**落库之后**的条数。1.9.113 起 replaceShopping
+  // 会按「名称+单位」并同名项，planShopping 出来 11 条、清单上只有 10 行，
+  // 提示条说 11 而底栏说「已买 0/10」，同一页两个数对不上。
+  final written = mergeSameName(items);
+  final mergedCount = items.length - written.length;
   final kept = appDb.replaceShopping(items, dishes: planDishes);
   return '生成 ' +
-      items.length.toString() +
+      written.length.toString() +
       ' 条采购项' +
+      (mergedCount > 0 ? '，合并 ' + mergedCount.toString() + ' 条' : '') +
       (kept > 0 ? '，保住了 ' + kept.toString() + ' 条已买' : '');
 }

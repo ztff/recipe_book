@@ -78,4 +78,8 @@ export 'package:material_ui/material_ui.dart'
         LinearProgressIndicator,
         // ── 图标与颜色 ────────────────────────────────
         Icons,
-        Colors;
+        Colors,
+        // ── 本地化（1.9.114）────────────────────────────
+        // 界面文案是硬编码中文，但 framework 自带的那几句语义串要靠
+        // MaterialLocalizations 换成中文（否则读屏在弹窗遮罩上念「Dismiss」）。
+        GlobalMaterialLocalizations;

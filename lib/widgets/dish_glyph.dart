@@ -79,14 +79,19 @@ class DishGlyph extends StatelessWidget {
         color: hsl.toColor(),
         borderRadius: BorderRadius.circular(AppRadius.control),
       ),
-      child: Text(
-        _initial(name),
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: AppType.title,
-          height: 1,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurface.withValues(alpha: 0.78),
+      // 1.9.114：这枚章只是装饰——首字和后面的菜名是同一个词。
+      // 卡片整块的语义靠子节点合并（去掉卡片自己的 label 之后），
+      // 不排掉的话读屏会先念一个孤零零的「红」，再念「红烧排骨」。
+      child: ExcludeSemantics(
+        child: Text(
+          _initial(name),
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: AppType.title,
+            height: 1,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface.withValues(alpha: 0.78),
+          ),
         ),
       ),
     );

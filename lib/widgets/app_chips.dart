@@ -76,8 +76,11 @@ class AppPill extends StatelessWidget {
       child: AppTappable(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        semanticLabel: label,
+        // 1.9.114：以前这里传 `semanticLabel: label`，胶囊里又排了一遍同样的
+        // 字 → 读屏念「全部\n全部」。去掉 label，让胶囊把里面那行字合成一句；
+        // 选中态改用 toggled 报出来（以前只报名字，听不出选没选中）。
         semanticButton: true,
+        semanticToggled: selected,
         child: pill,
       ),
     );

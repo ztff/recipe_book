@@ -52,12 +52,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('首屏：说明变成行首标签，「原份量」是选中态', (tester) async {
+  testWidgets('首屏：说明没了，份量那排不要再挂行首标签，「原份量」是选中态', (tester) async {
     add('红烧排骨');
 
     await pumpPick(tester);
 
-    expect(find.text('按'), findsOneWidget);
+    // 1.9.114：行首标签整个去掉——「按」像被截断，补成「份量」又会把
+    // 「6 人份」顶出 392dp 的屏外。四枚胶囊自带「人份」，不需要标签。
+    expect(find.text('按'), findsNothing);
+    expect(find.text('份量'), findsNothing);
     expect(selected(tester, '原份量'), isTrue);
     for (final n in [2, 4, 6]) {
       expect(selected(tester, n.toString() + ' 人份'), isFalse);
@@ -75,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected(tester, '4 人份'), isTrue);
     expect(selected(tester, '原份量'), isFalse);
-    expect(find.text('按'), findsOneWidget);
+    expect(find.text('按'), findsNothing);
 
     await tester.tap(find.text('原份量'));
     await tester.pumpAndSettle();
@@ -83,12 +86,15 @@ void main() {
     expect(selected(tester, '4 人份'), isFalse);
   });
 
-  testWidgets('两排胶囊各有行首标签，不再靠一行灰字分开', (tester) async {
+  testWidgets('排序那排留着行首标签，份量那排不挂', (tester) async {
     add('红烧排骨');
 
     await pumpPick(tester);
 
-    expect(find.text('按'), findsOneWidget);
+    // 1.9.114：份量那排自带「人份」，不再挂标签；排序那排离开「排序」
+    // 两个字就看不出是一组什么，标签留着。
+    expect(find.text('按'), findsNothing);
+    expect(find.text('份量'), findsNothing);
     expect(find.text('排序'), findsOneWidget);
     // 排序那排仍是三个
     for (final s in ['最近', '常做', '高分']) {

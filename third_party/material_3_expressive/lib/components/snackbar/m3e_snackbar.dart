@@ -379,7 +379,8 @@ class M3ESnackbar extends StatelessWidget {
       variant: M3EIconButtonVariant.standard,
       visualSize: Size(width, height),
       inflateHitTarget: false,
-      semanticLabel: 'Dismiss',
+      // 1.9.114：英文改中文（本项目 vendored，见 VENDORED.md）。
+      semanticLabel: '关闭',
       decoration: M3EIconButtonDecoration(
         foregroundColor: WidgetStateProperty.all(
           snackTheme.closeIconColor(scheme),

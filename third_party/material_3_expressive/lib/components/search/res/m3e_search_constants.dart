@@ -37,14 +37,15 @@ abstract final class M3ESearchConstants {
   static const double fullScreenBarHeight = 72;
 
   /// dismissBarrierLabel.
-
-  static const String dismissBarrierLabel = 'Dismiss';
+  ///
+  /// 1.9.114：英文改中文（本项目 vendored，见 VENDORED.md）。
+  static const String dismissBarrierLabel = '关闭';
 
   /// clearButtonTooltip.
-  static const String clearButtonTooltip = 'Clear';
+  static const String clearButtonTooltip = '清空';
 
   /// backButtonTooltip.
-  static const String backButtonTooltip = 'Back';
+  static const String backButtonTooltip = '返回';
 }
 
 /// Default screen reader text when suggestions or results change.
