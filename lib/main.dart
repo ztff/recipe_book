@@ -14,6 +14,7 @@ import 'core/ocr_bench.dart';
 import 'core/paths.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
+import 'data/cover_kind_sweep.dart';
 import 'data/db.dart';
 import 'data/db_holder.dart';
 import 'data/lan_payload.dart';
@@ -81,7 +82,9 @@ void _setupLanShare() {
     // 界面还没起来（或已经销毁）：不收。宁可丢一条，也不能绕过用户改数据。
     if (ctx == null || !ctx.mounted) return false;
     final detail = StringBuffer();
-    if (req.ingredientCount > 0) detail.write(req.ingredientCount.toString() + ' 样料');
+    if (req.ingredientCount > 0) {
+      detail.write(req.ingredientCount.toString() + ' 样料');
+    }
     if (req.stepCount > 0) {
       if (detail.isNotEmpty) detail.write(' · ');
       detail.write(req.stepCount.toString() + ' 步');
@@ -143,6 +146,12 @@ Future<void> _backgroundJobs() async {
     if (importingBackup) return;
     final n = await runImageMigration(appDb);
     await _blog('migrate converted=' + n.toString());
+    if (importingBackup) return;
+    // 1.9.126：把"这张封面是不是截图裁的"判一遍存进库（`recipes.cover_kind`）。
+    // 放在图片迁移之后：老方块封面得先转成 16:9，判的才是最终那张图。
+    // 判据要解缩略图，几百道菜一次跑不完，只跑一批，剩下的下次启动接着来。
+    final kinds = await sweepCoverKinds(appDb);
+    await _blog('cover kinds=' + kinds.toString());
     if (importingBackup) return;
     final gone = await runOrphanCleanup(appDb);
     await _blog('orphans removed=' + gone.toString());

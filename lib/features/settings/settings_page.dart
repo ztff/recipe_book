@@ -128,7 +128,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               sliver: SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                  // 1.9.126（U20q）：16 → 4。
+                  //
+                  // 统计三格到「界面」原来是 16 + 组标题自带的 24 上白 + 标签高 + 8
+                  // ≈ 67dp，而组与组之间只有 ≈ 51。第一节凭空多出小半行，
+                  // 浅色下读起来像"统计和界面之间还藏着一条没画出来的分隔"。
+                  // 收到 4 之后两处齐平——三格是页头的一部分，不是独立一段。
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
                   child: Row(
                     children: [
                       _stat(context, '菜谱', _recipeCount),

@@ -365,30 +365,11 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
 
   // 1.9.126：缩略图空位以前是一枚通用的碗图标，三行挑出来全是同一张图，
   // 等于没给识别线索。改成和首页 / 选菜网格同一套首字色卡：菜系色 + 菜名首字。
-  // 46 的方块里字号给 22（色卡在 16:9 大图上是 96，按面积折过来差不多）。
-  Widget _thumbPlaceholder(ColorScheme scheme, RecipeRow r) => Container(
-    color: DishGlyph.fillOf(scheme, r.cuisine),
-    alignment: Alignment.center,
-    child: ExcludeSemantics(
-      child: Text(
-        _initialOf(r.name),
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: AppCoverMark.thumb,
-          height: 1,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurface.withValues(
-            alpha: AppCoverMark.thumbAlphaOf(scheme),
-          ),
-        ),
-      ),
-    ),
+  // 字号跟着这块 46 方块反算（46 × 0.42 ≈ 19），透明度单独一档：面积只有大卡的
+  // 四分之一，同样的 alpha 在这个尺寸上几乎看不见。
+  Widget _thumbPlaceholder(ColorScheme scheme, RecipeRow r) => DishColorCover(
+    name: r.name,
+    cuisine: r.cuisine,
+    markAlpha: AppCoverMark.thumbAlphaOf(scheme),
   );
-
-  /// 菜名首字，和 `DishPlaceholderCard._initial`、选菜网格同一取法。
-  static String _initialOf(String name) {
-    final t = name.trim();
-    if (t.isEmpty) return '·';
-    return String.fromCharCode(t.runes.first);
-  }
 }

@@ -142,13 +142,16 @@ jobs:
       - name: 生成发布说明
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          # 预发布 tag（如 v1.9.126-beta.1）在 CHANGELOG 里没有单独条目，
+          # 去掉 -beta.1 这类后缀，用正式版本号那一段当发布说明。
+          BASE="${VERSION%%-*}"
           {
             echo "## v${VERSION} 更新内容"
             echo
-            if grep -q "^## ${VERSION}$" CHANGELOG.md; then
-              awk -v v="${VERSION}" '/^## /{ if (found) exit; if ($2 == v) { found=1; next } } found' CHANGELOG.md
+            if grep -q "^## ${BASE}$" CHANGELOG.md; then
+              awk -v v="${BASE}" '/^## /{ if (found) exit; if ($2 == v) { found=1; next } } found' CHANGELOG.md
             else
-              echo "（CHANGELOG.md 里没有 ${VERSION} 的条目）"
+              echo "（CHANGELOG.md 里没有 ${BASE} 的条目）"
             fi
             echo
             echo "---"
@@ -162,3 +165,6 @@ jobs:
           files: dist/*
           body_path: release-notes.md
           draft: false
+          # 带连字符的 tag（v1.9.126-beta.1）发预发布，releases/latest 仍是上一个正式版；
+          # 正式 tag（v1.9.126）照旧走稳定发布。
+          prerelease: ${{ contains(github.ref_name, '-') }}

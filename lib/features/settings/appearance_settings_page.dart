@@ -401,6 +401,8 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
               // 一眼看过去同一行出现两次同一个词。值已经在右侧的
               // AppSelectInline 里，副标题只保留"这条管什么"的信息——
               // 而它管的正是这张卡所在的「菜谱列表」，没有再要说的。
+              // 行尾是排序下拉，合并进整行语义就点不到了。
+              keepTrailingSemantics: true,
               trailing: AppSelectInline<String>(
                 value: s.defaultSort,
                 items: kSortOptions,

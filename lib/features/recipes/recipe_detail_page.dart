@@ -32,6 +32,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_floating_action_bar.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/dish_glyph.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/staggered_enter.dart';
 
@@ -209,7 +210,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 delegate: _CoverHeaderDelegate(
                   recipeId: r.id,
                   imagePath: hasImage ? imageFullPath(r.imagePath!) : null,
+                  // 1.9.126：和首页列表卡、选菜网格、今日卡同一条判据——
+                  // 判成"从正文裁出来的"那张不铺图，改画菜系色 + 首字。
+                  coverIsShot: hasImage && r.coverIsShot,
                   title: r.name,
+                  cuisine: r.cuisine,
                   topInset: MediaQuery.paddingOf(context).top,
                   surface: scheme.surface,
                   onSurface: scheme.onSurface,
@@ -227,13 +232,17 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                   // 16:9 反推：392.7dp 宽 → 220.9dp（原来写死 200，比比例矮 9%）。
                   cover: (MediaQuery.sizeOf(context).width / kCoverAspect)
                       .clamp(0.0, 280.0),
-                  onCoverTap: hasImage
+                  // 色卡态没有图可看：那张原图正是"不该当封面"的东西。
+                  onCoverTap: hasImage && !r.coverIsShot
                       ? () => showPhotoViewer(
                           context,
                           imageFullPath(r.imagePath!),
                           caption: r.name,
                         )
                       : null,
+                  // 1.9.126：色卡态的「换一张封面」叠在头图左下角，贴着它
+                  // 要换的那样东西；标题与正文之间不再夹一行按钮。
+                  onFixCover: hasImage && r.coverIsShot ? _fixCover : null,
                   onLightBarChanged: _syncStatusIcons,
                   scroll: _scroll,
                 ),
@@ -275,6 +284,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                           // （1.9.49）。有图就不出现，免得每次开菜谱都多一行。
                           // 1.9.80：颜色从焦糖改墨灰——底下「开始烹饪」才是这屏
                           // 唯一的焦糖，这里只是"顺手补一下"。
+                          //
+                          // 1.9.126：判成"截图裁的"这一类不再走这里。它有一张
+                          // 头图（色卡），「换一张封面」叠在那块色卡上，贴着它
+                          // 要换的东西；夹在大标题和正文之间会把这页开头读断。
                           if (!hasImage) ...[
                             const SizedBox(height: AppSpace.xs),
                             AppTextButton.icon(
@@ -495,7 +508,9 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   _CoverHeaderDelegate({
     required this.recipeId,
     required this.imagePath,
+    required this.coverIsShot,
     required this.title,
+    required this.cuisine,
     required this.topInset,
     required this.surface,
     required this.onSurface,
@@ -509,12 +524,21 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.cover,
     required this.scroll,
     this.onCoverTap,
+    this.onFixCover,
     this.onLightBarChanged,
   });
 
   final int recipeId;
   final String? imagePath;
+
+  /// 1.9.126：这张封面是"从正文/整屏截图裁出来的"。true 时头图不铺图，
+  /// 改画 `DishColorCover`（菜系色 + 首字），和列表卡、选菜网格、今日卡同一个样子。
+  final bool coverIsShot;
+
   final String title;
+
+  /// 色卡上那颗首字按菜系取色用。
+  final String cuisine;
   final double topInset;
   final Color surface;
   final Color onSurface;
@@ -539,6 +563,10 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   final VoidCallback? onCoverTap;
 
+  /// 色卡态头图左下角那枚「换一张封面」（1.9.126）。只有色卡态给，
+  /// 没图的那类仍在标题下面用「补一张封面」，照片态不给。
+  final VoidCallback? onFixCover;
+
   /// 1.9.60：页面滚动位置。没有封面时用它决定顶栏标题什么时候淡进来。
   final ValueListenable<double> scroll;
 
@@ -558,7 +586,8 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   /// 只在按钮外面垫，不加进 AppIconButton：这个圆底只属于"压在图上"这一种
   /// 场景，列表卡、顶栏那些地方不需要。
   Widget _scrimmed(Widget child, double t) {
-    if (t >= 0.99) return child;
+    // 色卡态不垫：淡色卡上压一圈 34% 墨只会得到四个灰饼，图标换成墨色就够了。
+    if (coverIsShot || t >= 0.99) return child;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -591,39 +620,61 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     final double range = maxExtent - minExtent;
     final double t = range <= 0 ? 1.0 : (shrinkOffset / range).clamp(0.0, 1.0);
+    // 1.9.126：「换一张封面」比整块头图先走。它只是贴在色块上的一个动作，
+    // 跟着蒙版一路淡到 t=1 才没，回滚到顶时像被人突然按亮——一个开关。
+    // 给它自己一条更早的曲线：t 过 0.12 开始退，0.62 之前退干净，剩下的行程里
+    // 只有色块和蒙版在动。反向滚回时是慢慢浮出来，不是弹出来。
+    final double fixFade = ((t - 0.12) / 0.5).clamp(0.0, 1.0);
     // 半收起是个分界：之前白字压在图上（状态栏也用白图标），之后实底。
-    onLightBarChanged?.call(imagePath != null && t < 0.5);
+    // 1.9.126：色卡态底下是菜系淡色，白图标会化掉，从一开始就该用墨色。
+    // 1.9.126 实测：这个分界原来取 0.5，是个"几何中点"，不是对比度安全点——
+    // t=0.5 时玻璃只压了 36% 的面色（`0.72 * t`），底下还是深色照片，
+    // 墨色图标压上去几乎看不见（形成 `1.9.126-statustint\p50.png` 那张）。
+    // 推到 0.78：那时玻璃已过 0.56，照片只剩一条残影，墨色才立得住；
+    // 0.5–0.78 这段继续用白图标，它底下有顶部压暗（0.58→0.26）托着，比裸墨稳。
+    onLightBarChanged?.call(imagePath != null && !coverIsShot && t < 0.78);
     // 展开时（t=0）压在图上，用白字；收起后回到正常的前景色。
-    final Color titleColor = Color.lerp(const Color(0xFFFFFFFF), onSurface, t)!;
-    final Color iconColor = Color.lerp(
-      const Color(0xFFFFFFFF),
-      onSurfaceVariant,
-      t,
-    )!;
+    // 色卡态压的是淡色，起点直接就是墨色，不跟着 t 走。
+    final Color baseTitle = coverIsShot ? onSurface : const Color(0xFFFFFFFF);
+    final Color baseIcon = coverIsShot
+        ? onSurfaceVariant
+        : const Color(0xFFFFFFFF);
+    final Color titleColor = Color.lerp(baseTitle, onSurface, t)!;
+    final Color iconColor = Color.lerp(baseIcon, onSurfaceVariant, t)!;
     return Stack(
       fit: StackFit.expand,
       children: [
         if (imagePath != null)
-          GestureDetector(
-            onTap: onCoverTap,
-            // 1.8.3：和列表卡缩略图同一个 tag，点进来时这张图从 84×84 长成
-            // 通栏封面。tag 里带菜谱 id，同名菜不会抢同一个 Hero。
-            child: Hero(
-              tag: AppMotion.coverTag(recipeId),
-              child: Image.file(
-                File(imagePath!),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => ColoredBox(color: placeholder),
+          // 判成截图的那张不给铺：铺开是一整屏糊字，比列表里的小卡更难看。
+          if (coverIsShot)
+            DishColorCover(
+              key: const ValueKey('detail-cover-glyph'),
+              name: title,
+              cuisine: cuisine,
+            )
+          else
+            GestureDetector(
+              onTap: onCoverTap,
+              // 1.8.3：和列表卡缩略图同一个 tag，点进来时这张图从 84×84 长成
+              // 通栏封面。tag 里带菜谱 id，同名菜不会抢同一个 Hero。
+              // 色卡态不包 Hero：列表那边色卡也没有 tag，两头对不上会直接抛。
+              child: Hero(
+                tag: AppMotion.coverTag(recipeId),
+                child: Image.file(
+                  File(imagePath!),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => ColoredBox(color: placeholder),
+                ),
               ),
-            ),
-          )
+            )
         else
           ColoredBox(color: surface),
         // 1.8.95：封面上的两处光。都不新增元素，只改这张图的"材质"——
         // 1) 进光：左上到右下的暖白，照片不再像贴在图框里，像有窗光斜进来；
         // 2) 暗角：四角压暗，视线收回菜上。
         // 收起进度 t 越高，封面正滑到玻璃底下，两处光跟着淡出，不给玻璃添脏。
-        if (imagePath != null && t < 1)
+        // 色卡不参与：它是一块平色，加光只会变成"这里有一片没铺匀"。
+        if (imagePath != null && !coverIsShot && t < 1)
           Positioned.fill(
             child: IgnorePointer(
               child: Stack(
@@ -705,7 +756,8 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
         // 图上的压暗渐变，只为保证白字看得清。
         // 1.8.4：从两段改成三段——顶栏正下方那段不再立刻淡到 0，
         // 浅色封面（比如白瓷盘）上白标题的对比度才稳。
-        if (imagePath != null && t < 1)
+        // 色卡态不叠：底下是菜系淡色，压一层黑只会把它压成脏灰。
+        if (imagePath != null && !coverIsShot && t < 1)
           Positioned(
             top: 0,
             left: 0,
@@ -744,6 +796,59 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           ),
+        // 1.9.126：色卡态唯一能对它做的事——换一张。贴着色块左下角，
+        // 不占"标题与正文之间"那一行（那一行会把"名字 → 这道菜是什么"读断）。
+        // 它退场比蒙版早（fixFade）：淡出时顺带上让 6dp，跟着头图一起"收走"，
+        // 而不是在 t=0.99 那一下凭空消失。
+        if (coverIsShot && onFixCover != null && fixFade < 1)
+          Positioned(
+            left: AppSpace.lg,
+            bottom: AppSpace.lg + 6 * fixFade,
+            child: IgnorePointer(
+              ignoring: fixFade > 0.01,
+              child: Opacity(
+                opacity: 1 - fixFade,
+                child: AppTappable(
+                  onTap: onFixCover,
+                  // 不传 semanticLabel：M3ETappable 的 label 是合并而不是替换，
+                  // 传了会把「换一张封面」读成两遍（U21b 踩过）。
+                  child: Container(
+                    key: const ValueKey('detail-cover-fix'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md,
+                      vertical: AppSpace.sm + 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: surface.withValues(alpha: 0.78),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: outlineVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_photo_alternate_outlined,
+                          size: 16,
+                          color: onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '换一张封面',
+                          style: TextStyle(
+                            fontSize: AppType.caption,
+                            height: 1.2,
+                            color: onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Positioned(
           top: 0,
           left: 0,
@@ -764,7 +869,11 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: imagePath == null
+                  // 1.9.126：色卡态也走"滚出去再补名字"，和无图那套同一处。
+                  // 只有照片态才常显——那时候顶栏标题是压在图上的一部分版式；
+                  // 色卡是一块平色，首屏正下方就是同一句话的大标题，两行隔着
+                  // 8dp 各写一遍名字，读起来像页面在自我介绍两次。
+                  child: imagePath == null || coverIsShot
                       ? ValueListenableBuilder<double>(
                           valueListenable: scroll,
                           builder: (_, offset, _) {
@@ -830,7 +939,10 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant _CoverHeaderDelegate old) =>
       old.recipeId != recipeId ||
       old.imagePath != imagePath ||
+      old.coverIsShot != coverIsShot ||
       old.title != title ||
+      old.cuisine != cuisine ||
+      old.onFixCover != onFixCover ||
       old.topInset != topInset ||
       old.surface != surface ||
       old.onSurface != onSurface ||

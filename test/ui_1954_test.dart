@@ -9,6 +9,7 @@ import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/features/settings/cover_check_page.dart';
 import 'package:recipe_book/main.dart' as app;
 import 'package:recipe_book/platform/material_bridge.dart';
+import 'package:recipe_book/widgets/app_buttons.dart';
 
 /// 1.9.54：封面体检把"图在、但是截图"的菜挑出来。
 ///
@@ -241,13 +242,49 @@ void main() {
       // 原来第一段「这几张封面看着是手机截图。」第二段讲 16:9 裁切与状态栏，
       // 三行在解释成因、只有最后半句讲怎么做。现在合成一句：几张 + 为什么 + 点哪。
       expect(find.textContaining('张封面是整屏截图'), findsOneWidget);
-      expect(find.textContaining('16:9'), findsOneWidget);
+      // ⚠️ 规格变更（1.9.126 · U20r）：页尾补了一张「什么样的封面会被挑出来」，
+      // 第三条判据里也出现了「16:9」，所以这一句从 1 处变成 2 处。
+      // 头部的说明仍然是那一句（下面第一行断言），新增的是规则卡。
+      expect(find.textContaining('16:9'), findsNWidgets(2));
+      expect(find.text('什么样的封面会被挑出来'), findsOneWidget);
       expect(find.textContaining('换一张'), findsWidgets);
+    });
+
+    // 1.9.126 · U21b：这条批量出口原来是挂在说明底下的一行橙色裸字，
+    // 没有下划线也没有箭头，AppTextButton 的行内内距还让它比正文右移一截，
+    // 位置又夹在"凭什么挑出来"和名单之间把那一句读断了。现在挪到页尾，
+    // 做成一行整块可点的卡：箭头 + 副标题写清后果。
+    testWidgets('「都不用图」是页尾一行可点的卡，不再挂在说明底下', (tester) async {
+      final r = add('a番茄牛腩汤', 'shot.jpg');
+
+      await pumpPage(tester, CoverScanResult(checked: 1, suspects: [r]));
+
+      // 还是文字按钮就说明挪回去了一半。
+      expect(
+        find.ancestor(
+          of: find.text('都不用图，换成色卡'),
+          matching: find.byType(AppTextButton),
+        ),
+        findsNothing,
+      );
+
+      final row = find.byKey(const ValueKey('drop-all-covers'));
+      expect(row, findsOneWidget);
+      // 副标题把后果和数量写上，不然这一行只说"换成色卡"，看不出是清空。
+      expect(find.text('清掉这 1 张，回落到菜名首字的色卡'), findsOneWidget);
+      // 排在名单和规则卡之后：既离开说明那一句，也离行尾的「换一张」够远。
+      expect(
+        tester.getTopLeft(row).dy,
+        greaterThan(tester.getTopLeft(find.text('换一张')).dy),
+      );
+      expect(
+        tester.getTopLeft(row).dy,
+        greaterThan(tester.getTopLeft(find.text('什么样的封面会被挑出来')).dy),
+      );
     });
 
     testWidgets('没有可疑的：检查过几张要说清楚', (tester) async {
       await pumpPage(tester, const CoverScanResult(checked: 5, suspects: []));
-
       expect(find.text('封面都挺像照片'), findsOneWidget);
       expect(find.text('看过的 5 张里没有一张像截图'), findsOneWidget);
       expect(find.text('换一张'), findsNothing);

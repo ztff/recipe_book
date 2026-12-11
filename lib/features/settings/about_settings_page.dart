@@ -1,11 +1,14 @@
 import '../../platform/material_bridge.dart';
+
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/design_tokens.dart';
 import '../../core/paths.dart';
 import '../../core/update_checker.dart';
 import '../../data/db_holder.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';
 
@@ -19,11 +22,15 @@ class AboutSettingsPage extends StatefulWidget {
 
 class _AboutSettingsPageState extends State<AboutSettingsPage> {
   String _version = '';
+  int _recipes = 0;
+  int _images = 0;
+  int _cooks = 0;
 
   @override
   void initState() {
     super.initState();
     _loadVersion();
+    _loadCounts();
   }
 
   Future<void> _loadVersion() async {
@@ -33,6 +40,31 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
     } catch (_) {
       // 读不到版本号不影响其他功能
     }
+  }
+
+  /// 「这台设备」那行的数（1.9.126 · U20r）。
+  ///
+  /// 口径和设置主页三格一致：菜谱 = 库里的行数、图片 = 被引用的张数、
+  /// 记录 = cookCount 之和。**不是**目录里的文件数——备份只打包被引用的，
+  /// 两个数字对不上比不显示更糟（设置页 1.8.x 踩过）。
+  void _loadCounts() {
+    var recipes = 0;
+    var images = 0;
+    var cooks = 0;
+    try {
+      final rows = appDb.allRecipes();
+      recipes = rows.length;
+      cooks = rows.fold<int>(0, (s, r) => s + r.cookCount);
+      images = appDb.referencedImages().length;
+    } catch (_) {
+      // 导入备份会短暂关连接，拿不到就当 0，不在这里报错
+    }
+    if (!mounted) return;
+    setState(() {
+      _recipes = recipes;
+      _images = images;
+      _cooks = cooks;
+    });
   }
 
   /// 应用自己不发网络请求：只是把发布页交给系统浏览器。
@@ -46,18 +78,40 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
     }
   }
 
+  /// 第三方包的开源许可。
+  ///
+  /// `LicenseRegistry` 的内容由 pub 在构建时注入（每个依赖的 LICENSE 文件），
+  /// 所以这一页里列的是真实的包名与条款，不是我们手抄的一份清单。
+  void _openLicenses() {
+    showLicensePage(
+      context: context,
+      applicationName: '我的食谱',
+      applicationVersion: _version.isEmpty ? null : 'v' + _version,
+      applicationLegalese: 'MIT License',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final sub = TextStyle(color: scheme.onSurfaceVariant, height: 1.45);
     return Scaffold(
       appBar: appTopBar(context, title: '关于'),
+      // 1.9.126（U20r）：原来一整张卡到 1/3 处就结束，下面 1400px 全是纸。
+      // 长内容不是硬凑出来的——拆成两张（版本 / 数据位置），每张只讲一件事，
+      // 顺带把"这台设备现在有多少东西"和"开源许可在哪看"补上。
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.page,
+          AppSpace.sm,
+          AppSpace.page,
+          AppSpace.xxl,
+        ),
         children: [
           AppCard(
             color: scheme.surfaceContainerLow,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -71,6 +125,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                       ),
                       AppTextButton(
                         onPressed: _openRelease,
+                        height: 36,
                         child: const Text('获取更新'),
                       ),
                     ],
@@ -79,14 +134,56 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                   Text(
                     '完全离线：不联网、无账号、无上传。所有菜谱、照片与记录都只保存在这台设备上。'
                     '「获取更新」只是交给浏览器打开发布页，应用自己不联网。',
-                    style: TextStyle(color: scheme.onSurfaceVariant, height: 1.45),
+                    style: sub,
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    '本项目代码由 AI 辅助编写，以 MIT 协议开源。',
-                    style: TextStyle(color: scheme.onSurfaceVariant, height: 1.45),
+                  Text('本项目代码由 AI 辅助编写，以 MIT 协议开源。', style: sub),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    // 不用 AppTextButton：M3E 按钮自带十几 dp 的行内左内距，
+                    // 摆在这一列正文下面会整体右移，左边界和上面两段字对不上
+                    // （实测差 42px）。这一行只是"再往里看一层"的入口，
+                    // 一个可点的文字 + 墨色就够，也不必占强调色配额。
+                    child: AppTappable(
+                      onTap: _openLicenses,
+                      borderRadius: BorderRadius.circular(8),
+                      semanticLabel: '查看开源许可',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          '查看开源许可',
+                          style: TextStyle(
+                            fontSize: AppType.caption,
+                            height: 1.4,
+                            color: scheme.onSurface,
+                            decoration: TextDecoration.underline,
+                            decorationColor: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          AppCard(
+            color: scheme.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '数据位置',
+                    style: TextStyle(
+                      fontSize: AppType.label,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   _PathBlock(
                     label: '数据库',
                     path: appDb.dbFilePath ?? '内存库',
@@ -97,6 +194,25 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                     label: '图片目录',
                     path: appImageDir.path,
                     scheme: scheme,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  // 一条发丝线把"文件在哪"和"里面有多少"分开：两件事阅读时
+                  // 不需要来回比，但放在同一张卡里能省一次上下滚动。
+                  Container(height: 1, color: scheme.outlineVariant),
+                  const SizedBox(height: AppSpace.md),
+                  Text(
+                    '这台设备：' +
+                        _recipes.toString() +
+                        ' 道菜 · ' +
+                        _images.toString() +
+                        ' 张图 · ' +
+                        _cooks.toString() +
+                        ' 次做菜记录',
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      height: 1.45,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -152,10 +268,8 @@ class _PathBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: scheme.onSurfaceVariant,
-          height: 1.45,
-        );
+    final style = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: scheme.onSurfaceVariant, height: 1.45);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

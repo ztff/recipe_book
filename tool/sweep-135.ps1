@@ -12,7 +12,10 @@ param(
   # 图库还没准备好时，用这个开关跳过裁切页 / 检查配图两页（其余页照拍）
   [switch]$SkipCropPages,
   # 0 = 一口气拍全（1.9.82 及以前的行为）；1–4 = 只拍一段，见下面的说明
-  [int]$Stage = 0
+  [int]$Stage = 0,
+  # 开拍前把主题固定成「葱油橙 + 不跟随壁纸取色」（1.9.126 · U20z 之后才能自动做，
+  # 见 docs/135-check.md §前提 4）
+  [switch]$Seed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -350,6 +353,59 @@ function Reset-App {
 
 # ---------- 开拍 ----------
 
+# 1.9.126 · U20z：把主题固定成「葱油橙 + 不跟随壁纸取色」。
+#
+# 这一步以前只能人工点：外观页十几行开关在 dump 里被合并成整页一条
+# content-desc，脚本既定位不到「跟随壁纸取色」那一行；动态取色开着时色点的
+# onTap 又是直接 return 的，点上去毫无反应。
+# 1.9.126 把列表行与开关行的语义拆开之后，开关行是一个独立的
+# android.widget.Switch 节点，desc 以「跟随壁纸取色」开头，`checked` 属性能
+# 直接读出现状 —— 于是这一整步可以交给脚本。
+function Get-NodeByDescPrefix {
+  param([string]$Xml, [string]$Prefix)
+  foreach ($m in [regex]::Matches($Xml, '<node[^>]*?>')) {
+    $node = $m.Value
+    $desc = [regex]::Match($node, 'content-desc="([^"]*)"').Groups[1].Value
+    if ($desc -eq '') { continue }
+    if (($desc -split '&#10;')[0].StartsWith($Prefix)) { return $node }
+  }
+  return $null
+}
+
+function Set-NeutralTheme {
+  Tap-Desc '设置'
+  Wait-Desc -Prefix '外观与列表' | Out-Null
+  Tap-Desc '外观与列表'
+  Wait-Desc -Prefix '跟随系统' | Out-Null
+
+  $xml = Get-UiXml
+  $node = Get-NodeByDescPrefix -Xml $xml -Prefix '跟随壁纸取色'
+  if ($null -eq $node) {
+    throw ('外观页没找到「跟随壁纸取色」这一行，当前屏幕：' + ((Get-DescList $xml) -join ' / '))
+  }
+  $checked = [regex]::Match($node, 'checked="(true|false)"').Groups[1].Value
+  if ($checked -eq 'true') {
+    $b = [regex]::Match($node, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+    # 整行不响应手指（只有开关本体响应），所以点行尾那 70dp，不点行心。
+    $tx = [int]$b.Groups[3].Value - 70
+    $ty = [int](([int]$b.Groups[2].Value + [int]$b.Groups[4].Value) / 2)
+    Invoke-Adb @('shell', 'input', 'tap', "$tx", "$ty") | Out-Null
+    Start-Sleep -Milliseconds 1200
+    $xml = Get-UiXml
+    $node = Get-NodeByDescPrefix -Xml $xml -Prefix '跟随壁纸取色'
+    $checked = [regex]::Match($node, 'checked="(true|false)"').Groups[1].Value
+    if ($checked -ne 'false') { throw '点了行尾开关，动态取色还是开着的' }
+  }
+
+  # 动态取色关掉之后色点才响应（开着时 onTap 直接 return）。
+  Tap-Desc '葱油橙'
+  Start-Sleep -Milliseconds 800
+
+  Back-To '外观与列表'
+  Tap-Desc '菜谱'
+  Wait-Desc -Prefix '我的食谱' | Out-Null
+}
+
 # 1.9.83：这台模拟器（swiftshader）连续拍八九页就会把整个 qemu 带崩——adb 从
 # device offline 到进程直接消失都见过，重开一次就好。所以巡检拆成五段，每段单独
 # 起 App、拍完就退；每段都不会撑到崩溃那个时长。-Stage 0 仍是"一口气全拍"。
@@ -427,6 +483,7 @@ $runAll = ($Stage -eq 0)
 # ---------- 第 1 段：设置九页 ----------
 if ($runAll -or $Stage -eq 1) {
   Start-App
+  if ($Seed) { Set-NeutralTheme }
   Add-Shot '00-首页' '首页'
 
   Tap-Desc '设置'

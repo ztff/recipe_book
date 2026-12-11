@@ -15,13 +15,28 @@
 ## 前提
 
 1. 模拟器已起（AVD `medium_phone`），并且已装好要验的那个包
-2. App 已设成**深色 + 字号 135%**（`设置 → 外观与列表`）。脚本读不到应用内设置，
-   这两项要自己确认；同一台模拟器装过一次就会保留
+2. App 已设成**浅色 + 字号 135%**（`设置 → 外观与列表`）。脚本读不到应用内设置，
+   这两项要自己确认；同一台模拟器装过一次就会保留。深色那档另跑一次（`-Seed`
+   只管主题色，不碰浅色/深色）。
 3. `adb` 在默认路径 `D:\toolchains\android-sdk\platform-tools\adb.exe`
    （换路径用 `-Adb` 指定）
+4. **主题色要固定成手选的一支**（1.9.126 起补）。动态取色开着时，强调色跟着
+   模拟器壁纸变——这批巡检里「继续加菜」「获取更新」被读成"暖纸里唯一的冷色"，
+   查下来那支蓝就是壁纸给的 `#496BC6`（相对亮度正好 0.160，等于强调色目标值），
+   不是 M3E 默认色板。
+   做法：`设置 → 外观与列表 → 关掉「跟随壁纸取色」→ 点「葱油橙」`。
+   1.9.126 · U20z 之后这一步可以交给脚本：加 `-Seed` 会在开拍前自己走过去关掉、
+   点葱油橙、退回首页。能自动的原因是那批把 `AppSwitchTile` 的语义拆开了——现在
+   开关行是独立的 `android.widget.Switch` 节点，`content-desc` 以「跟随壁纸取色」
+   开头，`checked` 属性直接读出开/关。
+   （这次拆之前，这两行在 dump 里被合并成整页一条 content-desc，脚本只能人工点。）
 
 ```powershell
-pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1
+# 全量：先 seed 主题，再一口气拍十九页
+pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1 -Seed
+
+# 分段：-Seed 只在 Stage 0 / 1 开头执行，所以先跑一次第 1 段
+pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1 -Stage 1 -Seed
 ```
 
 输出：

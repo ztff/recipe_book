@@ -42,6 +42,30 @@ class RecipeCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final hasImage = hasCoverImage(recipe.imagePath);
     final chip = _chipOf(recipe);
+    // 1.9.126：封面有三种命——有图、判成"截图裁的"、没图。
+    //
+    // 截图那条不铺图，改画菜系色 + 首字（和首页第一张没图的菜同一套色）。
+    // 那张图裁成 16:9 只剩中间一条，缩到卡片大小就是几行糊字，比一块安静的
+    // 颜色更脏，也认不出是哪道菜。
+    //
+    // 特意**不包 Hero**：Hero 要两边都有才飞得起来，详情页那边还是那张图，
+    // 色卡飞过去落地变成糊图，比不做转场更怪。代价是这张卡点开退回普通 push。
+    final cover = !hasImage
+        ? _placeholder(scheme)
+        : recipe.coverIsShot
+        ? DishColorCover(
+            name: recipe.name,
+            cuisine: recipe.cuisine,
+          )
+        // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
+        : Hero(
+            tag: AppMotion.coverTag(recipe.id),
+            child: Image.file(
+              imageFile(recipe.imagePath!),
+              fit: BoxFit.cover,
+              errorBuilder: (c, e, s) => _placeholder(scheme),
+            ),
+          );
     return AppCard(
       clipBehavior: Clip.antiAlias,
       child: AppTappable(
@@ -56,20 +80,7 @@ class RecipeCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                AspectRatio(
-                  aspectRatio: kCoverAspect,
-                  child: hasImage
-                      // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
-                      ? Hero(
-                          tag: AppMotion.coverTag(recipe.id),
-                          child: Image.file(
-                            imageFile(recipe.imagePath!),
-                            fit: BoxFit.cover,
-                            errorBuilder: (c, e, s) => _placeholder(scheme),
-                          ),
-                        )
-                      : _placeholder(scheme),
-                ),
+                AspectRatio(aspectRatio: kCoverAspect, child: cover),
                 // 1.9.45：胶囊从"文字区第三行"挪到封面右上角当角标。
                 // 原来有没有胶囊会让卡高差 20dp，两句话一样的卡片并排却参差；
                 // 挪到图上之后卡高恒定，照片区也终于有了一点"信息"而不是纯背景。
@@ -199,27 +210,12 @@ class DishPlaceholderCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Container(
-                        color: DishGlyph.fillOf(scheme, recipe.cuisine),
-                        alignment: Alignment.center,
-                        // 水印不是信息：首字在行首那枚章里已经有了，这里只当纹理。
-                        // 所以对它 EXCLUDE，读屏不会把菜名读两遍。
-                        child: ExcludeSemantics(
-                          child: Text(
-                            _initial(recipe.name),
-                            maxLines: 1,
-                            style: TextStyle(
-                              // 首字水印不属字阶：它是一片纹理，尺寸跟着卡片
-                              // 高度走（96 号在这里大约填满封面），不随字号档位变。
-                              fontSize: AppCoverMark.card,
-                              height: 1,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurface.withValues(
-                                alpha: AppCoverMark.alphaOf(scheme),
-                              ),
-                            ),
-                          ),
-                        ),
+                      // 1.9.126：这块"没图"的色卡和"判成截图"的色卡本来各画一遍，
+                      // 字号一个 96、一个 96——碰巧一样才没露馅。收进 `DishColorCover`
+                      // 之后字号由这块的高度反算，两条路径永远同一个比例。
+                      DishColorCover(
+                        name: recipe.name,
+                        cuisine: recipe.cuisine,
                       ),
                       if (chip != null)
                         Positioned(
@@ -306,13 +302,6 @@ class DishPlaceholderCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// 菜名首字，和 [DishGlyph] 取法一致（按 runes，不切半个字）。
-  static String _initial(String name) {
-    final t = name.trim();
-    if (t.isEmpty) return '·';
-    return String.fromCharCode(t.runes.first);
   }
 }
 

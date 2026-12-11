@@ -35,6 +35,7 @@ class RecipeRow {
     required this.createdAt,
     required this.updatedAt,
     this.kind = '',
+    this.coverKind,
   });
 
   final int id;
@@ -60,6 +61,20 @@ class RecipeRow {
   /// 手动选的荤/素/主食（DishKind 的 name）。空串表示没选过，
   /// 让 dish_kind 按菜名/用料自动判。
   final String kind;
+
+  /// 这张封面是什么（1.9.126）。`photo` = 照片，`shot` = 从整屏截图裁出来的，
+  /// null = 还没判过。
+  ///
+  /// 为什么入库而不是在卡片里判：判据要读文件、解一张 64 宽缩略图。列表一帧要
+  /// build 四张卡，放进去就是滚动掉帧；而且判完再切会让卡片"先糊一下再变色"。
+  /// 存成列之后渲染路径只读一个字符串，零成本，也没有闪。
+  final String? coverKind;
+
+  /// 这张封面是不是截图裁的——是的话不铺图，直接画菜系色卡。
+  ///
+  /// 没判过（null）一律当不是：宁可先照旧铺图，也不给一张正常照片平白变成
+  /// 一块色。后台扫完会把结论写回来，下一次刷新就正了。
+  bool get coverIsShot => coverKind == 'shot';
 
   /// 有没有一张**读得出来**的封面（1.9.99）。
   ///
@@ -108,6 +123,7 @@ class RecipeRow {
     createdAt: _dt(r['created_at']) ?? DateTime.now(),
     updatedAt: _dt(r['updated_at']) ?? DateTime.now(),
     kind: (r['kind'] as String?) ?? '',
+    coverKind: r['cover_kind'] as String?,
   );
 }
 
@@ -400,7 +416,10 @@ class StatsSummary {
 ///     老库要按这条规则把所有菜名重算一遍，否则搜全拼还是空。
 /// 3 = 1.9.113 给 `shopping_items` 加 `note`：同名不同单位（食用油 60 毫升 +
 ///     3 汤匙）在清单上并成一条，另一条写成副标题，不再并排两行。
-const int kSchemaVersion = 3;
+/// 4 = 1.9.126 给 `recipes` 加 `cover_kind`：这张封面是不是"截图裁的"。
+///     NULL = 还没判过，`photo` = 照片，`shot` = 截图。判定要解一张缩略图，
+///     放不进每帧布好的渲染路径里，所以判一次存下来，列表直接读列。
+const int kSchemaVersion = 4;
 
 class AppDb {
   AppDb._(this._db) {
@@ -832,6 +851,8 @@ class AppDb {
       _ensureColumn(db, 'shopping_items', 'bought_qty', 'REAL');
       // v3：同名不同单位的另一条量写在这列（「另有 3 汤匙」），清单上不并排两行。
       _ensureColumn(db, 'shopping_items', 'note', 'TEXT');
+      // v4：封面是不是"截图裁的"。NULL = 没判过（老库全是 NULL，靠后台扫一遍补）。
+      _ensureColumn(db, 'recipes', 'cover_kind', 'TEXT');
       db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
       CREATE INDEX IF NOT EXISTS idx_log_recipe ON cook_logs(recipe_id);
@@ -1133,7 +1154,7 @@ class AppDb {
       } else {
         id = d.id!;
         _db.execute(
-          'UPDATE recipes SET name=?, search_key=?, description=?, cuisine=?, taste=?, difficulty=?, minutes=?, servings=?, image_path=?, tips=?, tags_text=?, kind=?, updated_at=? WHERE id=?',
+          'UPDATE recipes SET name=?, search_key=?, description=?, cuisine=?, taste=?, difficulty=?, minutes=?, servings=?, image_path=?, tips=?, tags_text=?, kind=?, cover_kind=CASE WHEN ? IS image_path THEN cover_kind ELSE NULL END, updated_at=? WHERE id=?',
           [
             d.name,
             searchKeyOfName,
@@ -1147,6 +1168,9 @@ class AppDb {
             d.tips,
             d.tags.join(','),
             d.kind,
+            // 换过图就把上一次的判定作废（1.9.126）。同一张图原样保存时保留结论，
+            // 否则每编辑一次菜谱，首页那张色卡都会先退回照片、两秒后再变回来。
+            d.imagePath,
             now,
             id,
           ],
@@ -1184,11 +1208,38 @@ class AppDb {
   /// 重写一遍记录，出错面太大。
   void setRecipeCover(int id, String? imagePath) {
     _db.execute(
-      'UPDATE recipes SET image_path = ?, updated_at = ? WHERE id = ?',
+      // 换了封面，上一次"是不是截图"的结论就作废（1.9.126）。后台扫描会补判；
+      // 这中间列表照旧铺图，不会先给人看一块色。
+      'UPDATE recipes SET image_path = ?, cover_kind = NULL, updated_at = ? WHERE id = ?',
       [imagePath, DateTime.now().millisecondsSinceEpoch, id],
     );
     _ping();
   }
+
+  /// 记下"这张封面是不是截图裁的"（1.9.126）。
+  ///
+  /// 只由后台扫描和封面体检页调用——它们手里已经解出像素、算过判据，
+  /// 这里只负责把结论落库。[ping] 传 false 时攒着，一批写完再刷一次界面，
+  /// 免得两百道菜各推一次流。
+  void setCoverKind(int id, bool shot, {bool ping = true}) {
+    _db.execute('UPDATE recipes SET cover_kind = ? WHERE id = ?', [
+      shot ? 'shot' : 'photo',
+      id,
+    ]);
+    if (ping) _ping();
+  }
+
+  /// 还没判过封面的菜（老库升级后全是这些）。
+  ///
+  /// 只挑 `image_path` 非空的：没有封面就没什么可判，
+  /// 那类菜走的是 `DishPlaceholderCard` 的色卡，和这一列无关。
+  List<RecipeRow> queryCoverKindPending() => _db
+      .select(
+        "SELECT * FROM recipes WHERE image_path IS NOT NULL AND image_path != '' "
+        "AND cover_kind IS NULL",
+      )
+      .map(RecipeRow.fromRow)
+      .toList();
 
   /// 删掉菜谱，返回它引用过的图片文件名（调用方负责删文件）。
   ///

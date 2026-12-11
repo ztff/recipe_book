@@ -11,10 +11,9 @@
 //   U08 烹饪模式四行开关，只有「响提示音」没有说明，短一截；
 //   U10 备份页那句路径说明上 8 下 12，看着粘在红卡上。
 //
-// U01 的纸带判定（`coverNeedsPlate`）走的是 `guessCoverPatchOfFile` 的真判据，
-// 它的像素算法另有截图判据的测试守着（`screenshot_guess` 那套）。这里用
-// `debugCoverPlateJudge` 直接把"判成什么"喂进去，只验 UI 通路：判中了长什么
-// 样、判不中退回什么、判错了会不会白垫一条带。
+// U01 的"这张封面是不是截图裁的"走的是入库判据（`recipes.cover_kind`），
+// 像素算法另有测试守着（`screenshot_guess` 那套）。这里直接 `setCoverKind`
+// 把结论写进去，只验 UI 三态：截图 → 色卡、真照片 → 铺图白字、没图 → 纸面。
 
 import 'dart:io';
 
@@ -33,6 +32,7 @@ import 'package:recipe_book/main.dart' as app;
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/widgets/app_surfaces.dart';
 import 'package:recipe_book/widgets/cover_badge.dart';
+import 'package:recipe_book/widgets/dish_glyph.dart';
 import 'package:recipe_book/widgets/today_card.dart';
 
 import 'support/test_cover.dart';
@@ -47,12 +47,7 @@ void main() {
   setUp(() {
     db.wipeAll();
     appSettings.value = const AppSettings();
-    debugClearCoverPlateMemo();
     appImageDir = Directory.systemTemp.createTempSync('ui_batch1_');
-  });
-  tearDownAll(() {
-    debugCoverPlateJudge = null;
-    debugClearCoverPlateMemo();
   });
 
   Widget host(
@@ -92,23 +87,38 @@ void main() {
   }
 
   // -------------------------------------------------------------------------
-  // U01：今日卡纸带
+  // U01：今日卡三种命（1.9.126 起跟"封面三种命"同一条判据）
   // -------------------------------------------------------------------------
   group('U01 今日卡', () {
-    testWidgets('封面判成浅底截图时垫纸带，字从白改墨', (tester) async {
+    /// 把这道菜标成"截图裁的"（等价于启动后 `sweepCoverKinds` 写进去的结论）。
+    RecipeRow asShot(RecipeRow r) {
+      db.setCoverKind(r.id, true);
+      return db.queryRecipes().firstWhere((x) => x.id == r.id);
+    }
+
+    testWidgets('判成截图裁的：画菜系色 + 首字，不再铺图', (tester) async {
       phone(tester);
-      debugCoverPlateJudge = (_) async => true;
-      final r = addRecipe('回锅肉', writeTestCover('shot.png'));
+      final r = asShot(addRecipe('回锅肉', writeTestCover('shot.png')));
 
       await tester.pumpWidget(
         host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
       );
-      await tester.pump(); // 判定是异步的，走完这一帧才切到纸带
+      await tester.pump();
 
       expect(
-        find.byKey(const ValueKey('today-card-plate')),
+        find.byKey(const ValueKey('today-card-glyph')),
         findsOneWidget,
-        reason: '判成浅底就该有纸带，否则白字还是压在黑字上',
+        reason: '判成截图就该走色卡，和首页列表卡、选菜网格同一个样子',
+      );
+      expect(
+        find.byType(DishColorCover),
+        findsOneWidget,
+        reason: '色卡本体必须是那个共用组件，不能在这里另画一套',
+      );
+      expect(
+        find.byType(Image),
+        findsNothing,
+        reason: '截图压得再淡也是糊字，这张卡上一张图都不该有',
       );
 
       final name = tester.widget<Text>(find.text('回锅肉'));
@@ -116,16 +126,30 @@ void main() {
       expect(
         name.style!.color,
         scheme.onSurface,
-        reason: '纸带上是墨字；还是白色就说明改了底没改字，压不住',
+        reason: '色卡底是淡色，墨字压得住；写死白色会飘',
       );
-
-      final reasonText = tester.widget<Text>(find.text('还没做过'));
-      expect(reasonText.style!.color, scheme.onSurfaceVariant);
+      expect(
+        tester.widget<Text>(find.text('还没做过')).style!.color,
+        scheme.onSurfaceVariant,
+      );
     });
 
-    testWidgets('真照片不垫纸带，还是白字压渐变', (tester) async {
+    testWidgets('色卡态不留「拍一张」角标', (tester) async {
       phone(tester);
-      debugCoverPlateJudge = (_) async => false;
+      final r = asShot(addRecipe('回锅肉', writeTestCover('shot.png')));
+
+      await tester.pumpWidget(
+        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
+      );
+      await tester.pump();
+
+      // 无图那档才该提示"这道菜还差张照片"；有图被判成截图是另一回事，
+      // 角标一亮就变成"你压根没拍过"，和事实相反。
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+    });
+
+    testWidgets('真照片还是铺图 + 白字压渐变', (tester) async {
+      phone(tester);
       final r = addRecipe('青椒肉丝', writeTestCover('photo.png'));
 
       await tester.pumpWidget(
@@ -133,140 +157,97 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byKey(const ValueKey('today-card-plate')), findsNothing);
-      expect(find.byKey(const ValueKey('today-card-plate-fade')), findsNothing);
-      final name = tester.widget<Text>(find.text('青椒肉丝'));
-      expect(name.style!.color, const Color(0xFFFFFFFF));
-    });
-
-    testWidgets('判定抛错时退回渐变，不白垫一条纸带', (tester) async {
-      phone(tester);
-      debugCoverPlateJudge = (_) async => throw StateError('文件读不了');
-      final r = addRecipe('蒸蛋', writeTestCover('broken.png'));
-
-      await tester.pumpWidget(
-        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
-      );
-      await tester.pump();
-
-      expect(find.byKey(const ValueKey('today-card-plate')), findsNothing);
+      expect(find.byKey(const ValueKey('today-card-glyph')), findsNothing);
+      expect(find.byType(DishColorCover), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
       expect(
-        tester.widget<Text>(find.text('蒸蛋')).style!.color,
+        tester.widget<Text>(find.text('青椒肉丝')).style!.color,
         const Color(0xFFFFFFFF),
       );
     });
 
-    // ⚠️ 规格变更（1.9.125 · U01 · 纸带实体化）
-    // 原来断言 0.97 半透 + 28dp 渐隐。1.9.125 把纸带改成不透明、渐隐加到 48dp：
-    // 0.97 在"正文截图"类封面下会把底下成段的黑字透出来（3% 在深色底上足够读整行），
-    // 残字浮在纸带上就是"看着脏"；28dp 只吃掉 3/4 行，剩半行残字和「今天做」黏在一起。
-    testWidgets('纸带不透明，上沿 48dp 渐隐到透明', (tester) async {
+    testWidgets('没有封面：纸面版 + 「拍一张」角标', (tester) async {
       phone(tester);
-      debugCoverPlateJudge = (_) async => true;
-      final r = addRecipe('回锅肉', writeTestCover('shot2.png'));
+      final r = addRecipe('蒸蛋', '');
 
       await tester.pumpWidget(
         host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
       );
       await tester.pump();
 
-      final plate = tester.widget<Container>(
-        find.byKey(const ValueKey('today-card-plate')),
-      );
-      final color = plate.color!;
-      expect(color.a, 1.0, reason: '1.9.125：纸带是实心纸，不透底下正文');
-
-      final fade = tester.widget<Container>(
-        find.byKey(const ValueKey('today-card-plate-fade')),
-      );
-      expect(fade.constraints?.maxHeight, 48);
-      final gradient =
-          (fade.decoration! as BoxDecoration).gradient! as LinearGradient;
-      expect(gradient.colors.first.a, 0, reason: '上沿必须全透，否则是一道硬边');
-      expect(gradient.colors.last.a, 1.0);
+      expect(find.byKey(const ValueKey('today-card-paper-box')), findsOneWidget);
+      expect(find.byType(DishColorCover), findsNothing);
+      expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
     });
 
-    // 1.9.125：纸色蒙版只叠给"正文截图"类封面，照片一个像素不动。
-    //
-    // 深浅两档分成两条测，不放在同一条里换 brightness 重建——
-    // MaterialApp 换 theme 走的是 AnimatedTheme（默认 200ms 过渡），
-    // pump 一帧拿到的还是旧主题算出来的 alpha，断言会读到 0.45。
-    testWidgets('纸色蒙版：浅色 0.38', (tester) async {
+    testWidgets('同一道菜换了结论，卡面跟着换，不留在上一态', (tester) async {
       phone(tester);
-      debugCoverPlateJudge = (_) async => true;
-      final r = addRecipe('回锅肉', writeTestCover('veil-light.png'));
+      final r = addRecipe('回锅肉', writeTestCover('flip.png'));
 
       await tester.pumpWidget(
+        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
+      );
+      await tester.pump();
+      expect(find.byType(Image), findsOneWidget);
+
+      // 体检页刚把这张判成截图 → 同一个 RecipeRow 换成带 coverKind 的。
+      await tester.pumpWidget(
         host(
-          TodayCard(recipe: r, reason: '还没做过', onOpen: () {}),
-          brightness: Brightness.light,
+          TodayCard(recipe: asShot(r), reason: '还没做过', onOpen: () {}),
         ),
       );
       await tester.pump();
-      final veil = tester.widget<DecoratedBox>(
-        find.byKey(const ValueKey('today-card-veil')),
-      );
-      expect(
-        (veil.decoration as BoxDecoration).color!.a,
-        closeTo(0.38, 0.005),
-        reason: '浅色 surface 压白底截图：读不成句，但也不能压到跟纸带抢对比',
-      );
-    });
-
-    testWidgets('纸色蒙版：深色 0.62', (tester) async {
-      phone(tester);
-      debugCoverPlateJudge = (_) async => true;
-      final r = addRecipe('回锅肉', writeTestCover('veil-dark.png'));
-
-      await tester.pumpWidget(
-        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
-      );
-      await tester.pump();
-      final veil = tester.widget<DecoratedBox>(
-        find.byKey(const ValueKey('today-card-veil')),
-      );
-      expect(
-        (veil.decoration as BoxDecoration).color!.a,
-        closeTo(0.62, 0.005),
-        reason: '深色是把白底压暗，0.48 只有一块浅灰板，0.62 才读不出字',
-      );
-    });
-
-    testWidgets('纸色蒙版不加给照片封面', (tester) async {
-      phone(tester);
-      debugCoverPlateJudge = (_) async => false;
-      final r = addRecipe('白灼虾', writeTestCover('photo.png'));
-
-      await tester.pumpWidget(
-        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
-      );
-      await tester.pump();
-      expect(find.byKey(const ValueKey('today-card-veil')), findsNothing);
-      expect(find.byKey(const ValueKey('today-card-plate')), findsNothing);
-    });
-
-    testWidgets('换一道菜会重判，不把上一张的结论留在新卡上', (tester) async {
-      phone(tester);
-      debugCoverPlateJudge = (file) async => file.path.contains('plate.png');
-      final a = addRecipe('回锅肉', writeTestCover('plate.png'));
-      final b = addRecipe('青椒肉丝', writeTestCover('plain.png'));
-
-      await tester.pumpWidget(
-        host(TodayCard(recipe: a, reason: '还没做过', onOpen: () {})),
-      );
-      await tester.pump();
-      expect(find.byKey(const ValueKey('today-card-plate')), findsOneWidget);
-
-      await tester.pumpWidget(
-        host(TodayCard(recipe: b, reason: '还没做过', onOpen: () {})),
-      );
-      await tester.pump();
       await tester.pump();
       expect(
-        find.byKey(const ValueKey('today-card-plate')),
-        findsNothing,
-        reason: '第二张是照片，不能继承第一张的纸带',
+        find.byKey(const ValueKey('today-card-glyph')),
+        findsOneWidget,
+        reason: '结论变了卡面不跟着变，就是状态还粘在上一张上',
       );
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('色卡态「换一个」还在，且不带黑底', (tester) async {
+      phone(tester);
+      final r = asShot(addRecipe('回锅肉', writeTestCover('shot.png')));
+
+      await tester.pumpWidget(
+        host(
+          TodayCard(
+            recipe: r,
+            reason: '还没做过',
+            onOpen: () {},
+            onShuffle: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final box = tester.widget<Container>(
+        find.byKey(const ValueKey('today-card-shuffle')),
+      );
+      expect((box.decoration! as BoxDecoration).color, isNull,
+          reason: '62% 黑底是给照片准备的，压在淡色卡上就是一块脏灰');
+      expect(find.text('换一个'), findsOneWidget);
+    });
+
+    testWidgets('135% 字号下色卡态不溢出', (tester) async {
+      phone(tester);
+      final r = asShot(addRecipe('番茄牛腩汤', writeTestCover('shot.png')));
+
+      await tester.pumpWidget(
+        host(
+          TodayCard(
+            recipe: r,
+            reason: '18 天没做了 · 上次用了 45 分钟',
+            onOpen: () {},
+            onShuffle: () {},
+          ),
+          textScale: 1.35,
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -397,7 +378,6 @@ void main() {
   // -------------------------------------------------------------------------
   testWidgets('「换一个」压在图上时底色 62%，浅色主题下也不发灰', (tester) async {
     phone(tester);
-    debugCoverPlateJudge = (_) async => false; // 走图上分支，不垫纸带
     final r = addRecipe('回锅肉', writeTestCover('chip.png'));
 
     for (final b in [Brightness.dark, Brightness.light]) {
@@ -433,7 +413,6 @@ void main() {
   // -------------------------------------------------------------------------
   testWidgets('有图的今日卡：封面左上不留角标，「今天做」在文字区', (tester) async {
     phone(tester);
-    debugCoverPlateJudge = (_) async => false; // 走照片分支
     final r = addRecipe('回锅肉', writeTestCover('badge.png'));
 
     await tester.pumpWidget(

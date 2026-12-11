@@ -105,6 +105,9 @@ void main() {
     await pump(tester);
 
     expect(find.byType(AppListTile), findsNWidgets(4));
-    expect(find.byType(AppCard), findsNWidgets(2));
+    // ⚠️ 规格变更（1.9.126 · U21a）：识别页页尾补了一张「识别留档」说明卡，
+    // 2 → 3。那张卡不是列表行，所以 AppListTile 仍是 4。
+    expect(find.byType(AppCard), findsNWidgets(3));
+    expect(find.text('识别留档'), findsOneWidget);
   });
 }

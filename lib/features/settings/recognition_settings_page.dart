@@ -1,15 +1,20 @@
 import 'package:file_picker/file_picker.dart';
+
 import '../../platform/material_bridge.dart';
+
 import 'package:path/path.dart' as p;
 
 import '../../data/ocr_raw_store.dart';
 import '../../data/db_holder.dart';
+import '../../core/design_tokens.dart';
 import 'ingredient_rules_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_bars.dart';
 
 /// 识别：识别规则、重新套用、导出识别记录、OCR 说明。
@@ -17,7 +22,8 @@ class RecognitionSettingsPage extends StatefulWidget {
   const RecognitionSettingsPage({super.key});
 
   @override
-  State<RecognitionSettingsPage> createState() => _RecognitionSettingsPageState();
+  State<RecognitionSettingsPage> createState() =>
+      _RecognitionSettingsPageState();
 }
 
 class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
@@ -35,7 +41,10 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
       context: context,
       builder: (c) => AppAlertDialog(
         title: const Text('重新套用识别规则？'),
-        content: const Text('会按当前规则重排所有菜谱的用料分组和单位，你手改过的会被覆盖。'),
+        content: const Text(
+          '会按当前规则重排所有菜谱的用料分组和单位，步骤文本里的空白和标点也会归一化。'
+          '你手改过的会被覆盖。',
+        ),
         actions: [
           AppTextButton(
             muted: true,
@@ -55,7 +64,10 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
     final ings = appDb.reapplyIngredientRules();
     final steps = appDb.normalizeStepText();
     if (!mounted) return;
-    showSnack(context, '改了 ' + ings.toString() + ' 条用料、' + steps.toString() + ' 个步骤');
+    showSnack(
+      context,
+      '改了 ' + ings.toString() + ' 条用料、' + steps.toString() + ' 个步骤',
+    );
   }
 
   Future<void> _exportOcrRaw() async {
@@ -128,14 +140,14 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
                 AppListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('导出识别记录'),
-                  subtitle: Text(_ocrRawCount == 0
-                      ? '识别后留档，可导出排查'
-                      : '最近 ' + _ocrRawCount.toString() + ' 次识别的原始行'),
+                  subtitle: Text(
+                    _ocrRawCount == 0
+                        ? '识别后留档，可导出排查'
+                        : '留档 ' + _ocrRawCount.toString() + ' 份，导出最近一份',
+                  ),
                   semanticLabel: _ocrRawCount == 0
                       ? '导出识别记录，识别后留档，可导出排查'
-                      : '导出识别记录，最近 ' +
-                          _ocrRawCount.toString() +
-                          ' 次识别的原始行',
+                      : '导出识别记录，留档 ' + _ocrRawCount.toString() + ' 份，导出最近一份',
                   onTap: _busy ? null : _exportOcrRaw,
                 ),
               ],
@@ -153,6 +165,49 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
             ),
           ),
           const AppNote('模型随安装包一起放着，识别全在手机上跑。长图会先分片再逐片识别，约 10 秒。'),
+          const SizedBox(height: AppSpace.lg),
+          // 1.9.126 · U21a：这页到上面那句就完了，135% 下下半屏 55% 是空的
+          // （取证 `07-识别.png`）。补的三句话不是凑数，全是代码里的事实：
+          // `OcrRawStore.keep = 200`、单份约 10 KB、导出走 `OcrRawStore.latest()`
+          // 只拿最新一份。
+          AppCard(
+            color: scheme.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '识别留档',
+                    style: TextStyle(
+                      fontSize: AppType.label,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    '每次识别后把原始行留一份，只留最近 200 份'
+                    '（单份约 10 KB，加起来约 2 MB），更早的自动删掉。',
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  Text(
+                    '「导出识别记录」拿到的是最近一次那份 JSON，'
+                    '用来排查问题，不当备份用。',
+                    style: TextStyle(
+                      fontSize: AppType.caption,
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

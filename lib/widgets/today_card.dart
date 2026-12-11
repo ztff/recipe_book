@@ -1,13 +1,11 @@
-import 'dart:io';
-
 import '../platform/material_bridge.dart';
 
 import '../core/design_tokens.dart';
-import '../core/screenshot_guess.dart';
 import '../data/db.dart';
 import '../data/image_store.dart';
 import 'app_controls.dart';
 import 'app_surfaces.dart';
+import 'dish_glyph.dart';
 
 /// 今日卡的高度上限。
 ///
@@ -46,63 +44,6 @@ double todayCardPaperHeight(double textScale) {
   if (scaled < kTodayCardPaperHeight) return kTodayCardPaperHeight;
   if (scaled > kTodayCardMaxHeight) return kTodayCardMaxHeight;
   return scaled;
-}
-
-/// 封面判定的记忆：同一张封面只解一次。
-///
-/// 今日卡在列表页每帧都会 build，而判定要读文件、解一张 64 宽的缩略图。
-/// 不记住的话，滚动时同一个封面会被反复解码，首页会因此掉帧。
-final Map<String, bool> _coverPlateMemo = <String, bool>{};
-
-/// 测试钩子：替换「这张封面要不要上纸带」的判定。
-///
-/// 真判据要读一张真实图片，而 widget test 里没有可解的文件——
-/// 存在性测试会走 errorBuilder，判定永远落空。留一个口子，
-/// 测试里直接说"这张算浅底"，不靠造图。
-@visibleForTesting
-Future<bool> Function(File file)? debugCoverPlateJudge;
-
-/// 清掉判定记忆。测试里同一张假封面会被判成不同结果，不清会串。
-@visibleForTesting
-void debugClearCoverPlateMemo() => _coverPlateMemo.clear();
-
-/// 这张封面是不是「浅底平色」——是的话白字压不住，得给它一条纸带。
-///
-/// 判据来自 [guessCoverPatchOfFile]：存下来的封面已经裁成 16:9，比例线索
-/// 没了，只能看内容——一整片近白中性色 + 大量横向平色。从菜谱正文截图
-/// 裁出来的封面必然两条都中，真照片很难同时中（白盘子有反光，桌布有纹理）。
-///
-/// 判不出来（文件读不了、解不出、图太小）一律当"不是"，退回原来的渐变：
-/// 宁可保持现状，也不给一张正常照片平白压上一条纸带。
-Future<bool> coverNeedsPlate(String path) async {
-  final key = _coverMemoKey(path);
-  final hit = _coverPlateMemo[key];
-  if (hit != null) return hit;
-  var plate = false;
-  try {
-    final file = imageFile(path);
-    final judge = debugCoverPlateJudge;
-    if (judge != null) {
-      plate = await judge(file);
-    } else {
-      final guess = await guessCoverPatchOfFile(file);
-      plate = guess?.likely ?? false;
-    }
-  } catch (_) {
-    plate = false;
-  }
-  _coverPlateMemo[key] = plate;
-  return plate;
-}
-
-/// 缓存键带上文件修改时间：换了封面图就重新判，不会拿旧结论套新图。
-String _coverMemoKey(String path) {
-  try {
-    final stamp = imageFile(path).lastModifiedSync().millisecondsSinceEpoch;
-    return path + '|' + stamp.toString();
-  } catch (_) {
-    return path;
-  }
 }
 
 /// 首页顶部的「今天」卡（1.9 P1）。
@@ -249,6 +190,33 @@ class TodayCard extends StatelessWidget {
         ),
       );
     }
+    // 1.9.126：判成"截图裁的"封面不铺图，改画菜系色 + 首字——和首页列表卡、
+    // 选菜网格用的是同一个 `DishColorCover`。
+    //
+    // 这一条原来走的是 `_TodayCover` 的"纸色蒙版 + 纸带"：那是给"图还行、
+    // 只是白字压不住"准备的降级。可一张从正文截出来、裁成 16:9 的封面，
+    // 压得再淡也还是几行糊字，它缺的不是对比度，是信息。整块换成色更干净，
+    // 也让同一道菜在首页和选菜页长得一样。
+    if (recipe.coverIsShot) {
+      return AppCard(
+        clipBehavior: Clip.antiAlias,
+        child: AppTappable(
+          onTap: onOpen,
+          onLongPress: onLongPress,
+          child: _SizeClamp(
+            child: _TodayGlyph(
+              recipe: recipe,
+              reason: reason,
+              // 淡色卡上用"无底"那套：白字带 62% 黑底是给压暗的照片准备的，
+              // 摆在一块浅色上就是一块脏灰。
+              shuffleChip: onShuffle == null
+                  ? null
+                  : _shuffleChip(scheme: scheme, dark: false),
+            ),
+          ),
+        ),
+      );
+    }
     return AppCard(
       clipBehavior: Clip.antiAlias,
       child: AppTappable(
@@ -315,14 +283,10 @@ class TodayCard extends StatelessWidget {
 /// 是"封面是张照片"，可用户从菜谱正文截图里裁出来的封面是**浅灰底 + 黑字**，
 /// 压暗层只是把灰压得更暗，黑字还在，白字压上去逐字重叠，整行读不出来。
 ///
-/// 改法（B' 分档）：判据说是"浅底平色"的封面，底部垫一条纸带，字改成墨色；
-/// 正常照片一点不动，还是白字压渐变。
-///
-/// 纸带高度**跟着文字量走**，不按卡片百分比：135% 字号下菜名两行 + 理由一行
-/// 本身就要 128dp，而 411 宽的卡总高只有 231dp，按"底部 35%"算出来只有 81dp，
-/// 装不下会被裁。这里用 min 高度的 Column 从底部往上长，上面那条 28dp 的
-/// 渐隐层把纸带边缘化开，不至于出现一道直线。
-class _TodayCover extends StatefulWidget {
+/// 批一给这类封面垫过纸带、压过纸色蒙版；1.9.126 把"这张封面是不是截图裁的"
+/// 判出来入库（`recipes.cover_kind`），那类封面改走 [_TodayGlyph] 画色卡，
+/// 所以这里只剩"真照片"一条路，纸带、蒙版、渐隐整段删掉。
+class _TodayCover extends StatelessWidget {
   const _TodayCover({
     required this.recipe,
     required this.reason,
@@ -333,125 +297,46 @@ class _TodayCover extends StatefulWidget {
   final String reason;
 
   /// 「换一个」由外面造好传进来——它是 [TodayCard] 的私有方法，
-  /// 纸面版和图上版共用同一枚，不在这里再抄一遍样式。
+  /// 纸面版、色卡版、图上版共用同一枚，不在这里再抄一遍样式。
   final Widget? shuffleChip;
-
-  @override
-  State<_TodayCover> createState() => _TodayCoverState();
-}
-
-class _TodayCoverState extends State<_TodayCover> {
-  /// 要不要纸带。null 表示还没判出来——先按原来的渐变画，判完再切。
-  bool? _plate;
-
-  @override
-  void initState() {
-    super.initState();
-    _judge();
-  }
-
-  @override
-  void didUpdateWidget(covariant _TodayCover oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 换了菜（"换一个"或日期翻篇）要重判，别把上一张的结论留在这张上。
-    if (oldWidget.recipe.imagePath != widget.recipe.imagePath) {
-      _plate = null;
-      _judge();
-    }
-  }
-
-  Future<void> _judge() async {
-    final path = widget.recipe.imagePath;
-    if (path == null) return;
-    final plate = await coverNeedsPlate(path);
-    if (!mounted || _plate == plate) return;
-    setState(() => _plate = plate);
-  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final plate = _plate == true;
-    // 纸带 0.97：0.94 实拍时底下 6% 的正文还透得出来（深色主题下不明显，
-    // 浅色主题下是米白纸带压黑字，会更脏）。往上推到 0.97，仍留 3%。
-    //
-    // 1.9.124：底色从 `surfaceContainerLow` 抬到 `surfaceContainerHigh`。
-    // 1.9.123 定的 Low 是 #FBF6F0（浅色），而"正文截图"类封面的底色实测
-    // #F6F6F6——两者差 5/255，纸带边界肉眼看不出来，卡上看成"正文中间忽然
-    // 换了一段标题"，纸带等于白垫。抬到 High（浅色 #F2EAE1、深色 #282119）
-    // 之后纸带是一块明显的米褐色，和白色封面、深色封面都分得开。
-    // 注意：深色下 High 比 Low 亮一档，纸带会比以前"浮"一点——这是要的，
-    // 纸带本来就是"压在图上的一张纸"，不该和照片融成一片。
-    // 1.9.125：alpha 0.97 → 1.0（不透明）。
-    //
-    // 0.97 是 1.9.123 定的，本意是"纸带像压在图上的一张纸，透一点点"。
-    // 拍照类封面下这点透出看不出来，可"正文截图"类封面底下就是成段的黑字，
-    // 3% 的透出在深色底下足够把「放入生油，料酒翻炒片刻」这种整行读出来——
-    // 一层极淡的残字浮在米褐纸带上，就是"看着脏"。纸带既然是纸，就做实心。
-    final plateColor = scheme.surfaceContainerHigh;
-    final nameColor = plate ? scheme.onSurface : const Color(0xFFFFFFFF);
-    final reasonColor = plate
-        ? scheme.onSurfaceVariant
-        : const Color(0xD9FFFFFF);
+    // 1.9.126：这里只剩"真照片"一种情况——判成"截图裁的"封面在 [TodayCard]
+    // 就被 `_TodayGlyph` 接走了，所以原来那套"纸色蒙版 + 纸带"整段退场：
+    // 一张只剩中间一条的整屏截图，压淡了还是几行糊字，它缺的不是对比度。
+    const nameColor = Color(0xFFFFFFFF);
+    const reasonColor = Color(0xD9FFFFFF);
     return Stack(
       fit: StackFit.expand,
       children: [
         Image.file(
-          imageFile(widget.recipe.imagePath!),
+          imageFile(recipe.imagePath!),
           fit: BoxFit.cover,
           errorBuilder: (c, e, s) => _placeholder(scheme),
         ),
-        // 1.9.125：纸色蒙版，只在有纸带时叠。
-        //
-        // 纸带解决了"标题没底"，但没解决"图还在跟标题抢"：一张从菜谱正文
-        // 裁出来的封面，纸带只盖住底部 88dp，上方还露着三四行清清楚楚的
-        // 步骤文字，和菜名同场竞争。用户的原话是"看的太脏"。
-        //
-        // 压一层纸色的目的不是遮，是**把这张图从内容降级成底纹**——
-        // 还认得出是那页菜谱，但读不下去，视线自然落到纸带上的菜名。
-        //
-        // 为什么敢整张压：挂的是 `if (plate)`。`plate` 来自 coverNeedsPlate →
-        // guessCoverPatchOfFile 的"近白中性底 + 大量横向平色"判定，真照片
-        // 两条都中不了，永远走不到这里。所以照片封面一个像素没动。
-        //
-        // 为什么深浅两档：浅色 surface 是 #FFFCF8，压白底截图是"洗淡"；
-        // 深色 surface 是 #14100C，同一个 alpha 压下去只是加一点灰，白底
-        // 仍是一块发亮的板。深色要更重，白底才真的沉进卡片里。
-        //
-        // 叠在 Image 之上、纸带之下：纸带是不透明的，压不压都一样，
-        // 于是只有"露出来的那部分图"被压——正好是要压的那部分。
-        if (plate)
-          DecoratedBox(
-            key: const ValueKey('today-card-veil'),
-            decoration: BoxDecoration(
-              color: scheme.surface.withValues(
-                alpha: _kPlateVeilAlpha(scheme.brightness),
-              ),
-            ),
-          ),
         // 三段式压暗：0.62 → 0.22 → 0。两段的时候中间会留一道硬边，
         // 白字的底就"断"了，看起来像贴上去的标签。
-        // 有纸带时不需要它——纸带自己就是底。
-        if (!plate)
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  Color(0x9E000000),
-                  Color(0x38000000),
-                  Color(0x00000000),
-                ],
-                stops: [0.0, 0.55, 1.0],
-              ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [
+                Color(0x9E000000),
+                Color(0x38000000),
+                Color(0x00000000),
+              ],
+              stops: [0.0, 0.55, 1.0],
             ),
           ),
-        if (widget.shuffleChip != null)
+        ),
+        if (shuffleChip != null)
           Positioned(
             top: AppSpace.sm + 2,
             right: AppSpace.sm + 2,
-            child: widget.shuffleChip!,
+            child: shuffleChip!,
           ),
         Positioned(
           left: 0,
@@ -461,24 +346,7 @@ class _TodayCoverState extends State<_TodayCover> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (plate)
-                Container(
-                  key: const ValueKey('today-card-plate-fade'),
-                  height: _kPlateFadeHeight,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        scheme.surfaceContainerHigh.withValues(alpha: 0),
-                        plateColor,
-                      ],
-                    ),
-                  ),
-                ),
               Container(
-                key: plate ? const ValueKey('today-card-plate') : null,
-                color: plate ? plateColor : null,
                 padding: const EdgeInsets.all(AppSpace.lg),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -494,14 +362,12 @@ class _TodayCoverState extends State<_TodayCover> {
                         fontSize: AppType.label,
                         height: 1.2,
                         letterSpacing: 1.2,
-                        color: plate
-                            ? scheme.onSurfaceVariant
-                            : const Color(0xCCFFFFFF),
+                        color: const Color(0xCCFFFFFF),
                       ),
                     ),
                     SizedBox(height: AppSpace.xs),
                     Text(
-                      widget.recipe.name,
+                      recipe.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -514,7 +380,7 @@ class _TodayCoverState extends State<_TodayCover> {
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Text(
-                      widget.reason,
+                      reason,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -544,33 +410,89 @@ class _TodayCoverState extends State<_TodayCover> {
   );
 }
 
-/// 纸带上沿那条渐隐有多高。
+/// 判成"截图裁的"封面：整块菜系色 + 首字水印 + 墨字（1.9.126）。
 ///
-/// 1.9.123 定的 28：再窄压不住照片的硬边，再宽纸带本身就被吃掉了。
+/// 底色和那颗首字直接复用 `DishColorCover`——首页列表卡、选菜网格用的就是它，
+/// 同一道菜在哪一页都是同一个色、同一个字。这里只负责在它上面铺三行字。
 ///
-/// 1.9.125 加到 48。纸带抬到 High 之后，封面最后一行正文不再"融进纸带"，
-/// 而是清清楚楚地紧贴在"今天做"上面一行（135% 字号行高 40dp，28 的渐隐
-/// 只吃掉 3/4 行，剩下半行残字和纸带第一行黏在一起，深色下尤其明显）。
-/// 48 正好一整行：那行正文要么整行淡到读不出，要么整行落在渐隐上方。
-const double _kPlateFadeHeight = 48;
+/// 文字用 `onSurface`，不分亮暗两套：`fillOf` 在浅色下给的是 .87 的淡底
+/// （墨字压得住），深色下是 .20 的深底（onSurface 本来就是浅色），
+/// 同一个写法两边都成立。
+class _TodayGlyph extends StatelessWidget {
+  const _TodayGlyph({
+    required this.recipe,
+    required this.reason,
+    required this.shuffleChip,
+  });
 
-/// 纸色蒙版压多重（只有"正文截图"类封面才走这条，照片不叠）。
-///
-/// 第一版是 0.45 / 0.55，实拍发现压过头：白底封面压到 #FAF9F7，而纸带是
-/// #F2EAE1——纸带抬档好不容易挣来的"边界"，被蒙版推回到只差 8 级，
-/// 整张卡又成了一块米色。蒙版的本职是"把正文压退"，不是"把图压成纸"，
-/// 压到"读不出"就够了，再往下压是在跟纸带抢对比度。
-///
-/// 0.38 是浅色下的落点：白底 #F6F6F6 压上 #FFFCF8 的 38% ≈ #FAF8F4，
-/// 正文黑字抬到 #8E8C87 左右——看得出有字，读不成句，而且和纸带
-/// #F2EAE1 拉开到 14 级，"上白下米"的层次回来了。
-///
-/// 深色给 0.62，比浅色重得多，而且和浅色不是同一条曲线：
-/// 浅色是把白底"洗淡"，越浅越像纸；深色是把白底"压暗"，越重才越像底纹。
-/// 0.48 实拍是一块 #8A8A8A 的浅灰板贴在深色卡顶上，比不压还跳；
-/// 0.62 落到 #6B6B6B，正文黑字抬到 #5A5A5A——对比剩不到 3:1，读不出来了。
-double _kPlateVeilAlpha(Brightness brightness) =>
-    brightness == Brightness.dark ? 0.62 : 0.38;
+  final RecipeRow recipe;
+  final String reason;
+  final Widget? shuffleChip;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      key: const ValueKey('today-card-glyph'),
+      fit: StackFit.expand,
+      children: [
+        DishColorCover(
+          name: recipe.name,
+          cuisine: recipe.cuisine,
+          // 菜名和理由压在左下角，水印往右让开——居中会和菜名叠成一团。
+          alignment: const Alignment(0.55, 0),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    '今天做',
+                    style: TextStyle(
+                      fontSize: AppType.label,
+                      height: 1.2,
+                      letterSpacing: 1.2,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Spacer(),
+                  ?shuffleChip,
+                ],
+              ),
+              const Spacer(),
+              Text(
+                recipe.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppType.title,
+                  height: 1.2,
+                  fontWeight: AppType.titleWeight,
+                  letterSpacing: -0.2,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                reason,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppType.caption,
+                  height: 1.3,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// 按 [todayCardHeight] 给卡定高。
 ///

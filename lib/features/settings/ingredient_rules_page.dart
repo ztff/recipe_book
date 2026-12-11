@@ -405,6 +405,8 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
       dense: true,
       title: Text(r.name),
       subtitle: Text(bits.isEmpty ? '不分组，不补单位' : bits.join(' · ')),
+      // 行尾是开关、整行又是"进编辑"，两个动作不能并成一个节点。
+      keepTrailingSemantics: true,
       trailing: M3ESwitch(
         value: r.enabled,
         onChanged: (v) {

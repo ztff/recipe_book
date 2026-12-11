@@ -94,6 +94,9 @@ class AppListTile extends StatelessWidget {
     this.contentPadding,
     this.dense = false,
     this.semanticLabel,
+    this.toggled,
+    this.onToggle,
+    this.keepTrailingSemantics = false,
   });
 
   final Widget? title;
@@ -117,6 +120,24 @@ class AppListTile extends StatelessWidget {
   /// 给了这个值才在外面补一层 `Semantics`，没给就保持原样。
   final String? semanticLabel;
 
+  /// 这一行是开关行时传当前值；传了就把整行报成"带选中状态的开关"，
+  /// 读屏双击直接切换（1.9.126 · U20z）。
+  ///
+  /// 以前 `AppSwitchTile` 只是把 `M3ESwitch` 塞进 trailing，语义树上
+  /// 一行只留下光秃秃的标题文字，开关的"开/关"读不出来；设置页十几行
+  /// 又被 Flutter 合并成一整页一条 content-desc，读屏只能从头念到尾。
+  final bool? toggled;
+
+  /// 读屏双击时的切换动作（手指点在行上仍然不响应，只有开关响应）。
+  final VoidCallback? onToggle;
+
+  /// trailing 自己带动作时置 true：只给这一行切一个语义边界，不合并、
+  /// 不排掉子节点。
+  ///
+  /// 上移/下移按钮、排序下拉、行内开关这类控件合并进去就读不到、
+  /// 也点不动了，所以这几行必须走这一支。
+  final bool keepTrailingSemantics;
+
   @override
   Widget build(BuildContext context) {
     final title = this.title;
@@ -136,10 +157,20 @@ class AppListTile extends StatelessWidget {
         ? item
         : Padding(padding: contentPadding, child: item);
     final semanticLabel = this.semanticLabel;
-    if (semanticLabel == null) return body;
+    // 行内自带动作的 trailing 只切边界，见 keepTrailingSemantics 的注释。
+    if (keepTrailingSemantics) {
+      return Semantics(container: true, child: body);
+    }
+    // 没显式给标签就按「标题，副标题」拼一个：调用点二十多处，一个个补
+    // 迟早漏，漏一处那一页就又整页合并了。
+    final label = semanticLabel ?? _rowLabel(title, subtitle);
+    if (label == null) return body;
+    final toggled = this.toggled;
     return Semantics(
-      label: semanticLabel,
-      button: onTap != null,
+      label: label,
+      button: toggled == null && onTap != null,
+      toggled: toggled,
+      onTap: toggled == null ? null : onToggle,
       container: true,
       // 子节点自己也会报一次 headline/supportingText，不排掉的话 dump 里是
       // 两个同 bounds 的节点（读屏会念两遍）。这层只是"整行一个按钮"，
@@ -147,6 +178,14 @@ class AppListTile extends StatelessWidget {
       excludeSemantics: true,
       child: body,
     );
+  }
+
+  static String? _rowLabel(Widget? title, Widget? subtitle) {
+    final parts = <String>[];
+    if (title != null) parts.add(plainTextOf(title));
+    if (subtitle != null) parts.add(plainTextOf(subtitle));
+    parts.removeWhere((part) => part.isEmpty);
+    return parts.isEmpty ? null : parts.join('，');
   }
 }
 
@@ -172,11 +211,16 @@ class AppSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onChanged = this.onChanged;
     return AppListTile(
       title: title,
       subtitle: subtitle,
       leading: leading,
       contentPadding: contentPadding,
+      // 整行报成开关：读屏念「标题，副标题，开关，已开启」，双击切换。
+      // 手指点行不响应这件事不变，动的只是语义。
+      toggled: value,
+      onToggle: onChanged == null ? null : () => onChanged(!value),
       trailing: M3ESwitch(value: value, onChanged: onChanged),
     );
   }

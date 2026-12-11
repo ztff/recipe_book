@@ -74,6 +74,10 @@ export 'package:material_ui/material_ui.dart'
         // ── 弹窗 ────────────────────────────────────
         Dialog,
         AlertDialog,
+        // 1.9.126（U20r）：开源许可页。M3E 没有对应组件，而这一页是
+        // framework 自带的列表（第三方包的 LICENSE 由 pub 自动注册），
+        // 自己重画一遍只会丢内容。只在关于页的一个文字按钮后面调它。
+        showLicensePage,
         // ── 反馈与进度 ────────────────────────────────
         LinearProgressIndicator,
         // ── 图标与颜色 ────────────────────────────────

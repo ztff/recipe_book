@@ -131,3 +131,73 @@ class DishGlyph extends StatelessWidget {
   static (double, double) _toneOf(String cuisine) =>
       _tones[cuisine.trim()] ?? _neutralTone;
 }
+
+/// 一整块 16:9 的菜系色 + 一个淡淡的首字水印（1.9.84 首页色卡的做法，
+/// 1.9.126 起多一个用途：**判成截图的封面**不铺图，改画这个）。
+///
+/// 为什么不用那张图：从菜谱正文截出来的封面裁成 16:9 之后只剩中间一条，
+/// 缩到卡片那么大就是几行糊字——比一块安静的颜色更脏，也认不出是哪道菜。
+/// 菜系色 + 首字反而一眼能认（首页、选菜网格、今日吃什么都是这同一套色）。
+///
+/// 只画"色 + 首字"这两件事：尺寸由外面给（列表用 `AspectRatio`，网格本来就
+/// 是一格），角标、邀请按钮这类叠加物也归调用方，免得这个组件长成一棵大树。
+class DishColorCover extends StatelessWidget {
+  const DishColorCover({
+    super.key,
+    required this.name,
+    required this.cuisine,
+    this.markSize,
+    this.markAlpha,
+    this.alignment = Alignment.center,
+  });
+
+  final String name;
+  final String cuisine;
+
+  /// 首字水印的字号。为空时按色块高度反算（[AppCoverMark.forHeight]）——
+  /// 这是默认路径：同一块色卡不管长在 46 的方块还是 231 的大卡上，
+  /// 首字占的高度是同一个比例。写死值只留给"必须精确对齐某处"的场合。
+  final double? markSize;
+
+  /// 首字的透明度。为空时走大卡/网格那档（[AppCoverMark.alphaOf]）；
+  /// 46 方块面积太小，需要单独一档，见 [AppCoverMark.thumbAlphaOf]。
+  final double? markAlpha;
+
+  /// 水印摆在哪。默认居中；今日卡的菜名压在这块色卡上，水印得让开左边。
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 高度是水印唯一的参照：网格格子、大卡、头图、46 方块都靠它。
+        // 高度无界（比如塞进 Column）时退回按宽度算，再兜到 grid。
+        final h = box.hasBoundedHeight
+            ? box.maxHeight
+            : (box.hasBoundedWidth ? box.maxWidth * 9 / 16 : 0.0);
+        final size = markSize ?? AppCoverMark.forHeight(h);
+        return Container(
+          color: DishGlyph.fillOf(scheme, cuisine),
+          alignment: alignment,
+          // 水印不是信息：首字在行首那枚章里已经有了，这里只当纹理。
+          // 不排掉的话读屏会把菜名念两遍。
+          child: ExcludeSemantics(
+            child: Text(
+              DishGlyph._initial(name),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: size,
+                height: 1,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface.withValues(
+                  alpha: markAlpha ?? AppCoverMark.alphaOf(scheme),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

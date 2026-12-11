@@ -108,6 +108,19 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
       },
     );
     if (!mounted) return;
+    // 1.9.126：体检顺手把结论写进库（`recipes.cover_kind`），首页和选菜网格
+    // 就不用各自去解图判一遍了。只写命中的那些——没命中的保持原值，
+    // 它们要么已经是 photo、要么还是 null 等后台扫，写回来会把旧结论
+    // 抹成"照片"，万一以后判据收紧就等于悄悄改了口径。
+    var wrote = false;
+    for (final r in result.suspects) {
+      try {
+        appDb.setCoverKind(r.id, true, ping: false);
+        wrote = true;
+      } catch (_) {}
+    }
+    if (wrote) appDb.ping();
+    if (!mounted) return;
     setState(() {
       _suspects = result.suspects;
       _total = result.checked;
@@ -135,6 +148,13 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
       if (mounted) appSnack('封面没存上，再试一次', context: context);
       return;
     }
+    // 新封面当场判一次（解一张 64 宽缩略图，几十毫秒）。不判也行——后台扫
+    // 下次启动会补——但用户正在这一页上盯着这张卡，不该等到下次启动才知道
+    // 它是不是还是截图。
+    try {
+      final g = await guessCoverPatchOfFile(imageFile(name));
+      appDb.setCoverKind(r.id, g?.likely ?? false);
+    } catch (_) {}
     if (!mounted) return;
     appSnack('封面换好了', context: context);
     _scan();
@@ -267,24 +287,9 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      // 1.9.126：换不出一张好图的时候，还有「干脆不用图」这条路。
-                      // 不铺满一整行，只在说明底下挂一个文字按钮——这一屏的主动作
-                      // 仍然是行尾那四个「换一张」。
-                      const SizedBox(height: AppSpace.md),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AppTextButton(
-                          onPressed: _dropAll,
-                          height: 36,
-                          child: Text(
-                            '都不用图，换成色卡',
-                            style: TextStyle(
-                              fontSize: AppType.caption,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
+                      // 1.9.126（U21b）：「都不用图，换成色卡」原来是挂在这段说明
+                      // 底下的一行橙色裸字，现在挪到页面最底那张卡里——原因写在
+                      // 下面 Append 处的注释里。
                     ],
                   ),
                 ),
@@ -313,8 +318,149 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                     ),
                   ),
                 ),
+                // 1.9.126（U20r）：结果通常只有 1–3 条，下面大半屏是空纸，
+                // 看着像"还没扫完"。补一张"凭什么挑出它"的卡——三条判据
+                // 全部来自 `screenshot_guess.dart` 的实际逻辑，不是文案凑数，
+                // 用户看完能自己判断"这张要不要换"。
+                const SizedBox(height: AppSpace.md),
+                _RulesCard(scheme: scheme),
+                // 1.9.126 · U21b：这条批量出口原来挂在说明底下，是一行橙色裸字——
+                // 没有下划线、没有箭头，`AppTextButton` 自带的行内内距还让它比正文
+                // 右移一截（关于页那次踩的是同一个坑，§87.3）；位置又夹在
+                // "凭什么挑出来"和名单之间，把那一句读断了。
+                // 现在挪到最底，做成一行整块可点的卡片：箭头说明能点，副标题把后果
+                // 写上（不可恢复），离名单也够远，不容易误触。
+                const SizedBox(height: AppSpace.md),
+                AppCard(
+                  color: scheme.surfaceContainerLow,
+                  clipBehavior: Clip.antiAlias,
+                  child: AppTappable(
+                    key: const ValueKey('drop-all-covers'),
+                    semanticButton: true,
+                    // 不给 semanticLabel：`M3ETappable` 是把 label 和子节点的文字
+                    // 合并成一条的，再传一遍会读成「…换掉这 1 张…都不用图，换成
+                    // 色卡…清掉这 1 张…」，同一句报两遍。让两行文本自己合。
+                    onTap: _dropAll,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '都不用图，换成色卡',
+                                  style: TextStyle(
+                                    fontSize: AppType.body,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '清掉这 ' +
+                                      _suspects.length.toString() +
+                                      ' 张，回落到菜名首字的色卡',
+                                  style: TextStyle(
+                                    fontSize: AppType.caption,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
+    );
+  }
+}
+
+/// 三条判据（`guessCoverPatchOfFile` 的实际规则）。
+class _RulesCard extends StatelessWidget {
+  const _RulesCard({required this.scheme});
+
+  final ColorScheme scheme;
+
+  static const _rules = <(String, String)>[
+    ('整屏截图', '一行行字铺满画面，缩成封面后全是糊字'),
+    ('大片纸底', '白底或浅底占了大半张图，没有菜'),
+    ('横向平色条', '裁进 16:9 只剩中间一条，上下都被切掉'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      color: scheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '什么样的封面会被挑出来',
+              style: TextStyle(
+                fontSize: AppType.label,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            for (var i = 0; i < _rules.length; i++) ...[
+              if (i != 0) const SizedBox(height: AppSpace.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: _rules[i].$1 + '：',
+                            style: TextStyle(
+                              fontSize: AppType.caption,
+                              height: 1.5,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          TextSpan(
+                            text: _rules[i].$2,
+                            style: TextStyle(
+                              fontSize: AppType.caption,
+                              height: 1.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

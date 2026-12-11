@@ -587,7 +587,12 @@ class _PickCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (hasImage)
+                  // 1.9.126：判成"截图裁的"封面不铺图，改画菜系色 + 首字。
+                  // 网格格子只有半屏宽，那条糊字缩进来几乎是噪点，色卡反而
+                  // 一眼认得出是哪道菜（和首页、今日吃什么同一套色）。
+                  if (hasImage && recipe.coverIsShot)
+                    DishColorCover(name: recipe.name, cuisine: recipe.cuisine)
+                  else if (hasImage)
                     Image.file(
                       imageFile(recipe.imagePath!),
                       fit: BoxFit.cover,
@@ -713,25 +718,10 @@ class _PickCard extends StatelessWidget {
   Widget _placeholder(ColorScheme scheme, RecipeRow recipe) => Stack(
     fit: StackFit.expand,
     children: [
-      Container(
-        color: DishGlyph.fillOf(scheme, recipe.cuisine),
-        alignment: Alignment.center,
-        // 首字是纹理不是信息，读屏不用念第二遍菜名。
-        child: ExcludeSemantics(
-          child: Text(
-            _initialOf(recipe.name),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: AppCoverMark.grid,
-              height: 1,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface.withValues(
-                alpha: AppCoverMark.alphaOf(scheme),
-              ),
-            ),
-          ),
-        ),
-      ),
+      // 1.9.126：和无图大卡、截图色卡共用同一个组件，首字按格子高度反算
+      // （101 高的格子 → 42 号）。原来这里写死 64，同一个首字在首页是 96、
+      // 在这里占掉六成格高，点进选菜页像换了一个字号。
+      DishColorCover(name: recipe.name, cuisine: recipe.cuisine),
       Positioned(
         right: 8,
         bottom: 8,
@@ -743,13 +733,6 @@ class _PickCard extends StatelessWidget {
       ),
     ],
   );
-
-  /// 菜名首字。和 `DishPlaceholderCard._initial` 同一取法（按 runes，不切半个字）。
-  static String _initialOf(String name) {
-    final t = name.trim();
-    if (t.isEmpty) return '·';
-    return String.fromCharCode(t.runes.first);
-  }
 }
 
 class _StepBtn extends StatelessWidget {

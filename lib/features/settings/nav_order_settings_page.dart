@@ -59,6 +59,8 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
                     leading: Icon(navPageIcon(_order[i])),
                     title: Text(navPageLabel(_order[i])),
                     subtitle: Text(navPageHint(_order[i])),
+                    // 上移/下移是行内按钮，合并进整行语义就读不到了。
+                    keepTrailingSemantics: true,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

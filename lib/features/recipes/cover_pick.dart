@@ -46,6 +46,13 @@ Future<bool> addCoverInline(BuildContext context, int recipeId) async {
     if (context.mounted) appSnack('封面没存上，再试一次', context: context);
     return false;
   }
+  // 1.9.126：补完图当场判一次「是不是截图裁的」，写进 `recipes.cover_kind`。
+  // 刚选的多半是照片，这一判之后首页那张卡就从色卡长成真图；万一选的还是
+  // 截图（用户对提示点过「还是要用」），它继续是色卡。
+  try {
+    final g = await guessCoverPatchOfFile(imageFile(name));
+    appDb.setCoverKind(recipeId, g?.likely ?? false);
+  } catch (_) {}
   if (context.mounted) appSnack('封面补上了', context: context);
   return true;
 }

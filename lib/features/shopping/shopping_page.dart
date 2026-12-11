@@ -275,10 +275,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
             final row = Row(
               children: [
                 Expanded(
-                  child: Text(
-                    // 1.9.82：和组标题上的「2/4」同一个写法，不带空格。
-                    '已买 ' + done.toString() + '/' + shop.length.toString(),
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  // 1.9.126（U20n）：左边原来是 15 号裸字，右边是实心胶囊，
+                  // 一个字块一个色块，读起来像两件不相干的东西漂在一条纸条上。
+                  // 加一条 4dp 的细进度条，左边才有"形态"，也把"已买多少"
+                  // 从一句话变成一个能一眼扫完的量。
+                  child: _BoughtGauge(
+                    done: done,
+                    total: shop.length,
+                    scheme: scheme,
                   ),
                 ),
                 AppFilledButton.icon(
@@ -869,6 +873,82 @@ class _ItemDialogState extends State<_ItemDialog> {
           child: const Text('取消'),
         ),
         AppFilledButton(onPressed: _submit, child: const Text('好')),
+      ],
+    );
+  }
+}
+
+/// 底栏左侧的「已买 4/6 + 细进度条」（1.9.126 · U20n）。
+///
+/// 三个约束：
+/// - **进度不用强调色**。这一条的右边已经是一枚实心强调色按钮，再加一条
+///   同色的横线，一屏就有两个"要你按的"，§3 的配额当场破。
+/// - **宽度封顶 180**。清单只有两条料时 `Expanded` 会把进度条拉到整行，
+///   一条几乎空的槽比裸字更怪；封顶后它和右边按钮之间还留着一段纸。
+/// - **高度 4**。再细（2）在 135% 下的低密度屏上会被抗锯齿吃成一条浅灰晕，
+///   再粗（6）就抢文字。4 恰好和组标题、发丝线同一个量级。
+class _BoughtGauge extends StatelessWidget {
+  const _BoughtGauge({
+    required this.done,
+    required this.total,
+    required this.scheme,
+  });
+
+  final int done;
+  final int total;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+    // 1.9.126 第二稿：从"字在上、条在下"改成同一行。
+    //
+    // 竖排时 Column 只有字 + 条两行，居中之后视觉重心比右边那枚 52 高的按钮
+    // 低约 9dp，实测条几乎贴着胶囊底圆角。横排之后整组只有一行高，
+    // 怎么居中都是对称的，而且"数字 + 条"读起来才是一条仪表，
+    // 而不是"一句话 + 一根线"。
+    //
+    // 条的宽度不再写死 180：字宽随字号变（135% 下「已买 12/30」能到 124dp），
+    // 写死的条在窄屏会顶出去。用 Flexible 吃掉剩余宽度，上限仍是 180。
+    return Row(
+      children: [
+        Text(
+          // 1.9.82：和组标题上的「2/4」同一个写法，不带空格。
+          '已买 ' + done.toString() + '/' + total.toString(),
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        // Expanded 而不是 Flexible：loose 的 Flexible 里，孩子（一条没有固有宽度的
+        // Stack）只量到 90dp 就停，尾端离右边按钮还有 54dp 的空——看上去像
+        // "条没画完"。Expanded 直接把它顶到按钮左边，再留 12 的呼吸。
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: AppSpace.md),
+            child: SizedBox(
+              // 测试用：这一条的几何照这个 key 取（高 4 / 填充比例）。
+              key: const ValueKey('bought-gauge'),
+              height: 4,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: scheme.onSurface.withValues(alpha: 0.10)),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: ratio,
+                      child: ColoredBox(
+                        // 0.45 是"读得出来、但不是标记"的那一档：和发丝线、
+                        // 组标题的 2/4 属于同一层信息，不该压过右边那枚按钮。
+                        color: scheme.onSurface.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
