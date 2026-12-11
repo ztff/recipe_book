@@ -56,15 +56,17 @@ void main() {
   testWidgets('外观页的「默认排序」,当前值只说一次', (tester) async {
     await pump(tester, const AppearanceSettingsPage());
 
+    // 1.9.125：这一页又长出两截（模糊强度滑块、液态玻璃 / 悬浮底栏两行），
+    // 「默认排序」整行掉到首屏之外。ListView 不构建视口外的子项，直接数
+    // Text 会得到 0——先把它滚进来，这一行才在树里。
+    await tester.scrollUntilVisible(find.text('默认排序'), 200);
+    await tester.pumpAndSettle();
+
     final hit = tester
         .widgetList<Text>(find.byType(Text))
         .where((t) => t.data == '最近更新')
         .length;
-    expect(
-      hit,
-      1,
-      reason: '副标题复述了右侧已经写着的「最近更新」，同一行读起来是两个词',
-    );
+    expect(hit, 1, reason: '副标题复述了右侧已经写着的「最近更新」，同一行读起来是两个词');
     expect(find.text('默认排序'), findsOneWidget);
   });
 
@@ -114,10 +116,7 @@ void main() {
     expect(find.text('就这些'), findsOneWidget);
     expect(find.text('按你的口味随机挑，最近刚做过的不太会重复。'), findsOneWidget);
     expect(
-      tester
-          .widget<Text>(find.text('按你的口味随机挑，最近刚做过的不太会重复。'))
-          .style
-          ?.fontSize,
+      tester.widget<Text>(find.text('按你的口味随机挑，最近刚做过的不太会重复。')).style?.fontSize,
       13,
     );
     expect(textsOfSize(tester, 12), isEmpty, reason: '弹层里还有 12 号的字');
@@ -135,7 +134,8 @@ void main() {
     await tester.tap(find.text('今天吃什么'));
     await tester.pumpAndSettle();
 
-    final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final screen =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
     for (final label in const ['换一批', '就这些']) {
       final r = tester.getRect(find.text(label));
       expect(

@@ -53,13 +53,11 @@ void main() {
 
     await pump(tester, const ShoppingPage());
 
-    final scheme = Theme.of(
-      tester.element(find.text('牛腩')),
-    ).colorScheme;
+    final scheme = Theme.of(tester.element(find.text('牛腩'))).colorScheme;
 
-    final boxes = tester.widgetList<M3ECheckbox>(
-      find.byType(M3ECheckbox),
-    ).toList();
+    final boxes = tester
+        .widgetList<M3ECheckbox>(find.byType(M3ECheckbox))
+        .toList();
     expect(boxes, hasLength(2));
 
     final checked = boxes.firstWhere((b) => b.value == true);
@@ -84,15 +82,24 @@ void main() {
 
     expect(find.byType(AppCard), findsWidgets, reason: '这页原来是裸列表，没有卡片');
     expect(find.byType(M3EDivider), findsWidgets, reason: '二十来行之间要有线');
-    expect(find.text('冰水'), findsOneWidget);
+
+    // ⚠️ 规格变更（1.9.126 U20s）：水那十条（水/开水/清水/热水/温水/凉水/
+    // 冰水/冷水/纯净水/自来水）以前和其余规则一样平铺，一页里十条几乎同名的
+    // 词把真正的规则压掉了。现在折成一组，默认收起，总共只出一行。
+    expect(find.text('水'), findsOneWidget, reason: '水组要有一行自己的标题');
+    expect(find.text('冰水'), findsNothing, reason: '默认收起，不占版面');
+
+    await tester.tap(find.text('水'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('冰水'), findsOneWidget, reason: '展开后十条都在');
   });
 
   testWidgets('识别规则页的文字不写在 outline 上', (tester) async {
     await pump(tester, const IngredientRulesPage());
 
-    final scheme = Theme.of(
-      tester.element(find.text('冰水')),
-    ).colorScheme;
+    final scheme = Theme.of(tester.element(find.text('水'))).colorScheme;
     for (final t in tester.widgetList<Text>(find.byType(Text))) {
       expect(
         t.style?.color,
@@ -110,9 +117,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    final scheme = Theme.of(
-      tester.element(find.text('没有匹配的规则')),
-    ).colorScheme;
+    final scheme = Theme.of(tester.element(find.text('没有匹配的规则'))).colorScheme;
     final title = tester.widget<Text>(find.text('没有匹配的规则'));
     expect(title.style?.fontSize, 15);
     expect(title.style?.color, scheme.onSurface);

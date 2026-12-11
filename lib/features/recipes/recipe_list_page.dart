@@ -23,6 +23,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_sticky_header.dart';
 import '../../widgets/app_selects.dart';
 import '../../widgets/staggered_enter.dart';
 import '../../widgets/empty_glow.dart';
@@ -433,122 +434,52 @@ class _RecipeListPageState extends State<RecipeListPage> {
             return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
-                  child: Column(
-                    children: [
-                      // 副标题：这本菜谱现在有多少道、上次做的是哪道。
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            _subtitle(all),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: AppType.caption,
-                              height: 1.3,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _subtitle(all),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          height: 1.3,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      Padding(
-                        // 1.8.7：屏边距 12 → 20，和列表左右边界对齐，整页一条竖线。
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                        child: AppTextField(
-                          controller: _searchCtrl,
-                          focusNode: _searchFocus,
-                          onChanged: (v) => setState(() => _q = v),
-                          hint: '搜菜名、拼音、标签、用料',
-                          leading: const Icon(Icons.search),
-                          // 1.9.41：标签从第二排胶囊收进这个漏斗。
-                          // trailing 只有 48dp 一个槽位（实测放两个按钮会溢出 48px），
-                          // 所以和「清空」互斥：正在打字时给清空，没在打字时给漏斗。
-                          // 标签选中后会在下面那排补一颗胶囊，缩进漏斗里也看得到。
-                          trailing: _q.isNotEmpty
-                              ? AppIconButton(
-                                  icon: const Icon(Icons.clear),
-                                  tooltip: '清空搜索',
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _q = '');
-                                  },
-                                )
-                              : (_allTags.isEmpty
-                                    ? null
-                                    : AppIconButton(
-                                        icon: const Icon(Icons.filter_list),
-                                        tooltip: '按标签筛选',
-                                        variant: _tag == null
-                                            ? AppIconButtonVariant.standard
-                                            : AppIconButtonVariant.tonal,
-                                        onPressed: _openTagSheet,
-                                      )),
-                        ),
-                      ),
-                      // 1.9：筛选从 M3E chip 换成「实底选中 / 纯文字未选中」的胶囊。
-                      // 一排十个带底胶囊看起来像十个按钮，换掉之后一行只留一个焦点。
-                      //
-                      // 1.9.41：原来标签单独占第二排（高 42dp），一屏首屏就被
-                      // 两排胶囊吃掉 88dp，而且「家常」在菜系和标签里各出现一次，
-                      // 读起来像两个不同的东西。现在标签收进搜索框右侧的漏斗，
-                      // 这一排只留菜系 + 用时；标签被选中时补一颗胶囊在「全部」
-                      // 旁边，等于"当前条件"的回执，点一下就撤。
-                      SizedBox(
-                        height: 46,
-                        child: AppEdgeFade(
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-                            children: [
-                              AppPill(
-                                label: '全部',
-                                selected:
-                                    _cuisine == null &&
-                                    _maxMinutes == null &&
-                                    _tag == null,
-                                onTap: () => setState(() {
-                                  _cuisine = null;
-                                  _maxMinutes = null;
-                                  _tag = null;
-                                }),
-                              ),
-                              const SizedBox(width: 4),
-                              if (_tag != null) ...[
-                                AppPill(
-                                  label: '#' + _tag!,
-                                  selected: true,
-                                  onTap: () => setState(() => _tag = null),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              for (final c in kCuisines) ...[
-                                AppPill(
-                                  label: c,
-                                  selected: _cuisine == c,
-                                  onTap: () => setState(
-                                    () => _cuisine = _cuisine == c ? null : c,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              for (final m in kDurations) ...[
-                                AppPill(
-                                  label: '≤' + m.toString() + '分',
-                                  selected: _maxMinutes == m,
-                                  onTap: () => setState(
-                                    () => _maxMinutes = _maxMinutes == m
-                                        ? null
-                                        : m,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ),
+                ),
+                // 1.9.125：搜索 + 筛选默认钉在顶栏下面（`stickyHeaders`）。
+                // 1.8.7 撤过一次，那时这一层没有底色，卡片从胶囊底下露半截、
+                // 切口很脏。现在实底 + 底部 8dp 渐隐：滚过来的是被化开的，
+                // 不是被切断的。关掉开关就退回 pinned:false，跟着一起滚走。
+                SliverPersistentHeader(
+                  pinned: appSettings.value.stickyHeaders,
+                  delegate: AppStickyHeaderDelegate(
+                    // 搜索块的总高 = 12 上白 + 输入框 + 46 胶囊行 + 20 渐隐。
+                    //
+                    // 输入框那一段不能只写 `appFieldHeight`：M3E 自己算的是
+                    // `heightFor = containerHeight + densityOffset*2`，regular 档
+                    // 还要再加 10。少这 10 就会在窄屏大字号下 bottom overflow
+                    // 10px（压力测试当场抓到）。
+                    //
+                    // 渐隐给 20 不是 8：这一层下面压的是**带文字的紧凑行**，
+                    // 8dp 时第一行标题像被刀切（实拍），20dp 才读成淡出。
+                    // 末尾 +1 是发丝线自己占的那一行（1.9.126）：
+                    // delegate 会从给定高度里扣掉 fade 和线，内容区才和
+                    // 1.9.125 一样高；不补这 1 会在窄屏大字号下把搜索块
+                    // 顶出 1px（`ui_stress_test` 当场抓到）。
+                    minExtent: 12 + appFieldHeight(context) + 10 + 46 + 20 + 1,
+                    maxExtent: 12 + appFieldHeight(context) + 10 + 46 + 20 + 1,
+                    fadeHeight: 20,
+                    // 1.9.126：内容不够长时滚到底，第一行仍卡在这层下面，
+                    // 渐隐压不住（没有滚动量），补一条发丝线把"切字"读成"边界"。
+                    hairline: true,
+                    hairlineColor: scheme.outlineVariant.withValues(alpha: 0.4),
+                    surface: scheme.surface,
+                    child: _searchBlock(context),
                   ),
                 ),
                 if (pick != null)
@@ -612,7 +543,10 @@ class _RecipeListPageState extends State<RecipeListPage> {
                     // 这档必须把手势条也含进去（用手势导航的机器上会短一截）。
                     padding: EdgeInsets.fromLTRB(
                       20,
-                      0,
+                      // 1.9.126：没有今日卡时列表直接顶在搜索条下沿，135% 字号下
+                      // 第一行标题贴着渐隐的尾巴，缺一口气。补 8dp；有今日卡时
+                      // 卡片自带 8 + 32，不用再叠。
+                      pick == null ? AppSpace.sm : 0,
                       20,
                       listBottomClearanceOf(context),
                     ),
@@ -708,6 +642,109 @@ class _RecipeListPageState extends State<RecipeListPage> {
           },
         ),
       ),
+    );
+  }
+
+  /// 搜索框 + 筛选胶囊。
+  ///
+  /// 1.9.125：这一块默认钉在顶栏下面（[stickyHeadersOf]），关掉就跟着
+  /// 副标题一起滚走。内容一个字没改——只是从 Column 的第二个孩子
+  /// 提升成了一整条 sliver，搜索框和胶囊之间的 12dp 也还在自己的 padding 里。
+  Widget _searchBlock(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          // 1.8.7：屏边距 12 → 20，和列表左右边界对齐，整页一条竖线。
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: AppTextField(
+            controller: _searchCtrl,
+            focusNode: _searchFocus,
+            onChanged: (v) => setState(() => _q = v),
+            hint: '搜菜名、拼音、标签、用料',
+            leading: const Icon(Icons.search),
+            // 1.9.41：标签从第二排胶囊收进这个漏斗。
+            // trailing 只有 48dp 一个槽位（实测放两个按钮会溢出 48px），
+            // 所以和「清空」互斥：正在打字时给清空，没在打字时给漏斗。
+            // 标签选中后会在下面那排补一颗胶囊，缩进漏斗里也看得到。
+            trailing: _q.isNotEmpty
+                ? AppIconButton(
+                    icon: const Icon(Icons.clear),
+                    tooltip: '清空搜索',
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() => _q = '');
+                    },
+                  )
+                : (_allTags.isEmpty
+                      ? null
+                      : AppIconButton(
+                          icon: const Icon(Icons.filter_list),
+                          tooltip: '按标签筛选',
+                          variant: _tag == null
+                              ? AppIconButtonVariant.standard
+                              : AppIconButtonVariant.tonal,
+                          onPressed: _openTagSheet,
+                        )),
+          ),
+        ),
+        // 1.9：筛选从 M3E chip 换成「实底选中 / 纯文字未选中」的胶囊。
+        // 一排十个带底胶囊看起来像十个按钮，换掉之后一行只留一个焦点。
+        //
+        // 1.9.41：原来标签单独占第二排（高 42dp），一屏首屏就被
+        // 两排胶囊吃掉 88dp，而且「家常」在菜系和标签里各出现一次，
+        // 读起来像两个不同的东西。现在标签收进搜索框右侧的漏斗，
+        // 这一排只留菜系 + 用时；标签被选中时补一颗胶囊在「全部」
+        // 旁边，等于"当前条件"的回执，点一下就撤。
+        SizedBox(
+          height: 46,
+          child: AppEdgeFade(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+              children: [
+                AppPill(
+                  label: '全部',
+                  selected:
+                      _cuisine == null && _maxMinutes == null && _tag == null,
+                  onTap: () => setState(() {
+                    _cuisine = null;
+                    _maxMinutes = null;
+                    _tag = null;
+                  }),
+                ),
+                const SizedBox(width: 4),
+                if (_tag != null) ...[
+                  AppPill(
+                    label: '#' + _tag!,
+                    selected: true,
+                    onTap: () => setState(() => _tag = null),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                for (final c in kCuisines) ...[
+                  AppPill(
+                    label: c,
+                    selected: _cuisine == c,
+                    onTap: () =>
+                        setState(() => _cuisine = _cuisine == c ? null : c),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                for (final m in kDurations) ...[
+                  AppPill(
+                    label: '≤' + m.toString() + '分',
+                    selected: _maxMinutes == m,
+                    onTap: () => setState(
+                      () => _maxMinutes = _maxMinutes == m ? null : m,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

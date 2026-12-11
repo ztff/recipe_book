@@ -37,12 +37,17 @@ void main() {
     appSettings.value = const AppSettings();
   });
 
-  Future<void> pumpPage(WidgetTester tester, Widget page, {bool dark = true}) async {
+  Future<void> pumpPage(
+    WidgetTester tester,
+    Widget page, {
+    bool dark = true,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     tester.platformDispatcher.textScaleFactorTestValue = 1.35;
-    tester.platformDispatcher.platformBrightnessTestValue =
-        dark ? Brightness.dark : Brightness.light;
+    tester.platformDispatcher.platformBrightnessTestValue = dark
+        ? Brightness.dark
+        : Brightness.light;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -53,7 +58,8 @@ void main() {
 
   /// 页面里所有 `Text` 的显式颜色，都不该等于 scheme.outline。
   void expectNoOutlineText(WidgetTester tester, String where) {
-    final scheme = Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme;
+    final scheme = Theme.of(tester.element(find.byType(Scaffold).first))
+        .colorScheme;
     final outline = scheme.outline;
     final texts = tester.widgetList<Text>(find.byType(Text));
     final bad = <String>[];
@@ -86,14 +92,20 @@ void main() {
     }
   });
 
-  testWidgets('编辑页的类型说明是 AppNote 那一档（13 / onSurfaceVariant）', (tester) async {
+  testWidgets('编辑页的类型行：开关副标题写自动判定结果（14 / onSurfaceVariant）', (tester) async {
     await pumpPage(tester, const RecipeEditPage(recipeId: 1));
-    final text = find.textContaining('自动判定');
+    // ⚠️ 规格变更（1.9.126 U20g）：以前「自动 / 荤 / 素 / 主食」四段同权并列，
+    // 说明用一行 AppNote（13）。现在拆成「自动判定」开关 + 条件三档，说明并入
+    // 开关副标题——副标题归 M3E 列表统一给（bodyMedium 14 / onSurfaceVariant），
+    // 手写 13 会被它覆盖，所以这里按 14 认。
+    final text = find.textContaining('按菜名和用料猜');
     expect(text, findsOneWidget);
     final style = tester.widget<Text>(text).style!;
-    expect(style.fontSize, 13);
+    expect(style.fontSize, 14);
     final scheme = Theme.of(tester.element(text)).colorScheme;
     expect(style.color, scheme.onSurfaceVariant);
+    // 开关本体也在，说明是挂在它下面的。
+    expect(find.text('自动判定'), findsOneWidget);
   });
 
   testWidgets('选菜页行首标签「排序」用 onSurfaceVariant', (tester) async {

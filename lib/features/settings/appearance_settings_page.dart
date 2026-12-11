@@ -274,6 +274,57 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   value: s.frostedGlass,
                   onChanged: (v) => _apply(s.copyWith(frostedGlass: v)),
                 ),
+                // 1.9.125：模糊强度，1~100 无极。
+                //
+                // 值本身就是 sigma，不做百分比换算——界面上写 20，代码里当 20 用。
+                // 毛玻璃关着时滑块置灰但**值保留**：关掉再打开还是上次那一档，
+                // 不会把用户调了半天的手感清掉。
+                AppListTile(
+                  leading: Icon(Icons.tune, color: scheme.onSurfaceVariant),
+                  title: const Text('模糊强度'),
+                  subtitle: const Text('40 以上基本看不出背后是什么'),
+                  trailing: Text(
+                    s.glassBlur.toString(),
+                    style: appRowSubtitle(context),
+                  ),
+                ),
+                // 滑块同样不跟字号放大：见上方字号滑块那段注释（M3E 滑块在
+                // 135% 下坐标换算会失准）。
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: MediaQuery.withNoTextScaling(
+                    child: M3ESlider(
+                      value: s.glassBlur.toDouble(),
+                      min: 1,
+                      max: 100,
+                      label: s.glassBlur.toString(),
+                      onChanged: s.frostedGlassActive
+                          ? (v) => _apply(s.copyWith(glassBlur: v.round()))
+                          : null,
+                    ),
+                  ),
+                ),
+                const M3EDivider(),
+                // 1.9.125（U19c 拆出）：液态玻璃 = 玻璃面上那层"厚度"光。
+                //
+                // 与毛玻璃是两项独立的东西：光不依赖模糊。没开毛玻璃时底栏是
+                // 实底，光只能读成一圈亮边，这一行副标题据实写，不静默忽略。
+                AppSwitchTile(
+                  leading: Icon(
+                    Icons.auto_awesome_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: const Text('液态玻璃'),
+                  subtitle: Text(
+                    s.reduceEffects
+                        ? '已关闭：减少视觉效果开着'
+                        : s.frostedGlassActive
+                        ? '玻璃面上的一圈光：内沿亮线 + 顶部内光'
+                        : '没开毛玻璃，只剩一圈亮边',
+                  ),
+                  value: s.liquidGlass,
+                  onChanged: (v) => _apply(s.copyWith(liquidGlass: v)),
+                ),
                 const M3EDivider(),
                 // 1.9.77：也换回列表项了（同上）。开关仍然只由开关自己响应，
                 // 整行不接管点击——跟烹饪模式那页一致。
@@ -287,6 +338,53 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                   value: s.reduceEffects,
                   onChanged: (v) => _apply(s.copyWith(reduceEffects: v)),
+                ),
+                const M3EDivider(),
+                // 1.9.125：底栏形态。默认悬浮（1.9.85 起的现状），这一项是
+                // 给"想要回传统 M3 那条通栏"的人留的出口。
+                AppSwitchTile(
+                  leading: Icon(
+                    Icons.view_agenda_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: const Text('悬浮底栏'),
+                  subtitle: Text(
+                    s.floatingBar ? '浮起的胶囊，四周留白 + 投影' : '贴底通栏，M3 标准样式',
+                  ),
+                  value: s.floatingBar,
+                  onChanged: (v) => _apply(s.copyWith(floatingBar: v)),
+                ),
+                const M3EDivider(),
+                // 1.9.125：只有独立页吃这一项——详情页「加清单 / 开始烹饪」、
+                // 烹饪模式「上一步 / 下一步」。选菜 / 采购清单是 tab 页，它们
+                // 底下就是主壳胶囊，再浮一条会变成"双层下巴"，所以不受影响。
+                AppSwitchTile(
+                  leading: Icon(
+                    Icons.smart_button_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: const Text('悬浮操作条'),
+                  subtitle: Text(
+                    s.floatActionBar
+                        ? '详情页和烹饪模式的底部按钮，浮成一枚胶囊'
+                        : '贴着页尾放，按钮直接落在纸上',
+                  ),
+                  value: s.floatActionBar,
+                  onChanged: (v) => _apply(s.copyWith(floatActionBar: v)),
+                ),
+                const M3EDivider(),
+                // 1.9.125：两处——首页「搜索 + 筛选胶囊」、设置页三个分组标题。
+                AppSwitchTile(
+                  leading: Icon(
+                    Icons.vertical_align_top,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: const Text('顶部吸顶'),
+                  subtitle: Text(
+                    s.stickyHeaders ? '首页搜索条、设置分组标题，滚动时钉在顶栏下' : '跟着内容一起滚走',
+                  ),
+                  value: s.stickyHeaders,
+                  onChanged: (v) => _apply(s.copyWith(stickyHeaders: v)),
                 ),
               ],
             ),

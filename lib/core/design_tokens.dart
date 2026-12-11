@@ -186,6 +186,38 @@ abstract final class AppType {
   static const double stepHeight = 1.62;
 }
 
+/// 色卡上那个菜名首字（1.9.126）。
+///
+/// 它**不是文字**，是一块压在纯色面上的水印：不参与字阶、不跟用户字号缩放，
+/// 尺寸只按它所在的那块版面反算（16:9 大卡 96、选菜网格 64、46 方缩略图 22）。
+/// 所以不放进 [AppType]——放进去会被"字阶必须递增"那条测试当成一档字号。
+/// 也因为同样的理由，`type_scale_guard_test` 允许这几个数是字面量之外的常量。
+abstract final class AppCoverMark {
+  /// 16:9 大色卡（首页第一张无图的菜、今日卡）上，96 号左右刚好填满封面。
+  static const double card = 96;
+
+  /// 选菜页两列网格，格子只有半屏宽。
+  static const double grid = 64;
+
+  /// 「今天吃什么」结果行左侧那枚 46×46 的缩略图。
+  static const double thumb = 22;
+
+  /// 大色卡 / 网格上首字的透明度（1.9.126 分亮度）。
+  ///
+  /// 原来是同一档 0.07。深色下首字是亮字压深底，同一个透明度对比更高——
+  /// 实拍里深色网格的「番 / 可」比浅色响一截，水印变成了半个标题。
+  /// 深色降一档到 0.05，浅色保持 0.07：两边读起来的重量才对得上。
+  static double alphaOf(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark ? 0.05 : 0.07;
+
+  /// 46 方块缩略图上的首字透明度。
+  ///
+  /// 面积只有大卡的四分之一左右，字号 22，同样的透明度在这么小的块上几乎看不见，
+  /// 所以基础档比大卡高一档（浅色 0.10 / 深色 0.07），同理由亮度分档。
+  static double thumbAlphaOf(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark ? 0.07 : 0.10;
+}
+
 /// 主题开关：1.7.39 期间保留一键退回旧观感的能力。
 ///
 /// 换主题这种事最怕"改完发现某页崩了又退不回去"，留这个常量，

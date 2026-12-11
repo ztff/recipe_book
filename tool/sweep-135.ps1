@@ -124,6 +124,64 @@ function Tap-DescLike {
   throw ("没找到含「$Needle」的元素，当前屏幕：`n" + ((Get-DescList $xml) -join ' / '))
 }
 
+# 1.9.126：详情页必须进**有封面**的那道菜（封面那四层只有有图才拍得到），但不能再
+# 写死菜名——以前固定点「葱油拌面」，只要这道菜不在列表里（改名、删除、换了种子数据）
+# Stage 2 就抛错，连着两批只能人工补拍。
+# 改成"挑第一张有封面的卡"：卡片 desc 形如「菜名\n时长 · 菜系\nN 人份」，没图的还会
+# 带一句「还没拍照片」。按这两条筛，点面积最小的那个（卡片本体，不是外层网格），
+# 点完验一下是不是真进了详情，没进就退回来换下一张。
+function Tap-FirstCoveredCard {
+  # 1.9.126 重写：播种数据的卡片 desc 里根本没有「N 人份」这一句（实测 dump 只有菜名），
+  # 原来按「人份」筛等于永远筛不到；首屏又常常只有今日卡，列表卡还在视口外。
+  # 现在按"版面"认：首页列表是通栏卡（宽 ≥ 700、高 ≥ 300、顶边不进搜索区），
+  # 取最靠上的那一张点进去，验一下「返回」出现就算到位。
+  # 名字沿用 Tap-FirstCoveredCard，是为了不动 Stage 2 的调用点和图注。
+  $uiWords = @(
+    '我的食谱', '记一道菜', '排序', '全部', '家常', '川菜', '粤菜', '湘菜', '江浙',
+    '按标签筛选', '今天做', '换一个', '主食', '拍一张照片', '菜谱', '选菜', '统计', '设置'
+  )
+  for ($round = 0; $round -lt 4; $round++) {
+    $xml = Get-UiXml
+    $cands = @()
+    foreach ($m in [regex]::Matches($xml, '<node[^>]*/?>')) {
+      $node = $m.Value
+      $desc = [regex]::Match($node, 'content-desc="([^"]*)"').Groups[1].Value
+      $text = [regex]::Match($node, 'text="([^"]*)"').Groups[1].Value
+      $label = if ($desc -ne '') { $desc } else { $text }
+      if ($label -eq '') { continue }
+      if ($uiWords -contains $label) { continue }
+      $b = [regex]::Match($node, 'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+      if (-not $b.Success) { continue }
+      $x1 = [int]$b.Groups[1].Value; $y1 = [int]$b.Groups[2].Value
+      $x2 = [int]$b.Groups[3].Value; $y2 = [int]$b.Groups[4].Value
+      if (($x2 - $x1) -lt 700) { continue }
+      if (($y2 - $y1) -lt 300) { continue }
+      if ($y1 -lt 700) { continue }
+      $cands += [pscustomobject]@{
+        X    = [int](($x1 + $x2) / 2)
+        Y    = [int](($y1 + $y2) / 2)
+        Top  = $y1
+        Area = ($x2 - $x1) * ($y2 - $y1)
+      }
+    }
+    if ($cands.Count -eq 0) {
+      Invoke-Adb @('shell', 'input', 'swipe', '540', '1800', '540', '900', '300') | Out-Null
+      Start-Sleep -Milliseconds 900
+      continue
+    }
+    foreach ($p in ($cands | Sort-Object Top)) {
+      Invoke-Adb @('shell', 'input', 'tap', "$($p.X)", "$($p.Y)") | Out-Null
+      Start-Sleep -Milliseconds 1200
+      if (@(Find-DescPoints -Xml (Get-UiXml) -Prefix '返回').Count -gt 0) { return }
+      Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
+      Start-Sleep -Milliseconds 900
+    }
+    Invoke-Adb @('shell', 'input', 'swipe', '540', '1800', '540', '900', '300') | Out-Null
+    Start-Sleep -Milliseconds 900
+  }
+  throw ('首页没点进任何一道菜，当前屏幕：`n' + ((Get-DescList (Get-UiXml)) -join ' / '))
+}
+
 # 1.9.96：Tap-DescLike 是"点一下就算数"——候选可能落在屏外的文字节点上，也可能落在
 # 两行之间的空隙里，页面纹丝不动，一路等到 Wait-Desc 超时才报错，只能人工补拍。
 # 「关于」这一行 1.9.93 / 1.9.94 / 1.9.95 三代都是这么补出来的。
@@ -312,7 +370,7 @@ $CapOf = @{
   '07-识别' = '识别'
   '08-识别规则' = '识别规则'
   '09-关于' = '关于'
-  '10-详情' = '详情（葱油拌面，有封面）'
+  '10-详情' = '详情（第一张有封面的菜）'
   '10b-烹饪步骤' = '烹饪步骤（全屏一张纸）'
   '11-编辑菜谱' = '编辑菜谱'
   '12-选菜' = '选菜'
@@ -345,8 +403,18 @@ function Start-App {
   }
   # 底栏的「菜谱」只在这一层有：上一段可能停在某个子页（识别规则 / 编辑），
   # 返回箭头才是唯一出口。最多退三次，退到首页就停（多按一次会把 App 退到桌面）。
-  for ($i = 0; $i -lt 3; $i++) {
-    if ((Get-UiXml) -match 'content-desc="菜谱"') { break }
+  #
+  # 1.9.126：编辑页有未保存的改动时，按一次返回先弹「还没保存 / 继续编辑 / 放弃」，
+  # 不答它就一直停在那儿——Stage 4 收尾停在编辑页，Stage 5 开头就卡死过一次。
+  # 所以每退一步先看一眼是不是在问话，问就把「放弃」点掉，再继续退。
+  for ($i = 0; $i -lt 4; $i++) {
+    $xml = Get-UiXml
+    if ($xml -match 'content-desc="菜谱"') { break }
+    if (((Get-DescList $xml) -join ' ') -match '还没保存|继续编辑') {
+      Tap-DescLike '放弃'
+      Start-Sleep -Milliseconds 800
+      continue
+    }
     Invoke-Adb @('shell', 'input', 'keyevent', '4') | Out-Null
     Start-Sleep -Milliseconds 900
   }
@@ -400,15 +468,16 @@ if ($runAll -or $Stage -eq 1) {
 }
 
 # ---------- 第 2 段：详情、编辑 ----------
-# 详情页必须进**有封面**的那道菜（葱油拌面）：1.9.83 才发现这页以前固定进
-# 「番茄牛腩汤」，而它没有封面，封面上那四层——进光、暗角、顶部压暗、底部渐隐
-# ——一张都没被拍过。"有封面没封面在详情页不是进哪张都一样"，是两种页头。
+# 详情页必须进**有封面**的那道菜：封面上那四层（进光、暗角、顶部压暗、底部渐隐）
+# 只有有图才拍得到；有没有封面在详情页是两种页头，不是进哪张都一样（1.9.83）。
+# 1.9.126 之前固定点「葱油拌面」，菜不在列表里就整段失败，改成按 dump 挑第一张
+# 有封面的卡（见 Tap-FirstCoveredCard）。
 if ($runAll -or $Stage -eq 2) {
   Start-App
 
-  Tap-DescLike '葱油拌面'
+  Tap-FirstCoveredCard
   Wait-Desc -Prefix '返回' | Out-Null
-  Add-Shot '10-详情' '详情（葱油拌面，有封面）'
+  Add-Shot '10-详情' '详情（第一张有封面的菜）'
 
   # 1.9.92：烹饪模式以前没进过巡检。它是全屏一张纸——没有标题栏、正文 28 号起、
   # 底下两颗胶囊，跟其他页不是同一套写法，135% 下最容易出事的就是这一步正文。
@@ -502,10 +571,13 @@ if (($runAll -or $Stage -eq 4) -and -not $SkipCropPages) {
     Tap-Desc '完成'
     Wait-Desc -Prefix '编辑菜谱' | Out-Null
     # 识别会改编辑页里的字段，这里只丢弃、不保存：返回会问一句
+    # （1.9.126：问话是「还没保存 / 继续编辑 / 放弃」，原来按「丢弃」找，永远点不到）
     Tap-Desc '返回'
     Start-Sleep -Milliseconds 900
     $xml = Get-UiXml
-    if ((Get-DescList $xml) -match '丢弃') { Tap-DescLike '丢弃' }
+    if (((Get-DescList $xml) -join ' ') -match '还没保存|继续编辑') {
+      Tap-DescLike '放弃'
+    }
     Start-Sleep -Milliseconds 600
   } catch {
     Write-Host ("  跳过检查配图：" + $_.Exception.Message)

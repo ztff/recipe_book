@@ -16,6 +16,7 @@ import 'settings_common.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/scroll_shade.dart';
+import '../../widgets/app_sticky_header.dart';
 
 /// 设置首页：分组标签 + 行 + 一根发丝线，没有卡片容器（1.8.92 / P4）。
 ///
@@ -110,27 +111,35 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       appBar: appTabBar(context, title: '设置'),
       body: ScrollShade(
-        child: ListView(
-          // 1.9.121：主壳 extendBody 之后，最后一组要能被完整推到胶囊上方。
-          padding: EdgeInsets.fromLTRB(
-            AppSpace.page,
-            AppSpace.sm,
-            AppSpace.page,
-            listBottomClearanceOf(context),
-          ),
-          children: [
+        // 1.9.125：分组标题改成滚动时钉住（`stickyHeaders`）。原来是
+        // ListView + 一整条 `_group`（灰标签和行焊在同一个 Column 里），
+        // 钉不住——Flutter 只能钉 sliver 的边界，钉不了 Column 的某个孩子。
+        // 所以拆成「pinned 标题 sliver + 行块 sliver」两条一组。
+        child: CustomScrollView(
+          slivers: [
             // 顶部三格：只是数字，不是卡片。
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.lg),
-              child: Row(
-                children: [
-                  _stat(context, '菜谱', _recipeCount),
-                  _stat(context, '图片', _images),
-                  _stat(context, '做菜记录', _cookCount),
-                ],
+            SliverPadding(
+              // 1.9.121：主壳 extendBody 之后，最后一组要能被完整推到胶囊上方。
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                AppSpace.sm,
+                AppSpace.page,
+                0,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                  child: Row(
+                    children: [
+                      _stat(context, '菜谱', _recipeCount),
+                      _stat(context, '图片', _images),
+                      _stat(context, '做菜记录', _cookCount),
+                    ],
+                  ),
+                ),
               ),
             ),
-            _group(context, '界面', [
+            ..._groupSlivers(context, '界面', [
               _Entry(
                 '外观与列表',
                 // 1.9.119：副标题原来是「跟随系统 · 字号 135% · 默认排序 最近更新」，
@@ -162,7 +171,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 () => _open(const NavOrderSettingsPage()),
               ),
             ]),
-            _group(context, '数据', [
+            ..._groupSlivers(context, '数据', [
               _Entry(
                 '数据与备份',
                 // 1.8.92：副标题只留"什么时候备份过"，导入/导出的说明在二级页里，
@@ -180,16 +189,27 @@ class _SettingsPageState extends State<SettingsPage> {
                 () => _open(const RecognitionSettingsPage()),
               ),
             ]),
-            _group(context, '其他', [
+            ..._groupSlivers(context, '其他', [
               _Entry(
                 '关于',
                 '版本、获取更新、离线说明',
                 () => _open(const AboutSettingsPage()),
               ),
             ]),
-            const AppNote(
-              '所有数据只存在这台手机上，不上传。',
-              padding: EdgeInsets.only(left: 4, top: AppSpace.xl),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: listBottomClearanceOf(context)),
+              sliver: SliverToBoxAdapter(
+                child: const AppNote(
+                  '所有数据只存在这台手机上，不上传。',
+                  // 20 是页面边距（原来挂在 ListView 的 padding 上），4 是
+                  // 这句注释自己往里缩的那一点。
+                  padding: EdgeInsets.only(
+                    left: AppSpace.page + 4,
+                    right: AppSpace.page,
+                    top: AppSpace.xl,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -197,36 +217,75 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// 分组：灰标签 + 若干行，行间一根 1px 发丝线，外面不套卡片。
-  Widget _group(BuildContext context, String title, List<_Entry> entries) {
+  /// 一组设置：灰标签 + 若干行，行间一根 1px 发丝线，外面不套卡片。
+  ///
+  /// 1.9.125：拆成两条 sliver —— 标题单独成一条 `SliverPersistentHeader`
+  /// （滚动时贴在顶栏下面），行块跟着滚。拆开是钉住的前提：Flutter 只能
+  /// 钉 sliver 的边界，钉不住 Column 里的某个孩子。
+  ///
+  /// 标题给两档高度：`maxExtent` 带 24 的上白，`minExtent` 只有字。钉住之后
+  /// 那段上白会被自己吃掉、标题滑到顶栏下沿停住。不折的话三个标题每个都留
+  /// 24dp 空，一屏要少一行。
+  List<Widget> _groupSlivers(
+    BuildContext context,
+    String title,
+    List<_Entry> entries,
+  ) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xl, bottom: AppSpace.sm),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: AppType.label,
-              height: 1.25,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 1.2,
-              color: scheme.onSurfaceVariant,
+    final labelHeight = MediaQuery.textScalerOf(context)
+        .scale(AppType.label * 1.25);
+    return [
+      SliverPersistentHeader(
+        pinned: stickyHeadersOf(context),
+        delegate: AppStickyHeaderDelegate(
+          minExtent: labelHeight + AppSpace.sm,
+          maxExtent: AppSpace.xl + labelHeight + AppSpace.sm,
+          surface: scheme.surface,
+          // 渐隐会把下一行（也就是这组的第一行）标题漂白，这里不要。
+          fade: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              0,
+              AppSpace.page,
+              AppSpace.sm,
+            ),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: AppType.label,
+                  height: 1.25,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 1.2,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         ),
-        for (var i = 0; i < entries.length; i++) ...[
-          if (i > 0)
-            // 发丝线：1px，颜色是描边的 60%，刚好能分开两行又不画成表格。
-            Container(
-              height: 1,
-              color: scheme.outlineVariant.withValues(alpha: 0.6),
-            ),
-          _row(context, entries[i]),
-        ],
-      ],
-    );
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0)
+                  // 发丝线：1px，颜色是描边的 60%，刚好能分开两行又不画成表格。
+                  Container(
+                    height: 1,
+                    color: scheme.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                _row(context, entries[i]),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _row(BuildContext context, _Entry e) {

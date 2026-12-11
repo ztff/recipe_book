@@ -8,6 +8,12 @@ import 'theme.dart';
 
 enum AppThemeMode { system, light, dark }
 
+/// 模糊强度滑块的默认档（= 1.9.125 之前写死的 `sigma 20`）。
+///
+/// 1.9.125 起这一档改成可调（1~100 无极），默认值必须落回老观感——
+/// 默认值一变，所有没动过设置的人重开 App 会觉得"糊度不对"。
+const int kDefaultGlassBlur = 20;
+
 /// 列表排序方式，索引与列表页下拉菜单一致。
 const kSortOptions = <(String, String)>[
   ('recent', '最近更新'),
@@ -33,6 +39,11 @@ class AppSettings {
     this.reduceEffects = false,
     this.pureBlack = false,
     this.frostedGlass = false,
+    this.glassBlur = kDefaultGlassBlur,
+    this.liquidGlass = true,
+    this.floatingBar = true,
+    this.floatActionBar = true,
+    this.stickyHeaders = true,
     this.dynamicColor = false,
   });
 
@@ -83,6 +94,63 @@ class AppSettings {
   /// 调用点只读这个，别在页面里自己拼 `frostedGlass && !reduceEffects`——
   /// 漏一处就会出现"外观页说关了、底栏还在糊"。
   bool get frostedGlassActive => frostedGlass && !reduceEffects;
+
+  /// 高斯模糊强度（1.9.125）：1~100 无极，**值本身就是 sigma**，不做换算。
+  ///
+  /// 为什么直连：这一档的量纲就是 `ImageFilter.blur` 的 sigma，界面上写 1~100、
+  /// 代码里当 1~100 用，中间不插一层"百分比 → 像素"的映射，以后看代码的人
+  /// 不用反推。默认 20 正好是 1.9.124 之前写死的那个值。
+  ///
+  /// 40 以上基本看不出背后是什么：`BackdropFilter` 的模糊核半径约 3×sigma，
+  /// sigma 40 已经是半径 120 的一整片色，再往上只是纯烧 GPU。上限仍然给到
+  /// 100（用户要的范围就是 1~100），只在副标题提示，不替人截断。
+  final int glassBlur;
+
+  /// 液态玻璃（1.9.125 · U19c 拆出独立开关）：玻璃面上那层"厚度"光。
+  ///
+  /// 与 [frostedGlass] 是**独立**的两项，不是包含关系——这正是这一版要拆的：
+  /// 1.9.124 把光写死在"开了磨砂才有"，用户没法只要光、也没法只要糊。
+  ///
+  /// 两者各自能用，只是没开磨砂时玻璃面是实底，光只能读成一圈亮边 +
+  /// 顶部白光，没有"玻璃"可加。外观页那一行按实说，不做静默忽略。
+  ///
+  /// 默认 **true**：1.9.124 已经把光做进磨砂底栏，默认关等于把那版观感退回。
+  final bool liquidGlass;
+
+  /// 底栏形态（1.9.125）：true = 悬浮胶囊，false = 普通 M3 贴底通栏。
+  ///
+  /// 默认 **true**：1.9.85 起底栏就是悬浮的，把老用户顶回贴底通栏是改观感，
+  /// 不是修 bug。开关是给"想要回传统 M3 那条带"的人留的出口。
+  final bool floatingBar;
+
+  /// 悬浮操作条（1.9.125）：独立页底部的按钮组浮成一枚胶囊。
+  ///
+  /// 管的是**不显示主导航栏的页面**——详情页「加清单 / 开始烹饪」、烹饪模式
+  /// 「上一步 / 下一步」。它们底部没有导航栏，浮起来不会撞；而 tab 页里的
+  /// 选菜 / 采购清单操作条**不在此列**，那两页下方就是主壳胶囊，
+  /// 再浮一条就是"双层下巴"（见 `ui-framework.md` §7.33）。
+  ///
+  /// 默认 **true**：这一版要的就是"该按的东西一直在手边"。觉得吵可以在
+  /// 外观页关掉，退回通栏贴底。
+  final bool floatActionBar;
+
+  /// 顶部吸顶（1.9.125）：滚动时把搜索条 / 分组标题钉在顶栏下面。
+  ///
+  /// 两处：首页「搜索 + 分类胶囊」、设置页四个分组标题（界面 / 数据 / 识别 /
+  /// 其他）。钉住的东西必须自带底色，否则会和下面的内容叠字。
+  ///
+  /// 和 [floatActionBar] 是两类：一个是**底部**浮在内容上，一个是**顶部**
+  /// 钉在滚动区上沿。合成一个开关会让人只能全要或全不要。
+  final bool stickyHeaders;
+
+  /// 底栏这一刻的模糊强度，直接给 `ImageFilter.blur`。钳到滑块范围，
+  /// 免得库里存着 0 或 300 把画面搞成"一点没糊"或"全屏一坨"。
+  double get glassSigma => glassBlur.clamp(1, 100).toDouble();
+
+  /// 液态玻璃这一刻生不生效：自身开关 + 没被"减少视觉效果"降级。
+  ///
+  /// 跟 [frostedGlassActive] 同一条纪律：页面里只读这个，别自己拼。
+  bool get liquidGlassActive => liquidGlass && !reduceEffects;
 
   /// 跟随壁纸取色（1.9.124 · U19b）：种子换成系统给的 primary。
   ///
@@ -136,6 +204,11 @@ class AppSettings {
     bool? reduceEffects,
     bool? pureBlack,
     bool? frostedGlass,
+    int? glassBlur,
+    bool? liquidGlass,
+    bool? floatingBar,
+    bool? floatActionBar,
+    bool? stickyHeaders,
     bool? dynamicColor,
   }) {
     return AppSettings(
@@ -152,6 +225,11 @@ class AppSettings {
       reduceEffects: reduceEffects ?? this.reduceEffects,
       pureBlack: pureBlack ?? this.pureBlack,
       frostedGlass: frostedGlass ?? this.frostedGlass,
+      glassBlur: glassBlur ?? this.glassBlur,
+      liquidGlass: liquidGlass ?? this.liquidGlass,
+      floatingBar: floatingBar ?? this.floatingBar,
+      floatActionBar: floatActionBar ?? this.floatActionBar,
+      stickyHeaders: stickyHeaders ?? this.stickyHeaders,
       dynamicColor: dynamicColor ?? this.dynamicColor,
     );
   }
@@ -192,6 +270,20 @@ class AppSettings {
       // 不该让第一次打开的人先看到一版奇怪的界面。
       pureBlack: (g('pure_black') ?? '0') == '1',
       frostedGlass: (g('frosted_glass') ?? '0') == '1',
+      // 1.9.125：模糊强度。老库没这个 key，落回 20（= 1.9.124 写死的 sigma），
+      // 所以升级上来的观感跟之前一模一样。越界的值钳回滑块范围。
+      glassBlur:
+          (int.tryParse(g('glass_blur') ?? '$kDefaultGlassBlur') ??
+                  kDefaultGlassBlur)
+              .clamp(1, 100),
+      // 两项都默认 **开**：它们描述的是 1.9.124 已经上线的观感（磨砂上有光、
+      // 底栏是悬浮胶囊），默认关等于把升级用户推回一版更旧的界面。
+      liquidGlass: (g('liquid_glass') ?? '1') == '1',
+      floatingBar: (g('floating_bar') ?? '1') == '1',
+      // 1.9.125 的悬浮三件：操作条与吸顶都默认开（同上，描述的是"这一版
+      // 想要的形态"，不是"更花哨的可选项"），关掉都退回通栏 / 随滚动消失。
+      floatActionBar: (g('float_action_bar') ?? '1') == '1',
+      stickyHeaders: (g('sticky_headers') ?? '1') == '1',
       // 也默认关：跟着壁纸走是"换一种配色来源"，不是更好的默认。
       dynamicColor: (g('dynamic_color') ?? '0') == '1',
     );
@@ -213,6 +305,11 @@ class AppSettings {
       db.setSetting('reduce_effects', reduceEffects ? '1' : '0');
       db.setSetting('pure_black', pureBlack ? '1' : '0');
       db.setSetting('frosted_glass', frostedGlass ? '1' : '0');
+      db.setSetting('glass_blur', glassBlur.toString());
+      db.setSetting('liquid_glass', liquidGlass ? '1' : '0');
+      db.setSetting('floating_bar', floatingBar ? '1' : '0');
+      db.setSetting('float_action_bar', floatActionBar ? '1' : '0');
+      db.setSetting('sticky_headers', stickyHeaders ? '1' : '0');
       db.setSetting('dynamic_color', dynamicColor ? '1' : '0');
     });
   }

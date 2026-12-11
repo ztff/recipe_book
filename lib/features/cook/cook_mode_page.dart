@@ -20,6 +20,7 @@ import '../../widgets/photo_viewer.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_floating_action_bar.dart';
 import 'step_fit.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
@@ -617,8 +618,7 @@ class _CookModePageState extends State<CookModePage>
     // 退到最小一档还排不下才回到滚动（那时确实字太多了）。
     final textScale = MediaQuery.textScalerOf(context).scale(28) / 28;
     final hasImage = _steps[i].imagePath != null;
-    final hasTimer =
-        (_steps[i].timerSeconds ?? 0) > 0 || _timers.of(i) != null;
+    final hasTimer = (_steps[i].timerSeconds ?? 0) > 0 || _timers.of(i) != null;
     // 1.8.96：当前这一页背后一盏暖光池。烹饪时一屏只该有一个焦点，这层光
     // 替掉了"再加描边/徽标"那种更吵的强调方式。切页时 190ms 淡入淡出，
     // 翻走的页面自动灭掉；系统开了"减少动态效果"就立刻切换。
@@ -631,89 +631,87 @@ class _CookModePageState extends State<CookModePage>
           width: textWidth,
           height: box.maxHeight,
           textScale: textScale,
-          reservedHeight: kStepPaddingReserve +
+          reservedHeight:
+              kStepPaddingReserve +
               (hasTimer ? kStepTimerReserve : 0) +
               (hasImage
-                  ? stepImageReserve(
-                      width: textWidth,
-                      height: box.maxHeight,
-                    )
+                  ? stepImageReserve(width: textWidth, height: box.maxHeight)
                   : 0),
         );
         return Stack(
-        fit: StackFit.expand,
-        children: [
-          IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: glowing ? 1 : 0,
-              duration: AppMotion.enabled(context)
-                  ? AppMotion.state
-                  : Duration.zero,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, 0.02),
-                    radius: 0.95,
-                    colors: [
-                      scheme.primary.withValues(alpha: dark ? 0.14 : 0.10),
-                      scheme.primary.withValues(alpha: 0),
-                    ],
-                    stops: const [0, 0.78],
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: glowing ? 1 : 0,
+                duration: AppMotion.enabled(context)
+                    ? AppMotion.state
+                    : Duration.zero,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, 0.02),
+                      radius: 0.95,
+                      colors: [
+                        scheme.primary.withValues(alpha: dark ? 0.14 : 0.10),
+                        scheme.primary.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.78],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-            child: ConstrainedBox(
-              // 文字短的时候整块垂直居中（中段不留大片空白），长的时候从顶上往下排。
-              constraints: BoxConstraints(
-                minHeight: (box.maxHeight - 48).clamp(0, double.infinity),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_steps[i].imagePath != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: GestureDetector(
-                        onTap: () => showPhotoViewer(
-                          context,
-                          imageFullPath(_steps[i].imagePath!),
-                          caption: '第 ' + (i + 1).toString() + ' 步',
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.file(
-                            imageFile(_steps[i].imagePath!),
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+            SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+              child: ConstrainedBox(
+                // 文字短的时候整块垂直居中（中段不留大片空白），长的时候从顶上往下排。
+                constraints: BoxConstraints(
+                  minHeight: (box.maxHeight - 48).clamp(0, double.infinity),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_steps[i].imagePath != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        child: GestureDetector(
+                          onTap: () => showPhotoViewer(
+                            context,
+                            imageFullPath(_steps[i].imagePath!),
+                            caption: '第 ' + (i + 1).toString() + ' 步',
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.file(
+                              imageFile(_steps[i].imagePath!),
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),
+                    Text(
+                      _steps[i].text,
+                      style: TextStyle(
+                        fontSize: fontSize,
+                        height: kStepLineHeight,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: -0.2,
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  Text(
-                    _steps[i].text,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      height: kStepLineHeight,
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: -0.2,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  // 计时胶囊嵌在步骤里：设了时长的步骤才出现，翻到哪步就在哪步操作。
-                  _timerPill(context, i),
-                ],
+                    // 计时胶囊嵌在步骤里：设了时长的步骤才出现，翻到哪步就在哪步操作。
+                    _timerPill(context, i),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-      );
+          ],
+        );
       },
     );
   }
@@ -765,90 +763,92 @@ class _CookModePageState extends State<CookModePage>
         final liveShown = t == null ? preset! : t.remainingAt(_nowMs);
         final liveExpired = t != null && liveShown <= 0;
         return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: _withDing(
-        i,
-        PressScale(
-          scale: AppMotion.pressScale,
-          child: AppTappable(
-            onTap: toggle,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            // 1.9.114：以前传 `semanticLabel: '计时 ' + _fmt(...)`，胶囊里又排了
-            // 一遍读数 → 念成「计时 03:00 / 03:00 / 开始计时」。不传 label，
-            // 让「03:00 开始计时」自己合成一句。
-            semanticButton: true,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
+          padding: const EdgeInsets.only(top: 28),
+          child: _withDing(
+            i,
+            PressScale(
+              scale: AppMotion.pressScale,
+              child: AppTappable(
+                onTap: toggle,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(
-                  color:
-                      liveRunning ? scheme.primary : scheme.outlineVariant,
-                  width: liveRunning ? 1.5 : 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.timer_outlined,
-                    size: 20,
-                    color:
-                        liveRunning ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    _fmt(liveShown),
-                    style: TextStyle(
-                      fontSize: AppType.timer,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                      color: scheme.onSurface,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                // 1.9.114：以前传 `semanticLabel: '计时 ' + _fmt(...)`，胶囊里又排了
+                // 一遍读数 → 念成「计时 03:00 / 03:00 / 开始计时」。不传 label，
+                // 让「03:00 开始计时」自己合成一句。
+                semanticButton: true,
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(
+                      color: liveRunning
+                          ? scheme.primary
+                          : scheme.outlineVariant,
+                      width: liveRunning ? 1.5 : 1,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    liveExpired
-                        ? '时间到'
-                        : (t == null
-                            ? '开始计时'
-                            : (liveRunning ? '暂停' : '继续')),
-                    style: TextStyle(
-                      fontSize: AppType.caption,
-                      height: 1.2,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (t != null) ...[
-                    const SizedBox(width: 6),
-                    // 1.9.100：原来是裸 GestureDetector + 4dp padding（点击区
-                    // 只有 26dp）。换成 AppTappable 补按下反馈，padding 抬到 8
-                    // 让手指更好瞄准；读屏也能报出这是个按钮。
-                    AppTappable(
-                      onTap: () => _resetTimer(i),
-                      borderRadius: BorderRadius.circular(20),
-                      semanticLabel: '重置第 ' + (i + 1).toString() + ' 步的计时',
-                      semanticButton: true,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Icon(
-                          Icons.restart_alt,
-                          size: 18,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.timer_outlined,
+                        size: 20,
+                        color: liveRunning
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        _fmt(liveShown),
+                        style: TextStyle(
+                          fontSize: AppType.timer,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                          color: scheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        liveExpired
+                            ? '时间到'
+                            : (t == null
+                                  ? '开始计时'
+                                  : (liveRunning ? '暂停' : '继续')),
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          height: 1.2,
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-                  ],
-                ],
+                      if (t != null) ...[
+                        const SizedBox(width: 6),
+                        // 1.9.100：原来是裸 GestureDetector + 4dp padding（点击区
+                        // 只有 26dp）。换成 AppTappable 补按下反馈，padding 抬到 8
+                        // 让手指更好瞄准；读屏也能报出这是个按钮。
+                        AppTappable(
+                          onTap: () => _resetTimer(i),
+                          borderRadius: BorderRadius.circular(20),
+                          semanticLabel: '重置第 ' + (i + 1).toString() + ' 步的计时',
+                          semanticButton: true,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Icon(
+                              Icons.restart_alt,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
       },
     );
   }
@@ -859,39 +859,48 @@ class _CookModePageState extends State<CookModePage>
   /// 和实底按钮的内边距不同，135% 字号下会差 2dp。套 IntrinsicHeight + stretch
   /// 让矮的那个被拉齐，而不是去调某个按钮的 padding（调完换个字号又对不上）。
   Widget _bottomBar(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: AppOutlinedButton.icon(
-                onPressed: _index == 0 ? null : () => _goto(_index - 1),
-                icon: const Icon(Icons.chevron_left),
-                label: const Text('上一步'),
-              ),
+    // 1.9.125：默认浮成一枚胶囊（`floatActionBar`，外观页可关）。
+    //
+    // 这里只换"外观"，不改成 Stack 叠在正文上：做菜时一屏一步、正文不滚动，
+    // 一叠上去 28 号大字就会被自己盖住。真正需要叠的是详情页那种长列表。
+    final row = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: AppOutlinedButton.icon(
+              onPressed: _index == 0 ? null : () => _goto(_index - 1),
+              icon: const Icon(Icons.chevron_left),
+              label: const Text('上一步'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: _index == _steps.length - 1
-                  ? AppFilledButton.icon(
-                      onPressed: _finish,
-                      icon: const Icon(Icons.check),
-                      label: const Text('做完了'),
-                    )
-                  : AppFilledButton.icon(
-                      onPressed: () => _goto(_index + 1),
-                      icon: const Icon(Icons.chevron_right),
-                      label: const Text('下一步'),
-                    ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: _index == _steps.length - 1
+                ? AppFilledButton.icon(
+                    onPressed: _finish,
+                    icon: const Icon(Icons.check),
+                    label: const Text('做完了'),
+                  )
+                : AppFilledButton.icon(
+                    onPressed: () => _goto(_index + 1),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('下一步'),
+                  ),
+          ),
+        ],
       ),
     );
+
+    if (!floatingActionBarOf(context)) {
+      return SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        child: row,
+      );
+    }
+    return AppFloatingActionBar(child: row);
   }
 }
 

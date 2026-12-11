@@ -162,16 +162,21 @@ void main() {
       await tester.tap(find.text('设置').last);
       await tester.pumpAndSettle();
 
-      final list = tester.widget<ListView>(
+      // ⚠️ 结构变更（1.9.125）：设置页为了让分组标题能钉住，从
+      // `ListView` 换成了 `CustomScrollView`（钉不住 Column 里的某个孩子）。
+      // 这一条钉的规格没变——底部仍然留「底栏实测高 + 16」，只是这 16 现在
+      // 挂在最后一条 `SliverPadding` 上，不再挂在 ListView 的 padding 上。
+      final view = tester.widget<CustomScrollView>(
         find
             .descendant(
               of: find.byType(SettingsPage),
-              matching: find.byType(ListView),
+              matching: find.byType(CustomScrollView),
             )
             .first,
       );
+      final tail = view.slivers.last as SliverPadding;
       expect(
-        list.padding!.resolve(TextDirection.ltr).bottom,
+        tail.padding.resolve(TextDirection.ltr).bottom,
         extentOf(tester) + AppSpace.lg,
       );
     });

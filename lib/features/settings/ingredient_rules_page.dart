@@ -2,6 +2,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/constants.dart';
 import '../../core/design_tokens.dart';
+import '../../core/ingredient_rules.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
@@ -30,6 +31,13 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
   String _filter = '全部';
   List<IngredientRuleRow> _rows = const [];
   bool _loading = true;
+
+  /// 1.9.126：「水」那一组（水 / 开水 / 清水 / 热水 / 温水 / 凉水 / 冰水 /
+  /// 冷水 / 纯净水 / 自来水）默认折起来。以前十条并排躺在列表里，一屏九条
+  /// 几乎一模一样，找别的规则得先滚过它们。
+  ///
+  /// 只在"全部 + 没搜索"时折：搜索时用户找的就是具体某个写法，直接给结果。
+  bool _waterOpen = false;
 
   static const _filters = ['全部', '主料', '辅料', '调料', '自定义'];
 
@@ -228,33 +236,35 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                     onChanged: (_) => _load(),
                   ),
                 ),
-                // 批一 U03：边距从 12 收到 20、间距 6 收到 8 之后左端对齐了首页，
-                // 但五枚在 130% 下总宽约 1148px（屏 1080），仍然放不下——「自定义」
-                // 一进来就顶在屏幕右缘上，"义"的右半被硬切。横向列表能滚是对的，
-                // 切一半读起来像坏了。渐隐带从默认 40 加宽到 56（148px），
-                // 让最后一枚在滚到位之前先淡出去，读成"还有更多"而不是"被裁掉"。
-                AppEdgeFade(
-                  width: 56,
-                  child: SizedBox(
-                    height: 44,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      // 批一 U03：原来是 12 / 6，135% 字号下最后一枚离屏幕右缘
-                      // 只剩 4dp、五枚之间只剩 3dp，读起来像一坨。跟首页标签行
-                      // 对齐到 20 / 8——同一套横滑胶囊，两页不该有两套边距。
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      children: [
-                        for (final f in _filters)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: AppChoiceChip(
-                              label: Text(f),
-                              selected: _filter == f,
-                              onSelected: (_) => setState(() => _filter = f),
-                            ),
+                // 1.9.124 · U03 收尾：这排原来套着一层 56 宽的 AppEdgeFade。
+                // 理由是 135% 字号下「自定义」的最后一笔被屏幕右缘切掉，
+                // 渐隐能让读的人理解成"还有更多"而不是"被裁了"。
+                //
+                // 胶囊左右内边距从 16 收到 12 之后，五枚合计 329dp，一屏放得下
+                // （可用 371）、右边距回到 20，前提消失。而渐隐是按"右端 56dp
+                // 永远淡出"画的，与滚到哪儿无关——这一排已经不需要滚，它就变成
+                // 盖在最后一枚上的一层没来由的白雾。所以整层撤掉，直接给 SizedBox。
+                //
+                // 编号状态见 `docs/ui-review-1.9.md` §78–§79。
+                SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    // 批一 U03：原来是 12 / 6，135% 字号下最后一枚离屏幕右缘
+                    // 只剩 4dp、五枚之间只剩 3dp，读起来像一坨。跟首页标签行
+                    // 对齐到 20 / 8——同一套横滑胶囊，两页不该有两套边距。
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    children: [
+                      for (final f in _filters)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: AppChoiceChip(
+                            label: Text(f),
+                            selected: _filter == f,
+                            onSelected: (_) => setState(() => _filter = f),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
                 Expanded(
@@ -306,9 +316,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                               color: scheme.surfaceContainerLow,
                               child: Column(
                                 children: [
-                                  for (var i = 0; i < _visible.length; i++) ...[
+                                  for (var i = 0; i < _tiles.length; i++) ...[
                                     if (i > 0) const M3EDivider(),
-                                    _ruleTile(_visible[i]),
+                                    _tiles[i],
                                   ],
                                 ],
                               ),
@@ -318,6 +328,71 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                 ),
               ],
             ),
+    );
+  }
+
+  /// 这一屏实际要铺的行。「水」那一组在同一条上折起来（1.9.126）。
+  List<Widget> get _tiles {
+    final list = _visible;
+    final canFold = _search.text.trim().isEmpty && _filter == '全部';
+    if (!canFold) return [for (final r in list) _ruleTile(r)];
+
+    final water = list.where((e) => kWaterNames.contains(e.name)).toList();
+    final out = <Widget>[];
+    var waterDone = false;
+    for (final r in list) {
+      if (kWaterNames.contains(r.name)) {
+        if (waterDone) continue;
+        waterDone = true;
+        if (water.isNotEmpty) out.add(_waterGroup(water));
+        continue;
+      }
+      out.add(_ruleTile(r));
+    }
+    return out;
+  }
+
+  /// 折起来的那一条：一组只有一个开关（整组开 / 整组关）+ 一个展开箭头。
+  Widget _waterGroup(List<IngredientRuleRow> rows) {
+    final onCount = rows.where((e) => e.enabled).length;
+    final allOn = onCount == rows.length;
+    return Column(
+      children: [
+        AppListTile(
+          dense: true,
+          title: const Text('水'),
+          subtitle: Text(
+            rows.length.toString() + ' 种写法 · 已开 ' + onCount.toString(),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              M3ESwitch(
+                value: allOn,
+                onChanged: (v) {
+                  for (final r in rows) {
+                    appDb.setIngredientRuleEnabled(r.id, v);
+                  }
+                  _load();
+                },
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                _waterOpen ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+          onTap: () => setState(() => _waterOpen = !_waterOpen),
+        ),
+        if (_waterOpen)
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: _ruleTile(r),
+            ),
+      ],
     );
   }
 

@@ -1,6 +1,7 @@
 import '../../platform/material_bridge.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/pick_image.dart';
 import '../../core/screenshot_guess.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
@@ -8,6 +9,7 @@ import '../../data/image_store.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/recipe_card.dart';
@@ -138,6 +140,46 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
     _scan();
   }
 
+  /// 1.9.126：一步下台的出口。
+  ///
+  /// 「换一张」对着一张整屏截图其实很难选对：手机相册里随手一张就是截图。
+  /// 而"只裁上半"这条路走不通——封面在裁剪时就存成了 16:9，原始整屏
+  /// `image_store` 里没有留，裁掉的那部分已经没了。
+  /// 所以给的是另一条路：这些封面全清掉，页面上自然回落到菜系色 + 首字的
+  /// 色卡（首页、选菜网格、今日吃什么同一套 `DishGlyph.fillOf`）。
+  /// 色卡不比一张糊字差，而且一眼认得出是哪道菜。
+  Future<void> _dropAll() async {
+    final n = _suspects.length;
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (c) => AppAlertDialog(
+        title: Text('这 ' + n.toString() + ' 张都不用图？'),
+        content: const Text('封面会清掉，换成菜名首字的色卡。原来那张图一起删掉，不能恢复。'),
+        actions: [
+          AppTextButton(
+            muted: true,
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          AppFilledButton(
+            danger: true,
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('都不用图'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    for (final r in _suspects) {
+      final old = r.imagePath;
+      appDb.setRecipeCover(r.id, null);
+      if (old != null) await deleteImageQuietly(old);
+    }
+    if (!mounted) return;
+    appSnack('换了 ' + n.toString() + ' 张色卡', context: context);
+    _scan();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -223,6 +265,24 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                           fontSize: AppType.caption,
                           height: 1.6,
                           color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      // 1.9.126：换不出一张好图的时候，还有「干脆不用图」这条路。
+                      // 不铺满一整行，只在说明底下挂一个文字按钮——这一屏的主动作
+                      // 仍然是行尾那四个「换一张」。
+                      const SizedBox(height: AppSpace.md),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: AppTextButton(
+                          onPressed: _dropAll,
+                          height: 36,
+                          child: Text(
+                            '都不用图，换成色卡',
+                            style: TextStyle(
+                              fontSize: AppType.caption,
+                              color: scheme.primary,
+                            ),
+                          ),
                         ),
                       ),
                     ],

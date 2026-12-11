@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
 import 'support/test_cover.dart';
+
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/paths.dart';
@@ -74,21 +76,13 @@ void main() {
 
     final h1 = tester.getSize(find.byType(RecipeCard).at(0)).height;
     final h2 = tester.getSize(find.byType(RecipeCard).at(1)).height;
-    expect(
-      h1,
-      h2,
-      reason: '原来有没有胶囊差 20dp，两张一样的卡并排就参差',
-    );
+    expect(h1, h2, reason: '原来有没有胶囊差 20dp，两张一样的卡并排就参差');
 
     // 角标必须落在封面里：封面高 = 卡宽 * 9/16
     final cardTop = tester.getTopLeft(find.byType(RecipeCard).at(0)).dy;
     final coverBottom = cardTop + 350 * 9 / 16;
     final chipTop = tester.getTopLeft(find.text('做过 1 次 · 今天')).dy;
-    expect(
-      chipTop,
-      lessThan(coverBottom),
-      reason: '胶囊已经挪到封面上，不该再出现在文字区',
-    );
+    expect(chipTop, lessThan(coverBottom), reason: '胶囊已经挪到封面上，不该再出现在文字区');
     expect(chipTop, greaterThan(cardTop));
   });
 
@@ -116,14 +110,10 @@ void main() {
       isNot(const Color(0xFFFFFFFF)),
       reason: '无封面时不能再把字写死成白色：浅底 + 白字 = 一块灰蒙蒙的坏图',
     );
-    expect(
-      find.byType(Image),
-      findsNothing,
-      reason: '没有图就不该再去解一张图',
-    );
+    expect(find.byType(Image), findsNothing, reason: '没有图就不该再去解一张图');
   });
 
-  testWidgets('选菜网格的无图格是虚线框 + 「还没拍照片」', (tester) async {
+  testWidgets('选菜网格的无图格是首字色卡 + 极淡相机角标', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -134,12 +124,22 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DashedPanel), findsWidgets, reason: '空位用虚线，不用实心米块');
-    expect(find.text('还没拍照片'), findsWidgets);
+    // ⚠️ 规格变更（1.9.126 U20j）：空位从「白底虚线框 + 相机 + 还没拍照片」
+    // 换成首页那套首字色卡。原因：一屏四格里三格长得完全一样，扫过去分不出
+    // 是哪道菜，而空位比真照片还亮。色卡按菜系取色、按菜名取首字。
+    expect(find.byType(DashedPanel), findsNothing, reason: '空位不再是虚线框，换成菜系色卡');
+    expect(find.text('还没拍照片'), findsNothing, reason: '格子里写一句话会跟菜名抢读，缺图只留一枚角标');
     expect(
       find.text('补一张照片'),
       findsNothing,
       reason: '点这格是选中这道菜，不是拍照——不能写成按钮语气',
+    );
+    // 首字取的是菜名第一个字，测试数据为了排序加了 a/b 前缀，所以这里是 b。
+    expect(find.text('b'), findsOneWidget, reason: '无图格上要有菜名首字，才认得出是哪道菜');
+    expect(
+      find.byIcon(Icons.photo_camera_outlined),
+      findsWidgets,
+      reason: '缺图仍要留一个肉眼可辨的记号',
     );
   });
 }

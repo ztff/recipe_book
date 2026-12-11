@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
 import 'support/test_cover.dart';
+
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/paths.dart';
@@ -54,11 +56,7 @@ void main() {
   test('hasCoverImage：字符串非空不等于有封面，得看文件在不在', () {
     expect(hasCoverImage(null), isFalse);
     expect(hasCoverImage(''), isFalse);
-    expect(
-      hasCoverImage('gone.jpg'),
-      isFalse,
-      reason: '路径还在、文件没了——这正是最难看的那一档',
-    );
+    expect(hasCoverImage('gone.jpg'), isFalse, reason: '路径还在、文件没了——这正是最难看的那一档');
     final name = writeTestCover('ok.png');
     expect(hasCoverImage(name), isTrue);
   });
@@ -103,11 +101,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('今天做'), findsOneWidget);
-    expect(
-      find.byType(Image),
-      findsNothing,
-      reason: '读不出来的图和没有图，在同一条分支里',
-    );
+    expect(find.byType(Image), findsNothing, reason: '读不出来的图和没有图，在同一条分支里');
     final name = tester.widget<Text>(find.text('a可乐鸡翅'));
     expect(
       name.style?.color,
@@ -136,7 +130,7 @@ void main() {
     );
   });
 
-  testWidgets('选菜网格：图没了当空位处理，虚线框 + 「还没拍照片」', (tester) async {
+  testWidgets('选菜网格：图没了当空位处理，走首字色卡', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -146,12 +140,12 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: PickTabPage()));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DashedPanel), findsWidgets);
-    expect(find.text('还没拍照片'), findsWidgets);
-    expect(
-      find.byType(Image),
-      findsNothing,
-      reason: '网格格子里也别去解缺文件',
-    );
+    // ⚠️ 规格变更（1.9.126 U20j）：见 `ui_1945` 同一条。缺图和"从没拍过"
+    // 现在走同一条色卡路径（`hasCoverImage` 先判存在，判不住才落 errorBuilder），
+    // 不再有虚线框和「还没拍照片」。
+    expect(find.byType(DashedPanel), findsNothing);
+    expect(find.text('还没拍照片'), findsNothing);
+    expect(find.text('a'), findsOneWidget, reason: '首字取菜名第一个字（测试数据带 a/b 排序前缀）');
+    expect(find.byType(Image), findsNothing, reason: '网格格子里也别去解缺文件');
   });
 }

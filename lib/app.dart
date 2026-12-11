@@ -332,12 +332,17 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 // 1.9.85 A3：底栏从"贴底一条带"变成"浮起来的一枚胶囊"。
                 // 1.9.120：收窄压矮（U18）+ 可选磨砂（U19d）。
-                // 磨砂只认 frostedGlassActive（自己开着、且没被"减少视觉效果"降级），
-                // 页面里不许再拼一次 `frostedGlass && !reduceEffects`。
+                // 1.9.125：形态可切回贴底通栏（floatingBar）、模糊强度可调
+                // （glassBlur）、玻璃面那层光独立开关（liquidGlass）。
+                // 三个 getter 都在 AppSettings 里判完了 reduceEffects 的降级，
+                // 页面里不许再拼一次 `xxx && !reduceEffects`。
                 bottomNavigationBar: KeyedSubtree(
                   key: _barKey,
                   child: AppFloatingBottomBar(
                     frosted: s.frostedGlassActive,
+                    liquid: s.liquidGlassActive,
+                    sigma: s.glassSigma,
+                    floating: s.floatingBar,
                     onBlackPaper: s.pureBlackFor(Theme.of(context).brightness),
                     child: M3ENavigationBar(
                       backgroundColor: Colors.transparent,
@@ -354,7 +359,12 @@ class _HomeShellState extends State<HomeShell> {
                       // 8dp 的 baselineExtraPadding（共 16dp）。浮起来的胶囊
                       // 不是贴底通栏，该用 flexible 档（small，即 heightSmall 64）。
                       // 两处合起来：135% 字号下 110 → 70，100% 下 104 → 64。
-                      size: M3ENavBarSize.small,
+                      //
+                      // 1.9.125：贴底通栏反过来要回 medium（80）——那才是普通 M3
+                      // NavigationBar 的高度，用 small 会显得又扁又不像导航栏。
+                      size: s.floatingBar
+                          ? M3ENavBarSize.small
+                          : M3ENavBarSize.medium,
                       selectedIndex: index,
                       onDestinationSelected: (i) =>
                           setState(() => _current = order[i]),

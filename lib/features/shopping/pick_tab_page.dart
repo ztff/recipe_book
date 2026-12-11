@@ -16,7 +16,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_surfaces.dart';
-import '../../widgets/dashed_panel.dart';
+import '../../widgets/dish_glyph.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -591,10 +591,10 @@ class _PickCard extends StatelessWidget {
                     Image.file(
                       imageFile(recipe.imagePath!),
                       fit: BoxFit.cover,
-                      errorBuilder: (c, e, s) => _placeholder(scheme),
+                      errorBuilder: (c, e, s) => _placeholder(scheme, recipe),
                     )
                   else
-                    _placeholder(scheme),
+                    _placeholder(scheme, recipe),
                   if (selected)
                     Positioned(
                       right: 6,
@@ -700,52 +700,56 @@ class _PickCard extends StatelessWidget {
     );
   }
 
-  // 1.9.45：无图格不再是"一整块米色"。
+  // 1.9.126：无图格从「白底虚线框 + 相机 + 还没拍照片」换成首页那套首字色卡。
   //
-  // 两列网格里"照片 → 米块 → 照片 → 米块"读起来像四个格子坏了两个；
-  // 而且米色块比旁边的照片更亮，视线反而被空的地方勾走。改成虚线框 + 相机 +
-  // 「还没拍照片」——虚线在这套语言里就是"待填"（和统计页空态同一套），
-  // 而且它不铺底，纸面透上来，空位就不会比内容更响。
+  // 为什么要换：一屏四格里三格长得一模一样（1.9.125 实拍），扫过去分不出是哪
+  // 道菜，空位又比内容更响。色卡按菜系取色、按菜名取首字，用的是首页
+  // `DishPlaceholderCard` 同一个 `DishGlyph.fillOf`——同一道菜在首页和选菜页
+  // 是同一个颜色、同一个字。
   //
-  // 文案用"还没拍照片"而不是"补一张照片"：点这个格子是**选中这道菜**，
-  // 不是拍照。按钮式的祈使句会让人以为能在这儿补图，点下去却变了个选择状态。
-  //
-  // 1.9.50：虚线框的边距从 6 收到 9，跟下面文字块的左内距对齐
-  // （文字块是 fromLTRB(9, 7, 9, 6)）。以前框比菜名往外多探 3dp，
-  // 一列格子看下来"框"和"字"是两条竖线，空位像是临时贴上去的。
-  Widget _placeholder(ColorScheme scheme) => Padding(
-    padding: const EdgeInsets.all(9),
-    child: DashedPanel(
-      radius: 10,
-      strokeWidth: 1.5,
-      padding: const EdgeInsets.all(AppSpace.sm),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.photo_camera_outlined,
-              // 18 而不是 20：这个图标只是"这格空着"的记号，不是按钮，
-              // 135% 字号下 20 会跟下面的文案抢重量。
-              size: 18,
-              color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              '还没拍照片',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppType.label,
-                height: 1.2,
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+  // 为什么不写「还没拍照片」：这一格点下去是**选中这道菜**，不是拍照。写成
+  // 祈使或陈述句都会让人以为这儿能补图（1.9.45 已经踩过一次"点下去变成选中"）。
+  // 缺图只留一枚极淡的相机角标：是个记号，不是按钮。
+  Widget _placeholder(ColorScheme scheme, RecipeRow recipe) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Container(
+        color: DishGlyph.fillOf(scheme, recipe.cuisine),
+        alignment: Alignment.center,
+        // 首字是纹理不是信息，读屏不用念第二遍菜名。
+        child: ExcludeSemantics(
+          child: Text(
+            _initialOf(recipe.name),
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: AppCoverMark.grid,
+              height: 1,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface.withValues(
+                alpha: AppCoverMark.alphaOf(scheme),
               ),
             ),
-          ],
+          ),
         ),
       ),
-    ),
+      Positioned(
+        right: 8,
+        bottom: 8,
+        child: Icon(
+          Icons.photo_camera_outlined,
+          size: 15,
+          color: scheme.onSurface.withValues(alpha: 0.30),
+        ),
+      ),
+    ],
   );
+
+  /// 菜名首字。和 `DishPlaceholderCard._initial` 同一取法（按 runes，不切半个字）。
+  static String _initialOf(String name) {
+    final t = name.trim();
+    if (t.isEmpty) return '·';
+    return String.fromCharCode(t.runes.first);
+  }
 }
 
 class _StepBtn extends StatelessWidget {

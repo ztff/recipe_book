@@ -77,7 +77,10 @@ class RecipeCard extends StatelessWidget {
                   Positioned(
                     top: AppSpace.sm + 2,
                     right: AppSpace.sm + 2,
-                    child: CoverBadge(text: chip, highlight: recipe.cookCount > 0),
+                    child: CoverBadge(
+                      text: chip,
+                      highlight: recipe.cookCount > 0,
+                    ),
                   ),
               ],
             ),
@@ -208,10 +211,12 @@ class DishPlaceholderCard extends StatelessWidget {
                             style: TextStyle(
                               // 首字水印不属字阶：它是一片纹理，尺寸跟着卡片
                               // 高度走（96 号在这里大约填满封面），不随字号档位变。
-                              fontSize: 96,
+                              fontSize: AppCoverMark.card,
                               height: 1,
                               fontWeight: FontWeight.w600,
-                              color: scheme.onSurface.withValues(alpha: 0.07),
+                              color: scheme.onSurface.withValues(
+                                alpha: AppCoverMark.alphaOf(scheme),
+                              ),
                             ),
                           ),
                         ),

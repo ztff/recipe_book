@@ -6,6 +6,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../platform/material_bridge.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/constants.dart';
 import '../../core/design_tokens.dart';
 import '../../core/dish_kind.dart';
@@ -28,6 +29,7 @@ import '../../widgets/app_controls.dart';
 import 'recipe_detail_sections.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_floating_action_bar.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/glass.dart';
@@ -184,8 +186,17 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
           ? SystemUiOverlayStyle.light
           : SystemUiOverlayStyle.dark,
       child: AppBottomBarInset(
-        height: 72,
+        // 提示条要让开底栏。1.9.126：不再写 88 / 72 两个字面量，
+        // 直接问组件要（悬浮 88 / 贴底 72，都不含手势条）。
+        height: AppFloatingActionBar.contentHeightOf(
+          floating: floatingActionBarOf(context),
+        ),
         child: Scaffold(
+          // 1.9.125：底栏浮起来之后，列表要能从胶囊底下穿过去，否则最后一条
+          // 步骤会在胶囊上沿被硬切一刀（1.8.7 首页吸顶栽的就是这一刀）。
+          // 关掉悬浮时不开：那时底栏是一组裸按钮、没有底色，穿过去就是
+          // 按钮直接压在正文上。
+          extendBody: floatingActionBarOf(context),
           body: CustomScrollView(
             controller: _sc,
             slivers: [
@@ -214,10 +225,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                   onEdit: _edit,
                   onDelete: _delete,
                   // 16:9 反推：392.7dp 宽 → 220.9dp（原来写死 200，比比例矮 9%）。
-                  cover: (MediaQuery.sizeOf(context).width / kCoverAspect).clamp(
-                    0.0,
-                    280.0,
-                  ),
+                  cover: (MediaQuery.sizeOf(context).width / kCoverAspect)
+                      .clamp(0.0, 280.0),
                   onCoverTap: hasImage
                       ? () => showPhotoViewer(
                           context,
@@ -230,7 +239,17 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                // 底部让位跟着底栏形态走：浮起来时给它一倍胶囊高，
+                // 贴底时原来的 24 就够。
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  24 +
+                      (floatingActionBarOf(context)
+                          ? AppFloatingActionBar.clearanceOf(context)
+                          : 0),
+                ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // 1.8.3 进场：标题 → 说明 → 元信息 → 标签，40ms 一档，
@@ -245,9 +264,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                               Expanded(
                                 child: Text(
                                   r.name,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.headlineSmall,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall,
                                 ),
                               ),
                             ],
@@ -299,9 +318,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                               fontSize: AppType.caption,
                               height: 1.3,
                               letterSpacing: 0.2,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -334,7 +353,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            for (final t in r.tags) AppAssistChip(label: Text(t)),
+                            for (final t in r.tags)
+                              AppAssistChip(label: Text(t)),
                           ],
                         ),
                       ),
@@ -397,40 +417,53 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               ),
             ],
           ),
-          bottomNavigationBar: SafeArea(
-            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
-              children: [
-                AppOutlinedButton.icon(
-                  onPressed: () => addRecipeToShopping(context, r),
-                  icon: const Icon(Icons.add_shopping_cart),
-                  label: const Text('加清单'),
-                  height: 52,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppFilledButton.icon(
-                    onPressed: d.steps.isEmpty
-                        ? null
-                        : () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => CookModePage(detail: d),
-                              ),
-                            );
-                            if (mounted) _reload();
-                          },
-                    icon: const Icon(Icons.local_fire_department),
-                    label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
-                    height: 52,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          bottomNavigationBar: _actionBar(context, r, d),
         ),
       ),
     );
+  }
+
+  /// 底部两个按钮（加清单 / 开始烹饪）。
+  ///
+  /// 1.9.125：默认浮成一枚胶囊，`extendBody` 让列表从它底下穿过去；
+  /// 关掉（`floatActionBar`）就退回原来那组贴着页尾的裸按钮。
+  /// 两态用的是同一个 [Row]，只有外壳不同——按钮尺寸、间距一处都不改。
+  Widget _actionBar(BuildContext context, RecipeRow r, RecipeDetail d) {
+    final row = Row(
+      children: [
+        AppOutlinedButton.icon(
+          onPressed: () => addRecipeToShopping(context, r),
+          icon: const Icon(Icons.add_shopping_cart),
+          label: const Text('加清单'),
+          height: 52,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: AppFilledButton.icon(
+            onPressed: d.steps.isEmpty
+                ? null
+                : () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CookModePage(detail: d),
+                      ),
+                    );
+                    if (mounted) _reload();
+                  },
+            icon: const Icon(Icons.local_fire_department),
+            label: Text(d.steps.isEmpty ? '还没有步骤，先编辑' : '开始烹饪'),
+            height: 52,
+          ),
+        ),
+      ],
+    );
+    if (!floatingActionBarOf(context)) {
+      return SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: row,
+      );
+    }
+    return AppFloatingActionBar(insetX: 16, child: row);
   }
 }
 
@@ -658,10 +691,12 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
         // 收起进度越高，这条越接近实底面色。
         // 1.8.2：收到只剩顶栏时改成毛玻璃——此时封面图正从这条下面滑过去，
         // 模糊能看见；展开状态下（t≈0）不加，否则等于把封面自己糊掉。
+        // 1.9.125：强度不再写死 20，跟着外观页那根滑块走（同一个 sigma，
+        // 顶栏只是按收起进度 t 线性淡入，免得收起途中整条栏突然"啪"地糊住）。
         if (t > 0.01)
           IgnorePointer(
             child: AppGlass(
-              sigma: 20 * t,
+              sigma: appSettings.value.glassSigma * t,
               opacity: 0.72 * t,
               color: surface,
               child: const SizedBox.expand(),
@@ -821,4 +856,3 @@ String _kindLine(RecipeRow r) {
   ];
   return parts.join(' · ');
 }
-

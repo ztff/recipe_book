@@ -15,6 +15,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_fields.dart';
+import '../../widgets/app_floating_action_bar.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -174,10 +175,16 @@ class _ShoppingPageState extends State<ShoppingPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // 底栏（清单非空时）内容高约 68，提示条要让开它。
+    final floating = floatingActionBarOf(context);
+    // 底栏（清单非空时）的高度跟着形态走（1.9.126）。
+    // 悬浮 = 上白 8 + 胶囊 68 + 下白 12；贴底 = 上白 8 + 52 + 下白 12。
     return AppBottomBarInset(
-      height: 68,
+      height: AppFloatingActionBar.contentHeightOf(floating: floating),
       child: Scaffold(
+        // 1.9.126：浮起来之后清单要能从胶囊下面穿过去（详情页同一处理），
+        // 否则最后一行在胶囊上沿被硬切。贴底时不开——那时是一组没有底色
+        // 的按钮，穿过去就是压在正文上。
+        extendBody: floating,
         appBar: appTopBar(
           context,
           title: '采购清单',
@@ -247,7 +254,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
               );
             }
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                24 + (floating ? AppFloatingActionBar.clearanceOf(context) : 0),
+              ),
               children: [_billCard(context, shop)],
             );
           },
@@ -260,6 +272,27 @@ class _ShoppingPageState extends State<ShoppingPage> {
             final shop = snap.data ?? const <ShoppingRow>[];
             if (shop.isEmpty) return const SizedBox.shrink();
             final done = shop.where((s) => s.checked).length;
+            final row = Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    // 1.9.82：和组标题上的「2/4」同一个写法，不带空格。
+                    '已买 ' + done.toString() + '/' + shop.length.toString(),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+                AppFilledButton.icon(
+                  onPressed: _backToPick,
+                  icon: const Icon(Icons.add),
+                  label: const Text('继续加菜'),
+                ),
+              ],
+            );
+            // 1.9.126：这一页是 push 进来的，底下没有主导航胶囊，
+            // 所以 §7.33「选菜 / 采购清单不动，再浮就是双层下巴」在那两页
+            // 里只有选菜成立——采购清单浮起来不会叠第二层。跟着「悬浮操作条」
+            // 开关走，和详情页 / 烹饪模式同一个形态。
+            if (floating) return AppFloatingActionBar(child: row);
             return DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLow,
@@ -269,25 +302,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          // 1.9.82：和组标题上的「2/4」同一个写法，不带空格。
-                          '已买 ' +
-                              done.toString() +
-                              '/' +
-                              shop.length.toString(),
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                      ),
-                      AppFilledButton.icon(
-                        onPressed: _backToPick,
-                        icon: const Icon(Icons.add),
-                        label: const Text('继续加菜'),
-                      ),
-                    ],
-                  ),
+                  child: row,
                 ),
               ),
             );
@@ -535,7 +550,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 // 点它和点整行是同一件事（这行本来就是 AppTappable）。
                 const Spacer(),
                 Text(
-                  doneAll ? '取消' : '全勾',
+                  // 1.9.126：原来在「全勾 / 取消」之间切。中文里「取消」
+                  // 第一遍先读成"取消这个分组"，实际语义是全不选，
+                  // 改成「全选 / 全不选」，两态都说得清动作。
+                  doneAll ? '全不选' : '全选',
                   style: TextStyle(
                     fontSize: AppType.caption,
                     height: 1.2,

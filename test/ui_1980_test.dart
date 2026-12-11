@@ -64,7 +64,10 @@ void main() {
     await pumpPage(tester, const StatsPage());
     expect(tester.takeException(), isNull);
 
-    expect(find.text('还没有做过菜'), findsOneWidget);
+    // ⚠️ 规格变更（1.9.126 U20o）：标题从「还没有做过菜」改成「做完第一道就有数了」。
+    // 原来这条测的是"别再重复菜谱数"，改标题是同一件事往下再走一步：
+    // 连"还没做过"这句陈述也不重复了——矩阵第一行就摆着「0 次 · 做过」。
+    expect(find.text('做完第一道就有数了'), findsOneWidget);
     expect(
       find.textContaining('这本已经记了'),
       findsNothing,

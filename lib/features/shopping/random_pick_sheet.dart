@@ -10,6 +10,7 @@ import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
+import '../../widgets/dish_glyph.dart';
 import '../../widgets/app_surfaces.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -277,9 +278,9 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                   ? Image.file(
                       imageFile(r.imagePath!),
                       fit: BoxFit.cover,
-                      errorBuilder: (c, e, s) => _thumbPlaceholder(scheme),
+                      errorBuilder: (c, e, s) => _thumbPlaceholder(scheme, r),
                     )
-                  : _thumbPlaceholder(scheme),
+                  : _thumbPlaceholder(scheme, r),
             ),
           ),
           const SizedBox(width: 10),
@@ -348,18 +349,46 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
       ),
       child: Text(
         dishKindLabel(kind),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
+        // 1.9.126：这里原来借用主题的 `labelSmall`（M3 默认 11.0），
+        // 和「菜签留给 11.5」的口径差半档。显式落到 [AppType.label]，
+        // 顺带让 `ui_1973` 那条 11.5 断言真的在测这枚签，而不是靠底页
+        // 「还没拍照片」那行字顺带命中。
+        style: TextStyle(
+          fontSize: AppType.label,
+          height: 1.2,
+          fontWeight: FontWeight.w500,
+          color: fg,
+        ),
       ),
     );
   }
 
-  Widget _thumbPlaceholder(ColorScheme scheme) => Container(
-    color: scheme.surfaceContainerHighest,
+  // 1.9.126：缩略图空位以前是一枚通用的碗图标，三行挑出来全是同一张图，
+  // 等于没给识别线索。改成和首页 / 选菜网格同一套首字色卡：菜系色 + 菜名首字。
+  // 46 的方块里字号给 22（色卡在 16:9 大图上是 96，按面积折过来差不多）。
+  Widget _thumbPlaceholder(ColorScheme scheme, RecipeRow r) => Container(
+    color: DishGlyph.fillOf(scheme, r.cuisine),
     alignment: Alignment.center,
-    child: Icon(
-      Icons.ramen_dining_outlined,
-      size: 20,
-      color: scheme.onSurfaceVariant,
+    child: ExcludeSemantics(
+      child: Text(
+        _initialOf(r.name),
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: AppCoverMark.thumb,
+          height: 1,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface.withValues(
+            alpha: AppCoverMark.thumbAlphaOf(scheme),
+          ),
+        ),
+      ),
     ),
   );
+
+  /// 菜名首字，和 `DishPlaceholderCard._initial`、选菜网格同一取法。
+  static String _initialOf(String name) {
+    final t = name.trim();
+    if (t.isEmpty) return '·';
+    return String.fromCharCode(t.runes.first);
+  }
 }

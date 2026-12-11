@@ -156,7 +156,11 @@ void main() {
       );
     });
 
-    testWidgets('纸带 0.97 半透，上沿 28dp 渐隐到透明', (tester) async {
+    // ⚠️ 规格变更（1.9.125 · U01 · 纸带实体化）
+    // 原来断言 0.97 半透 + 28dp 渐隐。1.9.125 把纸带改成不透明、渐隐加到 48dp：
+    // 0.97 在"正文截图"类封面下会把底下成段的黑字透出来（3% 在深色底上足够读整行），
+    // 残字浮在纸带上就是"看着脏"；28dp 只吃掉 3/4 行，剩半行残字和「今天做」黏在一起。
+    testWidgets('纸带不透明，上沿 48dp 渐隐到透明', (tester) async {
       phone(tester);
       debugCoverPlateJudge = (_) async => true;
       final r = addRecipe('回锅肉', writeTestCover('shot2.png'));
@@ -170,16 +174,75 @@ void main() {
         find.byKey(const ValueKey('today-card-plate')),
       );
       final color = plate.color!;
-      expect(color.a, closeTo(0.97, 0.005), reason: '0.94 透出鬼影，收到 0.97');
+      expect(color.a, 1.0, reason: '1.9.125：纸带是实心纸，不透底下正文');
 
       final fade = tester.widget<Container>(
         find.byKey(const ValueKey('today-card-plate-fade')),
       );
-      expect(fade.constraints?.maxHeight, 28);
+      expect(fade.constraints?.maxHeight, 48);
       final gradient =
           (fade.decoration! as BoxDecoration).gradient! as LinearGradient;
       expect(gradient.colors.first.a, 0, reason: '上沿必须全透，否则是一道硬边');
-      expect(gradient.colors.last.a, closeTo(0.97, 0.005));
+      expect(gradient.colors.last.a, 1.0);
+    });
+
+    // 1.9.125：纸色蒙版只叠给"正文截图"类封面，照片一个像素不动。
+    //
+    // 深浅两档分成两条测，不放在同一条里换 brightness 重建——
+    // MaterialApp 换 theme 走的是 AnimatedTheme（默认 200ms 过渡），
+    // pump 一帧拿到的还是旧主题算出来的 alpha，断言会读到 0.45。
+    testWidgets('纸色蒙版：浅色 0.38', (tester) async {
+      phone(tester);
+      debugCoverPlateJudge = (_) async => true;
+      final r = addRecipe('回锅肉', writeTestCover('veil-light.png'));
+
+      await tester.pumpWidget(
+        host(
+          TodayCard(recipe: r, reason: '还没做过', onOpen: () {}),
+          brightness: Brightness.light,
+        ),
+      );
+      await tester.pump();
+      final veil = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('today-card-veil')),
+      );
+      expect(
+        (veil.decoration as BoxDecoration).color!.a,
+        closeTo(0.38, 0.005),
+        reason: '浅色 surface 压白底截图：读不成句，但也不能压到跟纸带抢对比',
+      );
+    });
+
+    testWidgets('纸色蒙版：深色 0.62', (tester) async {
+      phone(tester);
+      debugCoverPlateJudge = (_) async => true;
+      final r = addRecipe('回锅肉', writeTestCover('veil-dark.png'));
+
+      await tester.pumpWidget(
+        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
+      );
+      await tester.pump();
+      final veil = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('today-card-veil')),
+      );
+      expect(
+        (veil.decoration as BoxDecoration).color!.a,
+        closeTo(0.62, 0.005),
+        reason: '深色是把白底压暗，0.48 只有一块浅灰板，0.62 才读不出字',
+      );
+    });
+
+    testWidgets('纸色蒙版不加给照片封面', (tester) async {
+      phone(tester);
+      debugCoverPlateJudge = (_) async => false;
+      final r = addRecipe('白灼虾', writeTestCover('photo.png'));
+
+      await tester.pumpWidget(
+        host(TodayCard(recipe: r, reason: '还没做过', onOpen: () {})),
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('today-card-veil')), findsNothing);
+      expect(find.byKey(const ValueKey('today-card-plate')), findsNothing);
     });
 
     testWidgets('换一道菜会重判，不把上一张的结论留在新卡上', (tester) async {

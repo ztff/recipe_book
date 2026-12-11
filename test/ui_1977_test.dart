@@ -95,7 +95,9 @@ void main() {
   testWidgets('列表项在主题里是 standard：静止不铺自己的底', (tester) async {
     await pump(tester);
 
-    final data = M3ETheme.of(tester.element(find.byType(AppearanceSettingsPage)));
+    final data = M3ETheme.of(
+      tester.element(find.byType(AppearanceSettingsPage)),
+    );
     expect(
       data.listTheme.item.style,
       M3EListStyle.standard,
@@ -125,12 +127,22 @@ void main() {
     // 1.9.120：这一页现在有三枚开关（纯黑背景、半透毛玻璃、减少视觉效果），
     // 裸 `find.byType(M3ESwitch)` 会撞上 "too many elements"。
     // 守的还是「这一行的开关点得动」，只是要把范围收到那一行里。
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(AppSwitchTile, '减少视觉效果'),
-        matching: find.byType(M3ESwitch),
-      ),
+    //
+    // 1.9.125：这一页又长出三行（模糊强度滑块、液态玻璃、悬浮底栏），
+    // 「减少视觉效果」落到首屏之外，直接 tap 会打在屏幕外（实测 Offset y=937.5
+    // 对 872.7 高的树，点击直接落空、状态没变）。先滚进来再点。
+    final reduceSwitch = find.descendant(
+      of: find.widgetWithText(AppSwitchTile, '减少视觉效果'),
+      matching: find.byType(M3ESwitch),
     );
+    await tester.scrollUntilVisible(
+      find.widgetWithText(AppSwitchTile, '减少视觉效果'),
+      200,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(reduceSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(reduceSwitch);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

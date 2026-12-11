@@ -374,7 +374,21 @@ class _TodayCoverState extends State<_TodayCover> {
     final plate = _plate == true;
     // 纸带 0.97：0.94 实拍时底下 6% 的正文还透得出来（深色主题下不明显，
     // 浅色主题下是米白纸带压黑字，会更脏）。往上推到 0.97，仍留 3%。
-    final plateColor = scheme.surfaceContainerLow.withValues(alpha: 0.97);
+    //
+    // 1.9.124：底色从 `surfaceContainerLow` 抬到 `surfaceContainerHigh`。
+    // 1.9.123 定的 Low 是 #FBF6F0（浅色），而"正文截图"类封面的底色实测
+    // #F6F6F6——两者差 5/255，纸带边界肉眼看不出来，卡上看成"正文中间忽然
+    // 换了一段标题"，纸带等于白垫。抬到 High（浅色 #F2EAE1、深色 #282119）
+    // 之后纸带是一块明显的米褐色，和白色封面、深色封面都分得开。
+    // 注意：深色下 High 比 Low 亮一档，纸带会比以前"浮"一点——这是要的，
+    // 纸带本来就是"压在图上的一张纸"，不该和照片融成一片。
+    // 1.9.125：alpha 0.97 → 1.0（不透明）。
+    //
+    // 0.97 是 1.9.123 定的，本意是"纸带像压在图上的一张纸，透一点点"。
+    // 拍照类封面下这点透出看不出来，可"正文截图"类封面底下就是成段的黑字，
+    // 3% 的透出在深色底下足够把「放入生油，料酒翻炒片刻」这种整行读出来——
+    // 一层极淡的残字浮在米褐纸带上，就是"看着脏"。纸带既然是纸，就做实心。
+    final plateColor = scheme.surfaceContainerHigh;
     final nameColor = plate ? scheme.onSurface : const Color(0xFFFFFFFF);
     final reasonColor = plate
         ? scheme.onSurfaceVariant
@@ -387,6 +401,34 @@ class _TodayCoverState extends State<_TodayCover> {
           fit: BoxFit.cover,
           errorBuilder: (c, e, s) => _placeholder(scheme),
         ),
+        // 1.9.125：纸色蒙版，只在有纸带时叠。
+        //
+        // 纸带解决了"标题没底"，但没解决"图还在跟标题抢"：一张从菜谱正文
+        // 裁出来的封面，纸带只盖住底部 88dp，上方还露着三四行清清楚楚的
+        // 步骤文字，和菜名同场竞争。用户的原话是"看的太脏"。
+        //
+        // 压一层纸色的目的不是遮，是**把这张图从内容降级成底纹**——
+        // 还认得出是那页菜谱，但读不下去，视线自然落到纸带上的菜名。
+        //
+        // 为什么敢整张压：挂的是 `if (plate)`。`plate` 来自 coverNeedsPlate →
+        // guessCoverPatchOfFile 的"近白中性底 + 大量横向平色"判定，真照片
+        // 两条都中不了，永远走不到这里。所以照片封面一个像素没动。
+        //
+        // 为什么深浅两档：浅色 surface 是 #FFFCF8，压白底截图是"洗淡"；
+        // 深色 surface 是 #14100C，同一个 alpha 压下去只是加一点灰，白底
+        // 仍是一块发亮的板。深色要更重，白底才真的沉进卡片里。
+        //
+        // 叠在 Image 之上、纸带之下：纸带是不透明的，压不压都一样，
+        // 于是只有"露出来的那部分图"被压——正好是要压的那部分。
+        if (plate)
+          DecoratedBox(
+            key: const ValueKey('today-card-veil'),
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(
+                alpha: _kPlateVeilAlpha(scheme.brightness),
+              ),
+            ),
+          ),
         // 三段式压暗：0.62 → 0.22 → 0。两段的时候中间会留一道硬边，
         // 白字的底就"断"了，看起来像贴上去的标签。
         // 有纸带时不需要它——纸带自己就是底。
@@ -428,7 +470,7 @@ class _TodayCoverState extends State<_TodayCover> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        scheme.surfaceContainerLow.withValues(alpha: 0),
+                        scheme.surfaceContainerHigh.withValues(alpha: 0),
                         plateColor,
                       ],
                     ),
@@ -502,9 +544,33 @@ class _TodayCoverState extends State<_TodayCover> {
   );
 }
 
-/// 纸带上沿那条渐隐有多高。24–32 之间取 28：再窄压不住照片的硬边，
-/// 再宽纸带本身就被吃掉了。
-const double _kPlateFadeHeight = 28;
+/// 纸带上沿那条渐隐有多高。
+///
+/// 1.9.123 定的 28：再窄压不住照片的硬边，再宽纸带本身就被吃掉了。
+///
+/// 1.9.125 加到 48。纸带抬到 High 之后，封面最后一行正文不再"融进纸带"，
+/// 而是清清楚楚地紧贴在"今天做"上面一行（135% 字号行高 40dp，28 的渐隐
+/// 只吃掉 3/4 行，剩下半行残字和纸带第一行黏在一起，深色下尤其明显）。
+/// 48 正好一整行：那行正文要么整行淡到读不出，要么整行落在渐隐上方。
+const double _kPlateFadeHeight = 48;
+
+/// 纸色蒙版压多重（只有"正文截图"类封面才走这条，照片不叠）。
+///
+/// 第一版是 0.45 / 0.55，实拍发现压过头：白底封面压到 #FAF9F7，而纸带是
+/// #F2EAE1——纸带抬档好不容易挣来的"边界"，被蒙版推回到只差 8 级，
+/// 整张卡又成了一块米色。蒙版的本职是"把正文压退"，不是"把图压成纸"，
+/// 压到"读不出"就够了，再往下压是在跟纸带抢对比度。
+///
+/// 0.38 是浅色下的落点：白底 #F6F6F6 压上 #FFFCF8 的 38% ≈ #FAF8F4，
+/// 正文黑字抬到 #8E8C87 左右——看得出有字，读不成句，而且和纸带
+/// #F2EAE1 拉开到 14 级，"上白下米"的层次回来了。
+///
+/// 深色给 0.62，比浅色重得多，而且和浅色不是同一条曲线：
+/// 浅色是把白底"洗淡"，越浅越像纸；深色是把白底"压暗"，越重才越像底纹。
+/// 0.48 实拍是一块 #8A8A8A 的浅灰板贴在深色卡顶上，比不压还跳；
+/// 0.62 落到 #6B6B6B，正文黑字抬到 #5A5A5A——对比剩不到 3:1，读不出来了。
+double _kPlateVeilAlpha(Brightness brightness) =>
+    brightness == Brightness.dark ? 0.62 : 0.38;
 
 /// 按 [todayCardHeight] 给卡定高。
 ///

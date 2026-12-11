@@ -90,7 +90,10 @@ class _StatsPageState extends State<StatsPage> {
             const SizedBox(height: AppSpace.lg),
             _emptyGuide(
               context,
-              title: '还没有做过菜',
+              // 1.9.126：标题不再写「还没有做过菜」——上面矩阵第一行就摆着
+              // 「0 次 · 做过」，同一屏里把同一句话说两遍。这里改成承诺句：
+              // 矩阵给事实，卡给下一步。
+              title: '做完第一道就有数了',
               // 1.9.80：两句各占一行。写成一句 30 字时，135% 下折在
               // 「平 / 均」中间，把"平均几分"劈成两行——中文没有词边界，
               // 靠运气断不可控，这里直接按句子给硬换行。

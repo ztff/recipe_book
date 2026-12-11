@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
 import 'support/test_cover.dart';
+
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/design_tokens.dart';
 import 'package:recipe_book/core/nav_intents.dart';
@@ -23,11 +25,11 @@ import 'package:recipe_book/widgets/dashed_panel.dart';
 /// 4. 详情页头图写死 200dp，比 16:9 该有的 220.9dp 矮 9%。
 void main() {
   RecipeDraft draft(String name, {String? image}) => RecipeDraft(
-        name: name,
-        ingredients: [DraftIngredient(name: '盐')],
-        steps: [DraftStep(text: '做')],
-        imagePath: image,
-      );
+    name: name,
+    ingredients: [DraftIngredient(name: '盐')],
+    steps: [DraftStep(text: '做')],
+    imagePath: image,
+  );
 
   testWidgets('首页：记一道菜在顶栏，页面上没有悬浮按钮', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -45,9 +47,7 @@ void main() {
 
     // 顶栏那个「+」在，而且带 tooltip（长按/读屏都能知道它是什么）
     expect(
-      find.byWidgetPredicate(
-        (w) => w is AppIconButton && w.tooltip == '记一道菜',
-      ),
+      find.byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '记一道菜'),
       findsOneWidget,
       reason: '顶栏应该有「记一道菜」图标按钮',
     );
@@ -105,20 +105,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(DashedPanel), findsOneWidget, reason: '空态是一块虚线卡');
-    expect(find.text('还没有做过菜'), findsOneWidget);
+    // ⚠️ 规格变更（1.9.126 U20o）：卡标题从「还没有做过菜」改成「做完第一道就有数了」。
+    // 矩阵第一行已经写着「0 次 · 做过」，标题再陈述一遍等于同一屏说两次。
+    expect(find.text('做完第一道就有数了'), findsOneWidget);
     expect(find.text('去做第一道菜'), findsOneWidget);
 
     await tester.tap(find.text('去做第一道菜'));
     await tester.pumpAndSettle();
-    expect(
-      pickTabRequests.value,
-      before + 1,
-      reason: '按钮应该请 HomeShell 切到选菜页',
-    );
+    expect(pickTabRequests.value, before + 1, reason: '按钮应该请 HomeShell 切到选菜页');
   });
 
-  testWidgets('详情页头图：高度按 16:9 从屏宽反推（392.7dp → 220.9dp）',
-      (tester) async {
+  testWidgets('详情页头图：高度按 16:9 从屏宽反推（392.7dp → 220.9dp）', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -129,9 +126,7 @@ void main() {
     appImageDir = Directory.systemTemp.createTempSync('ui194_detail_');
     final id = db.saveRecipe(draft('葱油拌面', image: writeTestCover('d.png')), '');
 
-    await tester.pumpWidget(
-      MaterialApp(home: RecipeDetailPage(recipeId: id)),
-    );
+    await tester.pumpWidget(MaterialApp(home: RecipeDetailPage(recipeId: id)));
     await tester.pumpAndSettle();
 
     // 头图是 Hero 里那张图，它铺满整条 header（顶栏 + 图）
@@ -144,7 +139,8 @@ void main() {
     expect(
       headerH - 56,
       closeTo(expectedCover, 0.5),
-      reason: '头图高应等于 屏宽÷16/9 = '
+      reason:
+          '头图高应等于 屏宽÷16/9 = '
           '${expectedCover.toStringAsFixed(1)}dp，实际 '
           '${(headerH - 56).toStringAsFixed(1)}dp',
     );

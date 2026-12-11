@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+
 import 'support/test_cover.dart';
+
 import 'package:recipe_book/platform/material_bridge.dart';
 import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/paths.dart';
@@ -50,37 +52,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('虚线框的左边跟菜名的左边在同一条竖线上', (tester) async {
+  testWidgets('无图格是整格色卡：不再往里收框，菜名仍从卡内 9 起', (tester) async {
     add('b蒜蓉西兰花');
 
     await pumpPick(tester);
 
     final card = tester.getRect(find.byType(AppCard).first);
-    final panel = tester.getRect(find.byType(DashedPanel).first);
     final name = tester.getRect(find.text('b蒜蓉西兰花'));
 
-    // 框的左边界 = 卡内边距 + 9，跟文字块的 fromLTRB(9, 7, 9, 6) 同一个数。
-    expect(panel.left, moreOrLessEquals(name.left, epsilon: 0.5));
-    expect(panel.left, moreOrLessEquals(card.left + 10, epsilon: 0.5));
-    // 右边对称收进同样的距离：以前左右都是 6，字只从 9 起，视觉就往左塌。
-    expect(
-      card.right - panel.right,
-      moreOrLessEquals(panel.left - card.left, epsilon: 0.5),
-    );
+    // ⚠️ 规格变更（1.9.126 U20j）：1.9.50 那条「框的左边界跟菜名一条竖线」
+    // 已经不成立了——框没了。色卡是铺满整格的封面，菜名下面是独立的文字块，
+    // 这条只留文字块自己的左内距（fromLTRB(9, 7, 9, 6)，外加卡片 1dp 描边）。
+    expect(find.byType(DashedPanel), findsNothing, reason: '色卡铺满整格，不再有内缩的框');
+    expect(name.left, moreOrLessEquals(card.left + 10, epsilon: 0.5));
   });
 
-  testWidgets('相机缩到 18，不再跟「还没拍照片」抢重量', (tester) async {
+  testWidgets('相机角标缩到 15，只当记号', (tester) async {
     add('b蒜蓉西兰花');
 
     await pumpPick(tester);
 
+    // ⚠️ 规格变更（1.9.126 U20j）：1.9.45 的 18 号相机是跟「还没拍照片」那行
+    // 字配平的。现在没有那行字了，相机只剩「这格缺图」一个记号，缩到 15。
     final icon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byType(DashedPanel).first,
-        matching: find.byIcon(Icons.photo_camera_outlined),
-      ),
+      find.byIcon(Icons.photo_camera_outlined).first,
     );
-    expect(icon.size, 18);
-    expect(find.text('还没拍照片'), findsOneWidget);
+    expect(icon.size, 15);
+    expect(find.text('还没拍照片'), findsNothing);
   });
 }

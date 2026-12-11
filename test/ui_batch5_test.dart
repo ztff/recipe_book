@@ -98,7 +98,7 @@ void main() {
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
 
-    Future<void> pumpBar({required bool frosted}) async {
+    Future<void> pumpBar({required bool frosted, bool liquid = true}) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildTheme(Brightness.dark),
@@ -106,6 +106,7 @@ void main() {
             body: const SizedBox.shrink(),
             bottomNavigationBar: AppFloatingBottomBar(
               frosted: frosted,
+              liquid: liquid,
               child: const SizedBox(height: 72, width: double.infinity),
             ),
           ),
@@ -114,12 +115,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await pumpBar(frosted: false);
-    expect(
-      find.byType(AppGlassSheen),
-      findsNothing,
-      reason: '实底面色上叠光只会变成一道亮边，不是玻璃',
-    );
+    // ⚠️ 规格变更（1.9.125 · U19c · 液态玻璃独立开关）
+    //
+    // 1.9.124 的口径是"光跟着磨砂走"：磨砂关 = 一律不画光。1.9.125 把光拆成
+    // 独立开关后，"有没有光"只由 liquid 决定，磨砂关着也能只开光——这是需求，
+    // 不是回退。原断言（frosted:false → findsNothing）守的是"别在实底上莫名其妙
+    // 加亮边"，那条守的意图仍然成立：**光关掉时**实底上不许有光。
+    await pumpBar(frosted: false, liquid: false);
+    expect(find.byType(AppGlassSheen), findsNothing, reason: '光关掉时实底面色上不许有亮边');
 
     await pumpBar(frosted: true);
     expect(find.byType(AppGlassSheen), findsOneWidget);
@@ -132,6 +135,15 @@ void main() {
       ),
       findsWidgets,
       reason: '玻璃高光层必须包 IgnorePointer，否则底栏点不动',
+    );
+
+    // 1.9.125 新增：光独立于磨砂。磨砂关、光开 → 仍然画（实底上只剩一圈
+    // 内沿亮边 + 顶部白光），外观页副标题已经据实写了这件事。
+    await pumpBar(frosted: false, liquid: true);
+    expect(
+      find.byType(AppGlassSheen),
+      findsOneWidget,
+      reason: '液态玻璃是独立开关，磨砂关着也要能单独开光',
     );
   });
 

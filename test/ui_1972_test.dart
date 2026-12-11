@@ -54,25 +54,28 @@ void main() {
   bool checkedOf(String name) =>
       db.shoppingItems().firstWhere((s) => s.name == name).checked;
 
-  testWidgets('组标题行尾有「全勾」，点一下整组勾上，再点变「取消」', (tester) async {
+  testWidgets('组标题行尾有「全选」，点一下整组勾上，再点变「全不选」', (tester) async {
     seed();
     await pumpPage(tester);
 
-    // 两组都没勾满，「全勾」各一个。
-    expect(find.text('全勾'), findsNWidgets(2));
+    // ⚠️ 规格变更（1.9.126 U20m）：行尾动作从「全勾 / 取消」改成「全选 / 全不选」。
+    // 「取消」在一张全是勾选行的话单上读起来像"放弃这次编辑"，「全勾」更是个
+    // 方言词；两个动词必须是同一对才好认。
+    // 两组都没勾满，「全选」各一个。
+    expect(find.text('全选'), findsNWidgets(2));
     expect(checkedOf('洋葱'), isFalse);
 
-    await tester.tap(find.text('全勾').first);
+    await tester.tap(find.text('全选').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(checkedOf('牛腩'), isTrue);
-    expect(checkedOf('洋葱'), isTrue, reason: '点「全勾」要把这一组勾满');
+    expect(checkedOf('洋葱'), isTrue, reason: '点「全选」要把这一组勾满');
 
-    // 勾满的那组，行尾文案变成「取消」，旁边的 check_circle 也出来了。
-    expect(find.text('取消'), findsOneWidget);
+    // 勾满的那组，行尾文案变成「全不选」，旁边的 check_circle 也出来了。
+    expect(find.text('全不选'), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text('全不选'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(checkedOf('牛腩'), isFalse);
@@ -93,7 +96,7 @@ void main() {
     seed();
     await pumpPage(tester);
     expect(tester.widget<Text>(find.text('主料')).style?.fontSize, 14);
-    expect(tester.widget<Text>(find.text('全勾').first).style?.fontSize, 13);
+    expect(tester.widget<Text>(find.text('全选').first).style?.fontSize, 13);
     expect(tester.widget<Text>(find.text('1/2')).style?.fontSize, 13);
   });
 }
