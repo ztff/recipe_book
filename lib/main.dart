@@ -8,10 +8,13 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'core/app_settings.dart';
 import 'core/backup.dart';
+import 'core/design_tokens.dart';
+import 'core/diag.dart';
 import 'core/image_migrate.dart';
 import 'core/lan_share.dart';
 import 'core/ocr_bench.dart';
 import 'core/paths.dart';
+import 'core/share_intake.dart';
 import 'core/theme.dart';
 import 'data/backup.dart';
 import 'data/cover_kind_sweep.dart';
@@ -44,6 +47,8 @@ void _log(String msg) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _log('main start');
+  await diagInit();
+  diag('main.start');
   try {
     final dataDir = await resolveDataDir();
     _log('dataDir=' + dataDir.path);
@@ -54,6 +59,18 @@ Future<void> main() async {
     _log('db opened at ' + (appDb.dbFilePath ?? '?'));
     final seeded = await ensureSeed(appDb);
     _log('seed=' + seeded.toString());
+    // 1.9.127 A8（甲）：清掉 OCR 导入留下的「没有名字」的用料行。
+    // 幂等，正常库一次查 0 行；有就顺手把菜名记进 backup.log，
+    // 免得用户只看到「食材 0 种」却不知道是哪道菜。
+    final nameless = appDb.purgeNamelessIngredients();
+    if (nameless.rows > 0) {
+      await _blog(
+        'nameless ingredients removed=' +
+            nameless.rows.toString() +
+            ' in ' +
+            nameless.recipes.join('、'),
+      );
+    }
     loadSettings();
     _log('settings loaded');
     // 压测批量入口：只在测试包里、且设备上有队列文件时才接管，
@@ -62,6 +79,9 @@ Future<void> main() async {
     _setupLanShare();
     runApp(const RecipeApp());
     _log('runApp called');
+    diag('main.runApp');
+    // 1.9.129：系统「分享」进来的链接入口（Android）。不占启动时间，失败静默。
+    if (Platform.isAndroid) initShareIntake();
     // 都不挡启动：等第一帧画完再在后台跑
     _backgroundJobs();
   } catch (e, st) {
@@ -103,7 +123,7 @@ void _setupLanShare() {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('来自「' + req.label + '」'),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.pair),
             Text(req.name.isEmpty ? '（没有名字）' : req.name),
             if (detail.isNotEmpty) ...[
               const SizedBox(height: 4),
@@ -144,18 +164,25 @@ Future<void> _backgroundJobs() async {
   try {
     await Future<void>.delayed(const Duration(seconds: 2));
     if (importingBackup) return;
+    diag('bg.migrate begin');
     final n = await runImageMigration(appDb);
+    diag('bg.migrate done n=' + n.toString());
     await _blog('migrate converted=' + n.toString());
     if (importingBackup) return;
     // 1.9.126：把"这张封面是不是截图裁的"判一遍存进库（`recipes.cover_kind`）。
     // 放在图片迁移之后：老方块封面得先转成 16:9，判的才是最终那张图。
     // 判据要解缩略图，几百道菜一次跑不完，只跑一批，剩下的下次启动接着来。
+    diag('bg.coverSweep begin');
     final kinds = await sweepCoverKinds(appDb);
+    diag('bg.coverSweep done kinds=' + kinds.toString());
     await _blog('cover kinds=' + kinds.toString());
     if (importingBackup) return;
+    diag('bg.orphan begin');
     final gone = await runOrphanCleanup(appDb);
+    diag('bg.orphan done gone=' + gone.toString());
     await _blog('orphans removed=' + gone.toString());
   } catch (e) {
+    diag('bg.error ' + e.toString());
     await _blog('migrate error ' + e.toString());
   }
   await _autoBackup();
@@ -171,9 +198,18 @@ Future<void> _autoBackup() async {
     );
     await _blog('due=' + due.toString());
     if (!due) return;
+    diag('bg.backup begin');
     final r = await BackupService.run(
       snapshot: (path) => appDb.snapshotTo(path),
       onlyImages: appDb.referencedImages(),
+    );
+    diag(
+      'bg.backup done ok=' +
+          r.ok.toString() +
+          ' bytes=' +
+          r.bytes.toString() +
+          ' err=' +
+          (r.error ?? '-'),
     );
     await _blog('ok=' + r.ok.toString() + ' where=' + (r.where ?? '-') + ' bytes=' + r.bytes.toString() + ' err=' + (r.error ?? '-'));
     if (r.ok) {
@@ -193,6 +229,7 @@ Future<void> _autoBackup() async {
 /// 备份流程的日志。release 包里看不到控制台，写到外部目录的 backup.log，
 /// 这样出问题时 adb 能直接拉走。
 Future<void> _blog(String msg) async {
+  diag('blog ' + msg);
   final line = DateTime.now().toIso8601String() + '  ' + msg + '\n';
   for (final dir in await _logDirs()) {
     try {
@@ -243,7 +280,7 @@ class BootErrorApp extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 40),
+                  const SizedBox(height: AppSpace.xxl),
                   const Icon(Icons.error_outline, size: 40),
                   const SizedBox(height: 12),
                   Text(

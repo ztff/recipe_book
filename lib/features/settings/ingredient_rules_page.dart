@@ -99,9 +99,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                 ),
                 const SizedBox(height: 16),
                 const Text('归到哪一组'),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.pair),
                 Wrap(
-                  spacing: 6,
+                  spacing: AppSpace.pair,
                   children: [
                     for (final g in [...kIngredientGroups, '不管'])
                       AppChoiceChip(
@@ -114,9 +114,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                 ),
                 const SizedBox(height: 16),
                 const Text('没写单位时补什么'),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.pair),
                 Wrap(
-                  spacing: 6,
+                  spacing: AppSpace.pair,
                   runSpacing: 2,
                   children: [
                     for (final u in ['不管', ...kUnits])
@@ -228,7 +228,15 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
           : Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  // 1.9.127 A3：这一页原来自己三档——搜索框 12、列表 16、标签行 20。
+                  // 批二把三档一起收到 AppSpace.page（20）：搜索框是最上面第一层、
+                  // 紧贴左缘，只把它对齐到列表（16）的话，它又比标签行窄一截。
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.page,
+                    8,
+                    AppSpace.page,
+                    0,
+                  ),
                   child: AppTextField(
                     controller: _search,
                     hint: '搜食材名',
@@ -253,7 +261,9 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                     // 批一 U03：原来是 12 / 6，135% 字号下最后一枚离屏幕右缘
                     // 只剩 4dp、五枚之间只剩 3dp，读起来像一坨。跟首页标签行
                     // 对齐到 20 / 8——同一套横滑胶囊，两页不该有两套边距。
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.page,
+                    ),
                     children: [
                       for (final f in _filters)
                         Padding(
@@ -310,7 +320,12 @@ class _IngredientRulesPageState extends State<IngredientRulesPage> {
                       // 页面底色上，行与行之间没有线，滚起来糊成一片。放进一张
                       // AppCard，行间补 M3EDivider，跟烹饪模式、外观那几页一致。
                       : ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.page,
+                            4,
+                            AppSpace.page,
+                            96,
+                          ),
                           children: [
                             AppCard(
                               color: scheme.surfaceContainerLow,

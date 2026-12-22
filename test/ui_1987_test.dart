@@ -136,17 +136,28 @@ void main() {
     });
   });
 
-  group('折叠阈值没变', () {
-    testWidgets('四行以内不出现「展开全文」', (tester) async {
+  group('步骤不折叠', () {
+    testWidgets('短步骤直接全文显示，没有折叠入口', (tester) async {
       await pumpSteps(tester, ['小葱切段，冷油下锅，小火慢慢熬。']);
       expect(find.text('展开全文'), findsNothing);
+      final t = tester.widget<Text>(find.text('小葱切段，冷油下锅，小火慢慢熬。'));
+      expect(t.maxLines, isNull);
+      expect(t.overflow, isNull);
     });
 
-    testWidgets('超过四行才给入口', (tester) async {
+    testWidgets('超过四行的长步骤也默认展开，不截断、没有「展开全文」', (tester) async {
       // Ahem 字体每字符一个方块（宽 = 字号 15），392-48 宽约 22 字一行，
       // 100 字必然超过四行。
-      await pumpSteps(tester, ['葱' * 100]);
-      expect(find.text('展开全文'), findsOneWidget);
+      final long = '葱' * 100;
+      await pumpSteps(tester, [long]);
+      final t = tester.widget<Text>(find.text(long));
+      expect(t.maxLines, isNull, reason: '不再按 4 行截断');
+      expect(t.overflow, isNull, reason: '不出现省略号');
+      expect(find.text('展开全文'), findsNothing);
+      expect(find.text('收起'), findsNothing);
+      // 全文渲染后的高度要明显超过旧的 4 行盒。
+      final box = tester.getSize(find.text(long));
+      expect(box.height, greaterThan(AppType.body * AppType.stepHeight * 4));
     });
   });
 }

@@ -2,6 +2,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/backup.dart';
+import '../../core/diag.dart';
 import '../../core/design_tokens.dart';
 import '../../core/bottom_bar_extent.dart';
 import '../../core/nav_pages.dart';
@@ -13,7 +14,10 @@ import 'data_settings_page.dart';
 import 'nav_order_settings_page.dart';
 import 'recognition_settings_page.dart';
 import 'settings_common.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_buttons.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/scroll_shade.dart';
 import '../../widgets/app_sticky_header.dart';
@@ -90,6 +94,40 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) _reload();
   }
 
+  /// 1.9.130 诊断包专用：看最近运行日志（卡死前最后几步），可整段复制。
+  Future<void> _openDiagLog() async {
+    await showAppDialog<void>(
+      context: context,
+      builder: (c) => AppAlertDialog(
+        title: const Text('诊断日志'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 380,
+          child: SingleChildScrollView(
+            reverse: true,
+            child: SelectableText(
+              diagTail(),
+              style: Theme.of(c).textTheme.bodySmall?.copyWith(height: 1.35),
+            ),
+          ),
+        ),
+        actions: [
+          AppTextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: diagTail()));
+              if (c.mounted) Navigator.pop(c);
+            },
+            child: const Text('复制全部'),
+          ),
+          AppTextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = appSettings.value;
@@ -147,22 +185,13 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             ..._groupSlivers(context, '界面', [
               _Entry(
-                '外观与列表',
-                // 1.9.119：副标题原来是「跟随系统 · 字号 135% · 默认排序 最近更新」，
-                // 135% 下这一行 335dp 塞不进 340dp 的位，尾巴被省略号吃掉，
-                // 只剩「…默认排序 最近…」——三个信息点丢了一个半。
-                // 「默认排序」四个字是这三个里最没信息量的（排序的名字本身就
-                // 说明它是排序），去掉它，剩下的读起来是「主题 · 字号 · 排序」。
+                // 1.9.132：改名为「外观」——「列表默认排序」那一段已删（和首页
+                // 右上角排序菜单重复），这一页只管外观；副标题同步去掉排序名。
+                '外观',
                 themeLabel +
                     ' · 字号 ' +
                     (effectiveScale * 100).round().toString() +
-                    '% · ' +
-                    kSortOptions
-                        .firstWhere(
-                          (o) => o.$1 == s.defaultSort,
-                          orElse: () => kSortOptions.first,
-                        )
-                        .$2,
+                    '%',
                 () => _open(const AppearanceSettingsPage()),
               ),
               _Entry(
@@ -196,6 +225,12 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ]),
             ..._groupSlivers(context, '其他', [
+              if (kDiagBuild)
+                _Entry(
+                  '诊断日志',
+                  '仅诊断包：最近运行记录，可复制',
+                  _openDiagLog,
+                ),
               _Entry(
                 '关于',
                 '版本、获取更新、离线说明',
@@ -245,7 +280,7 @@ class _SettingsPageState extends State<SettingsPage> {
         pinned: stickyHeadersOf(context),
         delegate: AppStickyHeaderDelegate(
           minExtent: labelHeight + AppSpace.sm,
-          maxExtent: AppSpace.xl + labelHeight + AppSpace.sm,
+          maxExtent: AppSpace.groupTop + labelHeight + AppSpace.sm,
           surface: scheme.surface,
           // 渐隐会把下一行（也就是这组的第一行）标题漂白，这里不要。
           fade: false,
@@ -320,7 +355,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       // 一档 16，不再是这里 15、二级页 16 的"缩小版"。
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpace.titleGap),
                     Text(
                       e.subtitle,
                       maxLines: 1,
@@ -367,7 +402,7 @@ class _SettingsPageState extends State<SettingsPage> {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpace.titleGap),
           Text(
             label,
             style: TextStyle(

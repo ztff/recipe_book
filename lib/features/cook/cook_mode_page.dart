@@ -4,7 +4,7 @@ import 'dart:io';
 import '../../platform/material_bridge.dart';
 
 import 'package:flutter/services.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../core/keep_awake.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/constants.dart';
@@ -22,6 +22,8 @@ import '../../data/db_holder.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_floating_action_bar.dart';
 import 'step_fit.dart';
+import 'rate_dialog.dart';
+import '../../widgets/step_body_text.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/press_scale.dart';
@@ -29,8 +31,6 @@ import '../../widgets/sweep_highlight.dart';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../widgets/app_dialogs.dart';
-import '../../widgets/app_fields.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
 
@@ -88,9 +88,23 @@ class _CookModePageState extends State<CookModePage>
   }
 
   /// 手边看用料：点开抽屉，边调份量边看数量。
+  ///
+  /// 1.9.127 A8 续（第十批）：**打开即展开**。
+  ///
+  /// M3E 的抽屉默认落在 `collapsed` 档，高度是屏高的 0.5（135% 下约 457dp）；
+  /// 而框架只给抽屉定「顶边位置」，没有再收紧内容高度（`ConstrainedBox` 的上限
+  /// 是屏高减顶部余量 = 842dp），所以内容比 457dp 高时不会被列表吸收，
+  /// 而是整块往下溢出屏幕：135% 下回锅肉 8 条用料，最后「生抽」「料酒」两行
+  /// 直接排到屏外，手势条把它们盖住，而且列表也不滚（它拿到了过大的高度）。
+  ///
+  /// 展开档的高度是 min(内容高, 屏高 - 顶部余量)，与内容自然高度对齐，
+  /// 于是「内容多高、抽屉多高」，既不溢出也不用滚；真有十几条用料超过 0.7 屏时，
+  /// 下面的 `ConstrainedBox` 会把内容压到 0.7 屏，展开档就停在那儿、列表恢复滚动。
+  /// 实拍：`1212-A8d-cook-ing-light.png` / `-dark.png`。
   void _openIngredients() {
     M3EBottomSheet.show<void>(
       context,
+      initialValue: M3EBottomSheetValue.expanded,
       builder: (c) => StatefulBuilder(
         builder: (c, setSheet) {
           final scheme = Theme.of(c).colorScheme;
@@ -153,6 +167,13 @@ class _CookModePageState extends State<CookModePage>
                   const M3EDivider(),
                   Flexible(
                     child: ListView(
+                      // 1.9.127 A8 续：`shrinkWrap` 是让"内容多高、抽屉多高"落地的
+                      // 那一半。ListView 是 ScrollView，在 min-size 的 Column 里会
+                      // 直接吃满父约束（改前实测抽屉高 770dp，而 8 条用料只用到
+                      // 510dp，底下空出 267dp 一大片）。shrinkWrap 后它先量内容、
+                      // 再取内容高；只有内容真的超过 0.7 屏时才落到上限并开始滚。
+                      // 条目最多十几条，shrinkWrap 的布局代价可以忽略。
+                      shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                       children: [
                         for (final g in kIngredientGroups)
@@ -189,13 +210,36 @@ class _CookModePageState extends State<CookModePage>
                                   ),
                                   child: Row(
                                     children: [
-                                      Expanded(child: Text(i.name)),
+                                      // 1.9.127 A8（乙）：这行原来只有右边的用量
+                                      // 写了样式，左边菜名靠继承主题（16），
+                                      // 同一行两种字号；而"靠继承"本身是脆的——
+                                      // 谁改一次主题这行就跟着变。
+                                      //
+                                      // 1.9.127 A8（乙·续）：两边都取 `AppType.body`（15），
+                                      // 与详情页用料行一字不差。上一版统一到 14，理由是
+                                      // 「烹饪模式里食材是瞄一眼的辅助信息」；但同一样东西
+                                      // 在两页显示成两个大小，用户只会觉得哪一页错了，
+                                      // 而厨房里离得远，也不该比阅读页更小。
+                                      Expanded(
+                                        child: Text(
+                                          i.name,
+                                          style: TextStyle(
+                                            fontSize: AppType.body,
+                                            height: 1.4,
+                                            color: scheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
                                       Text(
                                         scaledQtyText(i.qty, i.unit, base, cur),
-                                        style: Theme.of(c).textTheme.bodyMedium
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
+                                        style: TextStyle(
+                                          fontSize: AppType.body,
+                                          height: 1.4,
+                                          color: scheme.onSurfaceVariant,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -226,12 +270,11 @@ class _CookModePageState extends State<CookModePage>
   }
 
   /// 屏幕常亮与设置同步：进页面按当前值来，停留期间用户改了也立刻生效。
+  ///
+  /// 1.9.133：不再直接调 WakelockPlus——改成向 [KeepAwake] 登记这一份持有。
+  /// 详情页也持有常亮，两页叠在一起时谁走都不会把另一页的常亮一起关掉。
   void _syncWakelock() {
-    if (appSettings.value.keepAwake) {
-      WakelockPlus.enable();
-    } else {
-      WakelockPlus.disable();
-    }
+    KeepAwake.hold(this, on: appSettings.value.keepAwake);
   }
 
   @override
@@ -241,8 +284,8 @@ class _CookModePageState extends State<CookModePage>
     _ticker?.cancel();
     // 页面关掉就不该再弹「时间到了」，把排给系统的闹钟撤干净
     CookTimerNotify.cancelAll();
-    // 这个 wakelock 是本页面要的，页面走了就还回去。
-    WakelockPlus.disable();
+    // 这个 wakelock 是本页面要的，页面走了就还回去（详情页还拿着就继续亮）。
+    KeepAwake.release(this);
     _pc.dispose();
     _focus.dispose();
     _tick.dispose();
@@ -255,6 +298,7 @@ class _CookModePageState extends State<CookModePage>
     if (resumed == _foreground) return;
     _foreground = resumed;
     if (resumed) {
+      KeepAwake.reapply();
       // 回到前台：提醒重新由页面负责，先把后台排的闹钟全撤掉；
       // 后台期间已经到点的（系统通知过了）直接丢掉，不再响一遍。
       CookTimerNotify.cancelAll();
@@ -426,10 +470,7 @@ class _CookModePageState extends State<CookModePage>
     _ticker = null;
     _timers.clear();
     CookTimerNotify.cancelAll();
-    final result = await showAppDialog<({int? rating, String? note})>(
-      context: context,
-      builder: (c) => _RateDialog(recipeName: widget.detail.recipe.name),
-    );
+    final result = await showCookRateDialog(context);
     if (!mounted) return;
     if (result != null) {
       appDb.markCooked(widget.detail.recipe.id, result.rating, result.note);
@@ -683,7 +724,7 @@ class _CookModePageState extends State<CookModePage>
                             caption: '第 ' + (i + 1).toString() + ' 步',
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(AppRadius.field),
                             child: Image.file(
                               imageFile(_steps[i].imagePath!),
                               width: double.infinity,
@@ -694,7 +735,9 @@ class _CookModePageState extends State<CookModePage>
                           ),
                         ),
                       ),
-                    Text(
+                    // 1.9.135：原文空格 / 换行原样保留；带【标签】的排版行按
+                    // 原版意图排版（正文整宽折行，标签贴最后一行右侧）。
+                    StepBodyText(
                       _steps[i].text,
                       style: TextStyle(
                         fontSize: fontSize,
@@ -797,7 +840,7 @@ class _CookModePageState extends State<CookModePage>
                             ? scheme.primary
                             : scheme.onSurfaceVariant,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpace.pair),
                       Text(
                         _fmt(liveShown),
                         style: TextStyle(
@@ -809,7 +852,7 @@ class _CookModePageState extends State<CookModePage>
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpace.pair),
                       Text(
                         liveExpired
                             ? '时间到'
@@ -823,13 +866,13 @@ class _CookModePageState extends State<CookModePage>
                         ),
                       ),
                       if (t != null) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.pair),
                         // 1.9.100：原来是裸 GestureDetector + 4dp padding（点击区
                         // 只有 26dp）。换成 AppTappable 补按下反馈，padding 抬到 8
                         // 让手指更好瞄准；读屏也能报出这是个按钮。
                         AppTappable(
                           onTap: () => _resetTimer(i),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(AppRadius.card),
                           semanticLabel: '重置第 ' + (i + 1).toString() + ' 步的计时',
                           semanticButton: true,
                           child: Padding(
@@ -901,90 +944,5 @@ class _CookModePageState extends State<CookModePage>
       );
     }
     return AppFloatingActionBar(child: row);
-  }
-}
-
-class _RateDialog extends StatefulWidget {
-  const _RateDialog({required this.recipeName});
-  final String recipeName;
-
-  @override
-  State<_RateDialog> createState() => _RateDialogState();
-}
-
-class _RateDialogState extends State<_RateDialog> {
-  int _rating = 0;
-  final _noteCtrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _noteCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AppAlertDialog(
-      title: Text('这次做得怎么样？'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 1; i <= 5; i++)
-                // 1.9.112：五颗星原来完全没有语义——AppIconButton 不传
-                // tooltip 就不出节点，读屏只能听到「这次做得怎么样？」+
-                // 「跳过」「记录」，中间那排星是点不出来的空白。
-                // 这里补「N 分」+ 按钮 + 选中态；excludeSemantics 会把
-                // 图标自己的空节点吃掉，动作改由本节点提供。
-                Semantics(
-                  label: i.toString() + ' 分',
-                  button: true,
-                  selected: i == _rating,
-                  onTap: () => setState(() => _rating = i),
-                  excludeSemantics: true,
-                  child: AppIconButton(
-                    onPressed: () => setState(() => _rating = i),
-                    icon: Icon(
-                      i <= _rating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                      size: 30,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          AppTextField(
-            controller: _noteCtrl,
-            maxLines: 2,
-            hint: '下次改进一句话（可不填）',
-          ),
-        ],
-      ),
-      actions: [
-        AppTextButton(
-          // 跳过 = 这次不评价：记一次「做过」，但不写分数，
-          // 否则 0 分会被当成有效评分算进平均分。
-          onPressed: () => Navigator.pop<({int? rating, String? note})>(
-            context,
-            (rating: null, note: null),
-          ),
-          child: const Text('跳过'),
-        ),
-        AppFilledButton(
-          onPressed: () =>
-              Navigator.pop<({int? rating, String? note})>(context, (
-                rating: _rating == 0 ? null : _rating,
-                note: _noteCtrl.text.trim().isEmpty
-                    ? null
-                    : _noteCtrl.text.trim(),
-              )),
-          child: const Text('记录'),
-        ),
-      ],
-    );
   }
 }

@@ -87,7 +87,13 @@ class _StatsPageState extends State<StatsPage> {
             )
           else ...[
             _statsMatrix(context, s, top, last),
-            const SizedBox(height: AppSpace.lg),
+            // 1.9.127 A5 这里给了 `cardGap`(12)，理由是"卡与卡"。实拍一看是错的：
+            // 矩阵卡是结果，虚线卡是"还没有结果，先去做一道"的引导——两张卡
+            // 说的是两件事，不是同一段的并列卡。12 让虚线框贴着矩阵卡的下沿，
+            // 135% 下看着像矩阵卡自己的一部分（1212-A6 实拍，缝隙 33px≈12.6dp）。
+            // 改 24：介于并列卡 12 与段间 32 之间，因为这张卡没有外面的组标题
+            // 做缓冲，给满 32 会空出一片纸。
+            const SizedBox(height: AppSpace.xl),
             _emptyGuide(
               context,
               // 1.9.126：标题不再写「还没有做过菜」——上面矩阵第一行就摆着
@@ -205,6 +211,9 @@ class _StatsPageState extends State<StatsPage> {
     return AppCard(
       color: scheme.surfaceContainerLow,
       child: Padding(
+        // 1.9.127 A4：全站卡内边是 `AppSpace.card` 16，这一张故意用 xl。
+        // 六格里每格是「9 道 / 菜谱」两行，135% 下 16 会让数字列贴在一起；
+        // 多出的 8 也正好让这张卡和下面的空态卡在宽度上分出主次。
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.xl,
           vertical: AppSpace.xl,

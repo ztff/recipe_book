@@ -119,7 +119,7 @@ class TodayCard extends StatelessWidget {
           child: _PaperBox(
             child: Container(
               color: scheme.surfaceContainerLow,
-              padding: const EdgeInsets.all(AppSpace.lg),
+              padding: const EdgeInsets.all(AppSpace.card),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -323,11 +323,7 @@ class _TodayCover extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.bottomCenter,
               end: Alignment.topCenter,
-              colors: [
-                Color(0x9E000000),
-                Color(0x38000000),
-                Color(0x00000000),
-              ],
+              colors: [Color(0x9E000000), Color(0x38000000), Color(0x00000000)],
               stops: [0.0, 0.55, 1.0],
             ),
           ),
@@ -347,7 +343,7 @@ class _TodayCover extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.all(AppSpace.lg),
+                padding: const EdgeInsets.all(AppSpace.card),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,7 +439,7 @@ class _TodayGlyph extends StatelessWidget {
           alignment: const Alignment(0.55, 0),
         ),
         Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
+          padding: const EdgeInsets.all(AppSpace.card),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

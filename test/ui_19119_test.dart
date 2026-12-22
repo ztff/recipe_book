@@ -147,7 +147,7 @@ void main() {
   });
 
   group('设置首页：副标题不再被省略号吃掉', () {
-    testWidgets('「外观与列表」那行保留主题 · 字号 · 排序三段', (tester) async {
+    testWidgets('「外观」那行只写主题 · 字号，不再带排序（1.9.132）', (tester) async {
       await _pump(tester, const SettingsPage());
 
       final sub = tester
@@ -157,7 +157,8 @@ void main() {
       expect(sub, isNotEmpty);
       expect(sub, contains('跟随系统'));
       expect(sub, contains('字号 100%'));
-      expect(sub, contains('最近更新'), reason: '排序的名字还在，只是不带「默认排序」四个字');
+      // 1.9.132：排序设置从外观页删掉，副标题不再带排序名
+      expect(sub, isNot(contains('最近更新')));
       expect(sub, isNot(contains('默认排序')));
     });
   });

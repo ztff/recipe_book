@@ -1,5 +1,130 @@
 # 下个版本
 
+## 1.9.150（去掉小红书视频识别功能）
+
+- [x] 删除 Android 原生抽帧 `VideoFrames.kt`、`MainActivity` 的 `yg/video` 通道与 Dart 侧 `core/video_frames.dart`
+- [x] 删除 `LinkRecipeDraft.videoUrl`、`_xhsVideoUrl` 视频流解析、`downloadLinkVideoToFile` 视频下载，以及 `ocrXiaohongshuVideo` / `applyXiaohongshuVideoOcr` 和整套视频字幕解析规则
+- [x] 编辑页移除小红书视频下载 / 抽帧 / 逐帧 OCR 分支和进度提示；视频笔记只导入标题、正文、封面，并提示手动补充用料和步骤
+- [x] 保留图文笔记图集 OCR、正文用料步骤抽取、全部其它来源链接导入；清理 4 条视频 OCR 单测，更新视频笔记解析测试为不再解析视频流
+- [x] analyze 0 issue；全量测试 970 条全绿；arm64 release APK（1.9.150+2219 / versionCode 2219，33,019,328 字节）
+
+## 1.9.148（小红书真机实测修复：404 误判 / 正文用料步骤 / 跳过无效 OCR）
+
+- [x] 小红书 `/404/...error_code=300031` 与「当前笔记暂时无法浏览 / 当前内容因权限或已被删除」直接判不可用，不再把 404 页推荐卡片标题当成笔记导入；读取页显示明确提示，真机旧链接实测不再误弹
+- [x] `parseXiaohongshuHtml` 从笔记正文抽取带「材料 / 食材 / 用料」与「步骤 / 做法」小节的用料和步骤（支持 `1、材料：`、`四个鸡蛋`、`两个番茄`、`1. 牛腩切块焯水` 等写法）；正文已给全用料+步骤时跳过图集 OCR，真机 17 图番茄炒蛋笔记 4 秒导入 3 条用料、6 步
+- [x] 修正小红书导入提示语：正文解析出用料/步骤时显示「正文里识别出 x 条用料、y 步」，不再误报「请手动补充」
+- [x] 补 404 拒绝、正文材料步骤抽取、真实夹具期望更新 2 条单测；analyze 0 issue；全量测试 973 条全绿；打包 arm64 release APK（1.9.148+2217 / versionCode 2217，33,039,592 字节）
+- [x] 真机（SM-G9910）实测：刷新分享的图文笔记正常（3 料 6 步）；视频笔记「虾仁滑蛋」能下载抽帧并回填（16 帧全流程约 41 秒），但字幕是口语半句，只得到 0 条用料、3 步碎片（「清理干净了」「我们把焯好水的」「焖个1分钟」），视频 OCR 质量仍待改善
+- [ ] 视频 OCR 采样密度与口语字幕合并策略（16 帧 / 2分32秒间隔约 10 秒，片段不完整）
+
+## 1.9.145（小红书视频解析按帧改进 · 自动测试多链接）
+
+- [x] 视频 OCR 不再把所有帧拼成长图：改为按帧顺序做固定标题/水印过滤、字幕步骤提取、配料行提取
+- [x] `<腌料>` / `配料：` 等配料卡标题识别；支持「糖半勺」「水约150ml」「韩式辣酱两」「洗净的青提20颗」等用量写法
+- [x] 图文双栏 1~6 步卡片按左右栏 + 步骤编号归并，修复跨栏行粘成一段；从步骤正文提取常见用量配料
+- [x] 自动验证 13 条真实小红书链接页面解析 + 11 条 OCR 样例：烤全鸡识别 6 条腌料 + 11 步；虾仁滑蛋饭 8 步；泥猛汤 8 步；韩式年糕 5 条料汁 + 3 步；减脂餐图文卡片 33 步
+- [x] 补视频逐帧解析、腌料卡、纯水印兜底、图文双栏卡片 4 条单测
+- [x] analyze 0 issue；全量测试 971 条全绿；打包 arm64 release APK（1.9.145+221 / versionCode 221，33,036,032 字节）
+
+## 1.9.144（小红书视频笔记抽帧 OCR 补用料和步骤）
+
+- [x] `LinkRecipeDraft.videoUrl` 解析 `note.video.media.stream`，优先 h264，http 升 https
+- [x] 新增 Android 原生 `VideoFrames.kt` 均匀抽帧（最多 16 帧）与 `yg/video` 通道；Dart `video_frames.dart` 封装
+- [x] 新增 `downloadLinkVideoToFile`：小红书 Referer、类型/大小/MP4 头校验、120MB 上限、失败清理
+- [x] 新增 `ocrXiaohongshuVideo`：下载 → 抽帧 → 逐帧 OCR → 重复文本去重 → 合并解析；失败退回草稿；OCR 后保留 `videoUrl`
+- [x] 编辑页小红书视频分支接入进度提示与抽帧识别结果提示
+- [x] analyze 0 issue；全量测试 967 条全绿；打包 arm64 release APK（1.9.144+220 / versionCode 220，33,016,368 字节）
+- [ ] 真机验证一条真实的小红书视频菜谱（当前样片「烤全鸡」视频流约 165MB，超过 120MB 上限会退回手动补充）
+
+## 1.9.143（小红书图文笔记加图片 OCR 补用料和步骤）
+
+- [x] `LinkRecipeDraft` 带 `galleryImageUrls` / `isVideo`，解析 state 全量图集并区分视频笔记
+- [x] 新增 `xiaohongshu_ocr.dart`：多图 OCR 纵向拼接后走 `parseScreenRecipe`，标题保留网页结果、标签正文用 OCR 说明兜底
+- [x] 编辑页导入小红书图文笔记时自动识别前 12 张图，回填用料和步骤；视频笔记给出手动补充提示
+- [x] 单测补小红书图文图集解析、视频标记、多图 OCR 解析 3 条
+- [x] analyze 0 issue；全量测试 967 条全绿；打包 arm64 release APK（1.9.143+219 / versionCode 219，33,008,788 字节）
+- [ ] 真机验证一条真实的小红书图文菜谱（多图卡片）
+
+## 1.9.142（小红书真实页解析修复 · 真实菜谱链接验证）
+
+- [x] `__INITIAL_STATE__` 整段解不动时，单独截取 `noteDetailMap` 解 JSON，真实页标题 / 正文 / 封面能读
+- [x] `og:image` 跳过 `picasso-static.xiaohongshu.com/fe-platform/` 站点 logo，取真实封面
+- [x] 自动验证 3 条真实小红书菜谱链接：
+  - https://www.xiaohongshu.com/explore/6af494850000000011022ca9（烤全鸡你以为很难？超容易啊！！）
+  - https://www.xiaohongshu.com/explore/6a6c7edf0000000029032004（河南美食“鸡汤豆皮”详细做法，软糯入味好吃）
+  - https://www.xiaohongshu.com/explore/6a6c7b77000000002903126f（低成本夜宵*香煎豆腐+火鸡面）
+- [x] analyze 0 issue；全量测试 963 条全绿；打包 arm64 release APK（1.9.142+218 / versionCode 218，33,005,472 字节）
+- [ ] 真机 WebView 验证（需新鲜分享短链，旧 `xhslink.com` 短链已过期跳首页/登录）
+
+## 1.9.141（小红书菜谱链接导入最小原型）
+
+- [x] 小红书短链 `xhslink.com` / `xhslink.cn` 与笔记长链识别，保留 `xsec_token`
+- [x] `XiaohongshuImportPage` WebView 读取标题 / 正文 / 封面，自动重试、登录/验证页提示、手动「读取」
+- [x] `parseXiaohongshuHtml` 解析 `__INITIAL_STATE__` 与 meta 兜底；用料与步骤按原型范围留空
+- [x] 弹窗、编辑页、系统分享统一支持六家来源
+- [x] 夹具 `xiaohongshu_note.html`；解析/弹窗/分享测试补齐
+- [x] analyze 0 issue；全量测试 962 条全绿；打包 arm64 release APK（1.9.141+217 / versionCode 2217）
+- [ ] 真机验证至少 3 条真实小红书分享链接（短链 + 未登录长链）
+## 1.9.140（支持日日煮 DayDayCook 菜谱链接导入）
+
+- [x] 日日煮 `daydaycook.com/(zh-Hans|zh-Hant|en)/recipe/<slug>` 链接识别、抓取（`fetchDaydaycookRecipe`）与页面解析（`parseDaydaycookHtml`）
+- [x] 双布局去重（只取第一份 DOM）、`/_next/image` 封面与步骤图还原、基本配料分组规则、英文单位映射
+- [x] 弹窗、编辑页、系统分享、人机验证页统一支持五家来源
+- [x] 夹具 `daydaycook_three_red_minces.html`、`daydaycook_banana_toast.html`；解析/弹窗/分享测试补齐
+- [x] analyze 0 issue；全量测试 956 条全绿；打包 arm64 release APK（1.9.140+216 / versionCode 2216）
+## 1.9.139（支持豆果美食、美食杰菜谱链接导入）
+
+- [x] 豆果 `douguo.com/cookbook/<id>`、美食杰 `meishi.cc` / `meishij.net` 的 `zuofa/<slug>.html` 链接识别、抓取与页面解析
+- [x] 解析豆果 `m.douguo.com`（封面/简介/用料/步骤 background 图/小贴士去推广）与美食杰 `m.meishi.cc`（封面/用料分组标题跳过/步骤/小贴士）
+- [x] 弹窗、编辑页、系统分享、人机验证页统一支持四家来源
+- [x] 夹具 `douguo_3361518.html`、`douguo_3361525.html`、`meishi_lanrenbanhongshaorou_5.html`、`meishi_congyoujuanbing_3.html`；解析/弹窗/分享测试补齐
+- [x] analyze 0 issue；全量测试 951 条全绿
+- [x] 打包 arm64 release APK（1.9.139+215 / versionCode 2215，32,986,800 字节）
+## 1.9.138（支持懒饭链接 · 微信小程序短链提示）
+
+- [x] 懒饭 `lanfanapp.com/recipe/<id>` 链接识别、抓取（`fetchLanfanRecipe`）与页面解析（`parseLanfanHtml`：封面/分组用料/步骤/步骤小贴士/诀窍点）
+- [x] 导入弹窗、编辑页、系统分享统一走 `parseRecipeLink`；`#小程序://…` 提示「这是微信小程序短链，请改用截图识别或网页链接」
+- [x] 夹具 `lanfan_4266.html`、`lanfan_15043.html`；解析/弹窗/分享测试补齐
+- [x] analyze 0 issue；全量测试 941 条全绿；打包 arm64 release APK（1.9.138+214 / versionCode 2214，32,981,964 字节）
+## 1.9.137（详情页打勾改为整行左滑）
+
+- [x] 新增 `StepSwipeToggle`：整条步骤左滑过 40dp 打勾 / 已勾再左滑取消；点配图只放大
+- [x] 全量测试基线修复：`ui_1966_test` 加 `reveal()`，928 条全绿
+## 1.9.136（详情页点配图只放大，不误触打勾）
+
+- [x] 打勾区只包「编号 + 步骤正文」，配图/计时行移出；配图手势加 opaque
+- [x] 新增 `test/ui_19136_test.dart`（1 条）
+- [x] analyze 0 issue；全量测试 926 过 + 2 条既有失败（ui_1966 旧断言）；`ui_19136_test` 1 条过
+## 1.9.135（步骤原文原样保留 · 行尾【标签】贴右 · 编辑页与详情页正文等宽）
+
+- [x] 回滚 1.9.134 空白压缩：步骤原文换行 / 空格 / 制表符原样读写
+- [x] `splitStepTagLine` + `StepBodyText`：正文整宽折行，行尾【标签】贴最后一行右端（放不下另起一行靠右），详情页与做菜页共用
+- [x] 编辑页步骤框与详情页步骤正文等宽（`AppTextField.horizontalPadding`）
+- [x] 重写 `ui_19134_test`（4 条）
+- [x] analyze 0 issue；全量测试 925 过 + 2 条既有失败（ui_1966 旧断言，与本版无关）；`ui_19134_test` 4 条全过
+## 1.9.134（步骤空白统一收口 · 详情页做完结算）
+
+- [x] 步骤连续空白压成单个空格（`tidyStepText`，`AppDb.detail` 读出 + `saveRecipe` 落库都过一遍）
+- [x] 详情页全部步骤打勾 → 「N 步都做完了」+「做完了 · 记下这次」→ 评分框 → `markCooked`（次数 +1 / 评分备注 / 记录刷新 / 勾清空）
+- [x] 评分框抽到 `features/cook/rate_dialog.dart`，做菜页与详情页共用
+- [x] analyze 0 issue；全量测试 925 过，2 条既有失败（ui_1966 旧断言，与本版无关）；`ui_19134_test` 4 条全过
+## 1.9.133（浏览页排版对齐 · 菜谱页常亮 · 做饭打勾）
+
+- [x] 详情页与编辑页共用 `RecipeType` 字阶（菜名/说明/小贴士/食材/步骤/小节标题全部同值同色）
+- [x] 常亮改计数持有：详情页 + 做菜页都在，`KeepAwake` 管理，诊断日志 `awake.*`
+- [x] 详情页点步骤打勾 / 取消，小节头显示「点步骤可打勾」→ `n/m` 进度
+- [x] analyze 0 issue；全量测试 921 过，2 条既有失败（ui_1966 旧断言，与本版无关）；`ui_19133_test` 8 条全过
+- **待办**：真机看 diag.log 里 `awake.wakelock enable` 后停留详情页超过熄屏时间是否仍常亮
+## 1.9.132（浏览页步骤直出 · 编辑页对齐浏览页 · B 批修五个反馈问题）
+
+- [x] 浏览页步骤不折叠；编辑页字阶对齐浏览页（见 CHANGELOG）
+- [x] 纯黑主题开关两态轨道分色（#6B5745 / #322B23）
+- [x] 长按菜谱菜单加「删除这道菜」（二次确认 → 删库清图）
+- [x] 设置页「外观与列表」→「外观」，删掉重复的排序段
+- [x] 编辑页点封面/步骤图弹「调整这张图」重框
+- [x] 做菜页常亮加诊断日志（cook.wakelock / cook.wakelockErr）
+- [x] analyze 0 issue；全量测试 916 过，2 条既有失败（ui_1966 颜色断言，1.9.132 之前就红）
+- **待办**：真机看 diag.log 里 wakelock 行；ui_1966 两条旧断言待择机处理
 > 1.8.7 已出测试包（版面与材质：配色收敛 / 纸感卡片 / 字阶留白）。1.8.0 是正式版。下一个版本开工前逐条确认。
 
 ## 1.8.7（版面与材质）
@@ -183,6 +308,42 @@
 **明确不做**：公网可访问、账号体系、别人也能改我的菜谱、云端托管。
 
 ### 从下厨房 / 懒饭导入菜谱
+
+> **1.9.128 进展**：下厨房分享链接导入已落地（用户选了「封面 + 步骤图一起下」的完整版）——
+> 编辑页顶栏「从链接导入」→ 贴链接（自动读剪贴板）→ `dart:io HttpClient` 抓手机站 →
+> 撞阿里云滑块时进内置 WebView（Android/iOS）滑一下后取 DOM → 解析菜名/用料/步骤/贴士 →
+> 下载封面与步骤图（升到 1280 大图规格）→ 落编辑页草稿可改可撤销。
+> 懒饭和「从文字导入」仍未做。
+>
+> **1.9.129 进展**：Android 系统分享入口已接（`ACTION_SEND` text/plain）——下厨房分享 → 选「我的食谱」→
+> 冷启动（启动 Intent 的 `EXTRA_TEXT`）或热启动（`onNewIntent` 走 `yg/share` channel）→ `HomeShell` 收到后直接
+> 开新建菜谱页并自动导入（`RecipeEditPage(initialLink: …)` → `_runLinkImport`）；认不出链接给提示。
+> 仍未做：iOS Share Extension、懒饭、纯文字导入。
+> 实测注意：下厨房对机房/代理出口 IP 直接返回滑动验证页，家用宽带/手机流量是否直出未验证，
+> 所以保留了 WebView 兜底；Windows 端没有 WebView 实现，撞验证时给提示。
+>
+> **1.9.130 / 1.9.131 进展（真机卡死排查）**：三星 S21 真机反馈「导入成功后编辑页整页没反应」，
+> 模拟器 4 条路径全过复现不出来 → 1.9.130 出诊断包（`lib/core/diag.dart`：diag.log + 看门狗 isolate +
+> 帧间隔/慢帧 + 触摸打点 + 设置页「诊断日志」入口）。
+> 真机回传日志抓到实锤：验证页 `verify.pop` 后约 150ms，退场动画里的 WebView 又报一次 `onPageFinished`
+> （`grabbing=true mounted=true`）——1.9.129 旧代码在 finally 里复位 `_grabbing`，这次回调会重跑 JS 再
+> `Navigator.pop` 一次，把底下的编辑页也弹掉（模拟器上人为还原旧时序已复现：`edit.popInvoked didPop=true` →
+> `edit.dispose` → 回首页、图片下完 `mounted=false` 不提交）。
+> 1.9.131：`LinkVerifyPage` pop 前再加一道 `route.isCurrent` 闸 + 保留 1.9.130 的 `popped` 修复；仍带诊断日志（kDiagBuild=true）。
+> 未证实：旧版「填满的编辑页卡死、按返回直接进桌面」的形态与「退回首页」对不上，等真机再测；
+> 真机「系统分享冷启动」路径至今没拿到过日志。
+>
+> **1.9.132 进展（浏览页直出 + 编辑页排版对齐浏览页）**：
+> 浏览页步骤不再折叠（删 `_StepText`，`recipe_detail_sections.dart` 直接出 `Text`，15 / 1.62 / 字距 0）；
+> 编辑页原来所有输入框都落到 M3E 基线 `bodyLarge`（16 / 24 / 字距 0.5）。
+> `AppTextField` 新增可选 `textStyle`（透传 `M3ETextFieldTheme.inputTextStyle`），
+> 只在编辑页调用点传：菜名 20 / 1.3 / w600、说明与小贴士 15 / 1.55 / 字距 0、用料名称与数量 15 / 1.4 / 字距 0、
+> 用料单位框 Text 同步改 15 / 1.4、步骤正文 15 / 1.62 / 字距 0；浏览页说明从 bodyMedium（14 / 20 / 0.25）
+> 提到 15 / 1.55 / 字距 0。新增 `test/ui_19132_test.dart` 5 条。
+> 另查实：① 模拟器实测进做菜页 Activity 窗口 `fl=KEEP_SCREEN_ON`（wakelock_plus 链路正常，真机仍失效原因待定）；
+> ② 纯黑下开关轨道：开 `primaryContainer` #2A2320、关 `surfaceContainerHighest` #2B251E，两档几乎同色；
+> ③ 长按菜单 `card_actions.dart` 只有「开始做 / 加到采购清单」；④ 外观与列表页底部「菜谱列表 → 默认排序」
+> 与首页右上角排序重复（两处都写 `defaultSort`）；⑤ 编辑页点封面只弹 拍一张/相册/移除，点步骤图无响应。
 
 **要的效果**：在下厨房或懒饭里看到一道菜，两步之内弄进本 App，不用手打。
 

@@ -9,6 +9,7 @@ import '../../core/bottom_bar_extent.dart';
 import '../../core/nav_intents.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
+import '../../core/pick_image.dart';
 import '../../widgets/recipe_card.dart';
 import '../../widgets/today_card.dart';
 import '../cook/cook_mode_page.dart';
@@ -23,6 +24,8 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_chips.dart';
 import '../../widgets/app_fields.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_dialogs.dart';
+import '../../widgets/app_feedback.dart';
 import '../../widgets/app_sticky_header.dart';
 import '../../widgets/app_selects.dart';
 import '../../widgets/staggered_enter.dart';
@@ -341,15 +344,49 @@ class _RecipeListPageState extends State<RecipeListPage> {
         .push(MaterialPageRoute(builder: (_) => CookModePage(detail: d)));
   }
 
-  /// 长按卡片：先让用户选"开始做"还是"加采购清单"，再各自往下走。
+  /// 长按卡片：选「开始做 / 加到采购清单 / 删除这道菜」，再各自往下走。
   Future<void> _openCardActions(RecipeRow r) async {
     final action = await showCardActions(context, recipe: r);
     if (!mounted || action == null) return;
-    if (action == CardAction.cook) {
-      _openCook(r);
-    } else {
-      await addRecipeToShopping(context, r);
+    switch (action) {
+      case CardAction.cook:
+        _openCook(r);
+      case CardAction.shopping:
+        await addRecipeToShopping(context, r);
+      case CardAction.delete:
+        await _deleteFromMenu(r);
     }
+  }
+
+  /// 1.9.132：长按菜单里的「删除这道菜」。确认框和详情页那枚删除用同一句文案；
+  /// 确认后删库、清掉它的图片文件（流式列表会自己刷新，不用手动 setState）。
+  Future<void> _deleteFromMenu(RecipeRow r) async {
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (c) => AppAlertDialog(
+        title: const Text('删除这道菜？'),
+        content: const Text('食材、步骤和做菜记录会一起删掉，不能恢复。'),
+        actions: [
+          AppTextButton(
+            muted: true,
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          AppFilledButton(
+            danger: true,
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final imgs = appDb.deleteRecipe(r.id);
+    for (final n in imgs) {
+      await deleteImageQuietly(n);
+    }
+    if (!mounted) return;
+    appSnack('已删除「' + r.name + '」', context: context);
   }
 
   @override
@@ -700,7 +737,16 @@ class _RecipeListPageState extends State<RecipeListPage> {
           child: AppEdgeFade(
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+              // 1.9.127（B1）：右边 48 而不是 20。外层那条渐隐带宽 40，
+              // 尾 padding 比它小的时候，滚到最右最后一项还有 20dp 泡在
+              // 渐隐带里——135% 下「江浙」永远是半透明的半个字，
+              // 看起来像被裁坏而不是"还能往右滑"。48 = 40 + 8 的呼吸。
+              padding: EdgeInsets.fromLTRB(
+                20,
+                6,
+                AppEdgeFade.defaultWidth + 8,
+                6,
+              ),
               children: [
                 AppPill(
                   label: '全部',

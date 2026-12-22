@@ -111,7 +111,12 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
           AppCard(
             color: scheme.surfaceContainerLow,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.card,
+                16,
+                AppSpace.card,
+                12,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -136,9 +141,9 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                     '「获取更新」只是交给浏览器打开发布页，应用自己不联网。',
                     style: sub,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.pair),
                   Text('本项目代码由 AI 辅助编写，以 MIT 协议开源。', style: sub),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.pair),
                   Align(
                     alignment: Alignment.centerLeft,
                     // 不用 AppTextButton：M3E 按钮自带十几 dp 的行内左内距，
@@ -147,7 +152,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                     // 一个可点的文字 + 墨色就够，也不必占强调色配额。
                     child: AppTappable(
                       onTap: _openLicenses,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.small),
                       semanticLabel: '查看开源许可',
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -168,11 +173,16 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
               ),
             ),
           ),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.cardGap),
           AppCard(
             color: scheme.surfaceContainerLow,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.card,
+                AppSpace.cardY,
+                AppSpace.card,
+                AppSpace.cardY,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -189,7 +199,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                     path: appDb.dbFilePath ?? '内存库',
                     scheme: scheme,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
                   _PathBlock(
                     label: '图片目录',
                     path: appImageDir.path,

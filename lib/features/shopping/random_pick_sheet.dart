@@ -169,11 +169,11 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                         '按你的口味随机挑，最近刚做过的不太会重复。',
                         padding: const EdgeInsets.only(top: 2),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpace.md),
                       // 用 Wrap 不用横滑列表：几个 chip 正好占两行，不会被右边切掉一个
                       Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: AppSpace.pair,
+                        runSpacing: AppSpace.pair,
                         children: [
                           for (final n in const [2, 3, 4, 5])
                             AppFilterChip(
@@ -230,7 +230,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               Row(
                 children: [
                   // 1.9.119：这一屏的焦糖只给「就这些」（把这一批收下的那一下）。
@@ -270,7 +270,8 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            // 1.9.127：写死的 10 是 AppRadius 之外的值，收进控件档。
+            borderRadius: BorderRadius.circular(AppRadius.control),
             child: SizedBox(
               width: 46,
               height: 46,
@@ -283,7 +284,7 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                   : _thumbPlaceholder(scheme, r),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.pair),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,11 +299,11 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
                         style: appTypeEmphasized(M3ETypeRole.titleSmall),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.pair),
                     _kindTag(_kindOf(r), scheme),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.titleGap),
                 Text(
                   r.minutes.toString() +
                       ' 分钟 · ' +
@@ -345,7 +346,8 @@ class _RandomPickSheetState extends State<_RandomPickSheet> {
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4),
+        // 1.9.127：原来 4 是个"微圆角"，全站标签都是胶囊，这枚也跟上。
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         dishKindLabel(kind),

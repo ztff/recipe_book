@@ -1,6 +1,7 @@
 import '../../platform/material_bridge.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/design_tokens.dart';
 import '../../core/lan_share.dart';
 import '../../data/lan_payload.dart';
 import '../../data/db_holder.dart';
@@ -119,7 +120,7 @@ class _LanShareSheetState extends State<_LanShareSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.pair),
             Text(
               '两台设备连同一个 Wi-Fi，对方在设置里打开「接收分享」就能收到。',
               style: Theme.of(context)
@@ -218,7 +219,7 @@ class _DoneBlock extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Row(
         children: [
@@ -280,7 +281,7 @@ class LanEmptyBlock extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

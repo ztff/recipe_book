@@ -6,6 +6,7 @@ import '../../platform/material_bridge.dart';
 
 import '../../core/backup.dart';
 import '../../core/app_settings.dart';
+import '../../core/design_tokens.dart';
 import '../../core/lan_share.dart';
 import '../../data/backup.dart';
 import '../../data/db.dart';
@@ -327,7 +328,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     return Scaffold(
       appBar: appTopBar(context, title: '数据与备份'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 32),
         children: [
           AppCard(
             color: scheme.surfaceContainerLow,
@@ -375,7 +376,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.cardGap),
           // 1.9.111：清空是这一页唯一不可撤销的动作，单独拎出来一张淡红卡。
           // 以前它和上面四行挤在同一张卡里、只把标题字改红——深色主题下
           // error 的 #FFB4AB 和行间的米白在 135% 字号、低亮度里几乎分不出来，
@@ -408,7 +409,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               _backupNote(),
               padding: const EdgeInsets.only(left: 4, top: 16),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.cardGap),
           if (_missingCover.isNotEmpty)
             AppCard(
               color: scheme.surfaceContainerLow,
@@ -422,7 +423,8 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                 onTap: _busy ? null : _openMissingCovers,
               ),
             ),
-          if (_missingCover.isNotEmpty) const SizedBox(height: 12),
+          if (_missingCover.isNotEmpty)
+            const SizedBox(height: AppSpace.cardGap),
           AppCard(
             color: scheme.surfaceContainerLow,
             child: AppListTile(
@@ -434,7 +436,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               semanticLabel: '封面体检',
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.cardGap),
           AppCard(
             key: _lanCardKey,
             color: scheme.surfaceContainerLow,

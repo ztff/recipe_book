@@ -5,7 +5,7 @@ import '../widgets/app_surfaces.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 /// 封面图能做的三件事。详情页不提供，只在编辑页点封面时弹出。
-enum CoverAction { camera, gallery, remove }
+enum CoverAction { edit, camera, gallery, remove }
 
 /// 「这张看着像手机截图」的那一问（1.9.53）。
 ///
@@ -52,6 +52,14 @@ Future<CoverAction?> showCoverActions(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // 1.9.132：已有图时第一项是「调整这张图」——对当前封面重新框 16:9，
+          // 换图/移除还是原来那两项。
+          if (hasImage)
+            AppListTile(
+              leading: const Icon(Icons.crop),
+              title: const Text('调整这张图'),
+              onTap: () => Navigator.pop(c, CoverAction.edit),
+            ),
           if (allowCamera)
             AppListTile(
               leading: const Icon(Icons.photo_camera_outlined),
@@ -69,6 +77,37 @@ Future<CoverAction?> showCoverActions(
               title: const Text('移除图片'),
               onTap: () => Navigator.pop(c, CoverAction.remove),
             ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 1.9.132：步骤配图已有图时，点图片弹出的菜单：调整这张图 / 换一张 / 移除图片。
+enum StepImageAction { edit, replace, remove }
+
+Future<StepImageAction?> showStepImageActions(BuildContext context) {
+  return M3EBottomSheet.show<StepImageAction>(
+    context,
+    builder: (c) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppListTile(
+            leading: const Icon(Icons.crop),
+            title: const Text('调整这张图'),
+            onTap: () => Navigator.pop(c, StepImageAction.edit),
+          ),
+          AppListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('换一张'),
+            onTap: () => Navigator.pop(c, StepImageAction.replace),
+          ),
+          AppListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: const Text('移除图片'),
+            onTap: () => Navigator.pop(c, StepImageAction.remove),
+          ),
         ],
       ),
     ),

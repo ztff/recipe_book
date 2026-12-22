@@ -122,6 +122,33 @@ Future<String?> _store(
   return name;
 }
 
+/// 把网络下载来的图片字节存成封面 / 步骤图（1.9.128 链接导入用）。
+///
+/// 落临时文件后走 [pickAndStoreImage] 同一条链：封面缩到 1400 当裁剪源、
+/// 步骤图缩到 1600 存 JPEG；桌面端没有原生缩图就直接原样保存。
+/// 临时文件用完即删；存失败返回 null（调用方跳过这张图）。
+Future<String?> storeImageBytes(Uint8List bytes, {bool forStep = false}) async {
+  if (bytes.isEmpty) return null;
+  final tmp = File(
+    p.join(
+      Directory.systemTemp.path,
+      'net_' +
+          DateTime.now().microsecondsSinceEpoch.toString() +
+          (forStep ? '_step.jpg' : '_cover.jpg'),
+    ),
+  );
+  try {
+    await tmp.writeAsBytes(bytes, flush: true);
+    return await pickAndStoreImage(prePicked: tmp, forStep: forStep);
+  } catch (_) {
+    return null;
+  } finally {
+    try {
+      if (tmp.existsSync()) tmp.deleteSync();
+    } catch (_) {}
+  }
+}
+
 /// 删除不再引用的图片文件（忽略错误）。
 Future<void> deleteImageQuietly(String? fileName) async {
   if (fileName == null || fileName.isEmpty) return;

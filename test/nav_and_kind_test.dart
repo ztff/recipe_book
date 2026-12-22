@@ -227,7 +227,28 @@ void main() {
       final label = [
         for (final p in kDefaultNavOrder) navPageLabel(p),
       ].join(' · ');
+      // 1.9.127：默认顺序下禁用的是"恢复"这个动作，所以这时按钮不该再叫这个名字。
+      // 也不带顺序清单——带上会多出一行字，135% 下被截成省略号。
+      expect(find.text('已经是默认顺序'), findsOneWidget,
+          reason: 'C4：灰着就得当行说清是谁按住的，不能只变灰');
+      expect(find.text('恢复默认顺序（' + label + '）'), findsNothing);
+    });
+
+    testWidgets('动过一位之后按钮才变回「恢复默认顺序」', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: NavOrderSettingsPage()));
+      await tester.pumpAndSettle();
+
+      final label = [
+        for (final p in kDefaultNavOrder) navPageLabel(p),
+      ].join(' · ');
+
+      await tester.tap(find
+          .byWidgetPredicate((w) => w is AppIconButton && w.tooltip == '下移')
+          .first);
+      await tester.pumpAndSettle();
+
       expect(find.text('恢复默认顺序（' + label + '）'), findsOneWidget);
+      expect(find.text('已经是默认顺序'), findsNothing);
     });
   });
 }

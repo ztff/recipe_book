@@ -77,13 +77,29 @@ void main() {
     expect(find.byKey(const ValueKey('detail-bar-title')), findsOneWidget);
   });
 
-  testWidgets('有封面：顶上那个白字标题照旧，两条都留着', (tester) async {
+  testWidgets('有封面、刚打开：顶栏没有名字，图上只写一遍', (tester) async {
     final r = add('葱油拌面', cover: 'a.png');
     await open(tester, r.id);
 
     expect(tester.takeException(), isNull);
-    // 白字标题压在图上，是这张页面的标识，和正文大标题不算重复。
-    expect(find.text('葱油拌面'), findsNWidgets(2));
+    // 1.9.127：照片态也不再常显。1.9.60 时它常显是因为标题读得完整；
+    // 135% 下顶栏只剩约五个字的位置，切出来的是残句，而正文大标题
+    // 就在它下面 8dp。三态现在并成一条规则：一屏只留一处名字。
+    expect(find.byKey(const ValueKey('detail-bar-title')), findsNothing);
+    expect(find.text('葱油拌面'), findsOneWidget);
+  });
+
+  testWidgets('有封面、往下滑：顶栏把菜名补回来', (tester) async {
+    final r = add('葱油拌面', cover: 'a.png');
+    await open(tester, r.id);
+
+    // 头图占掉 cover 那么高，阈值跟着下移，所以这里要滑得比无图态更远。
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('detail-bar-title')), findsOneWidget);
   });
 
   testWidgets('一屏字号拉大也不溢出', (tester) async {

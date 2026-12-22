@@ -1,5 +1,6 @@
 import '../../platform/material_bridge.dart';
 
+import '../../core/design_tokens.dart';
 import '../../core/servings_scale.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
@@ -88,7 +89,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(widget.recipe.name),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.md),
           Row(
             children: [
               Text('按几人份算', style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -111,7 +112,7 @@ class _AddToShoppingDialogState extends State<_AddToShoppingDialog> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpace.noteGap),
           Text(
             '追加：并进现有清单。替换：清掉旧清单只留这一道。',
             style: Theme.of(context)

@@ -8,9 +8,12 @@ import '../../core/paths.dart';
 import '../../data/image_store.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../core/servings_scale.dart';
+import '../../core/recipe_type.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../widgets/app_controls.dart';
+import '../../widgets/step_body_text.dart';
+import '../../widgets/step_swipe_toggle.dart';
 
 /// 详情页里的几块内容：小节标题、份量调节、食材分组、步骤、做过的记录。
 ///
@@ -28,33 +31,44 @@ Widget detailSectionTitle(
   // 1.8.90：去掉小节标题的焦糖图标。详情页一屏同时出现三个小节标题，
   // 三个橙色小图标就等于三处强调色，直接顶掉"一屏最多两处"的配额；
   // 标题靠字号（20）和字重（600）自己就立得住。
+  // 1.9.127 A3 批二：标题这一组包进 Expanded，标题本身可缩。
+  // 页边距从 16 收到 20 之后，320 宽 / 135% 下「食材 + 份量步进器」这一行
+  // 溢出 2.0px（`ui_stress_test` 的「详情不溢出」抓住）。原来标题是定宽文本、
+  // 中间靠 `Spacer` 顶开，空间不够就只能溢出。
   return Row(
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [
-      Text(
-        text,
-        style: TextStyle(
-          fontSize: AppType.title,
-          height: 1.2,
-          fontWeight: AppType.titleWeight,
-          letterSpacing: -0.2,
-          color: scheme.onSurface,
+      Expanded(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                // 1.9.133：与编辑页分区头共用 RecipeType.sectionTitle。
+                style: RecipeType.sectionTitle.copyWith(color: scheme.onSurface),
+              ),
+            ),
+            if (hint != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                hint,
+                style: TextStyle(
+                  fontSize: AppType.label,
+                  height: 1.2,
+                  letterSpacing: 0.6,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
-      if (hint != null) ...[
-        const SizedBox(width: 8),
-        Text(
-          hint,
-          style: TextStyle(
-            fontSize: AppType.label,
-            height: 1.2,
-            letterSpacing: 0.6,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-      if (trailing != null) ...[const Spacer(), trailing],
+      ?trailing,
     ],
   );
 }
@@ -123,7 +137,8 @@ Widget _stepperHit(
   final scheme = Theme.of(context).colorScheme;
   return AppTappable(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(24),
+    // 1.9.127：24 是 48 方块的一半，不是"第五档圆角"；按语义写成胶囊。
+    borderRadius: BorderRadius.circular(AppRadius.pill),
     semanticLabel: tooltip,
     semanticButton: true,
     child: SizedBox(
@@ -177,20 +192,22 @@ List<Widget> ingredientGroups(
               Expanded(
                 child: Text(
                   i.name,
-                  style: TextStyle(
-                    fontSize: AppType.body,
-                    height: 1.4,
+                  // 1.9.133：与编辑页用料输入框同一组字阶（含字距 0，不再继承 0.25）。
+                  style: RecipeType.ingredient.copyWith(
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              // 1.9.127 A8：名称与用量之间走 md（这里原来是裸 12）。
+              // 详情页这行只有两段，中间这道缝比编辑页四段之间的 pair 宽一档，
+              // 因为用量是一整串数字（「200 克」），贴太近会跟菜名连读成一句。
+              const SizedBox(width: AppSpace.md),
               Text(
                 scaledQtyText(i.qty, i.unit, d.recipe.servings, shownServings),
-                style: TextStyle(
-                  fontSize: AppType.body,
-                  height: 1.4,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                // 1.9.133：用量与名称同色（编辑页数量框也是输入色），
+                // 不再一半亮一半灰；等宽数字保留做对位。
+                style: RecipeType.ingredient.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -211,7 +228,12 @@ List<Widget> ingredientGroups(
   return widgets;
 }
 
-List<Widget> stepTiles(BuildContext context, RecipeDetail d) {
+List<Widget> stepTiles(
+  BuildContext context,
+  RecipeDetail d, {
+  Set<int> done = const <int>{},
+  ValueChanged<int>? onToggle,
+}) {
   if (d.steps.isEmpty) {
     return [
       Text(
@@ -221,93 +243,139 @@ List<Widget> stepTiles(BuildContext context, RecipeDetail d) {
     ];
   }
   final scheme = Theme.of(context).colorScheme;
+  // 编号列与正文首行等高（见下方注释），打勾态的对勾也放在同一个盒里。
+  final double lineBox = AppType.body * AppType.stepHeight;
   return [
     for (var i = 0; i < d.steps.length; i++)
       Padding(
         // 步骤之间 20：比用料行（12）松一档，读的时候能分清"这一步结束了"。
         padding: const EdgeInsets.only(bottom: 20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: Builder(
+          builder: (context) {
+            final isDone = done.contains(i);
             // 1.8.90：编号从"焦糖色实心圆"改成"灰数字 + 固定宽度"。
-            // 实心圆一屏出现七八个，就成了背景里的色块；编号的作用只是
-            // 让人数到第几步，不需要被看见。
-            //
             // 1.9.87：编号的行盒必须和正文首行**等高**，否则字小的那个会
-            // 顶到上面去（原来两边各写 height: 1.55，11.5 与 15 的行盒差
-            // 7px，数字看着像浮在段落上沿）。这里按正文行盒反算倍数，
-            // 行盒同高之后基线只差不到 1px。
-            SizedBox(
+            // 顶到上面去。1.9.133：做饭时点过的步骤改显对勾。
+            final numberBox = SizedBox(
               width: 20,
-              child: Text(
-                (i + 1).toString(),
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: AppType.caption,
-                  height: AppType.body * AppType.stepHeight / AppType.caption,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.4,
-                  color: scheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 正文 Body 15 / 1.55；超过 4 行先收起，点"展开"看全。
-                  _StepText(text: d.steps[i].text),
-                  if (d.steps[i].imagePath != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: GestureDetector(
-                        onTap: () => showPhotoViewer(
-                          context,
-                          imageFullPath(d.steps[i].imagePath!),
-                          caption: '第 ' + (i + 1).toString() + ' 步',
+              height: lineBox,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: isDone
+                    ? Icon(
+                        Icons.check_circle,
+                        size: 16,
+                        color: scheme.primary,
+                      )
+                    : Text(
+                        (i + 1).toString(),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          height: lineBox / AppType.caption,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.4,
+                          color: scheme.onSurfaceVariant,
+                          fontFeatures: const [
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.file(
-                            imageFile(d.steps[i].imagePath!),
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
-                          ),
+                      ),
+              ),
+            );
+            // 步骤正文与编辑页步骤输入框共用 RecipeType.step（15 / 1.62 / 字距 0），
+            // 全文直接展开，不再收成 4 行。打过勾的降为次级色。
+            // 1.9.135：原文空白与换行原样保留（不再压空格），行尾
+            // 「正文 + 长空格 + 【标签】」由 StepBodyText 按原版意图排版。
+            final stepText = StepBodyText(
+              d.steps[i].text,
+              style: RecipeType.step.copyWith(
+                color: isDone
+                    ? scheme.onSurfaceVariant.withValues(alpha: 0.6)
+                    : scheme.onSurface,
+              ),
+            );
+            // 1.9.133：做饭时能打勾，跟丢步骤时一眼看到做到哪。
+            // 1.9.137：放弃点按，改成整行左滑「打勾 / 再左滑取消」——
+            // 1.9.136 把点按区缩到编号 + 正文后真机上能点的地方太小；
+            // 左滑覆盖整步（含配图），配图自己的点按只负责放大，两者互不抢。
+            final head = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                numberBox,
+                // 1.9.127 A8：步骤编号与正文之间走 md（原来是裸 12）。
+                const SizedBox(width: AppSpace.md),
+                Expanded(child: stepText),
+              ],
+            );
+            final tile = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                head,
+                // 配图与计时行仍缩进到正文左缘（编号列 20 + 间距 md）。
+                if (d.steps[i].imagePath != null)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: 8,
+                      left: 20 + AppSpace.md,
+                    ),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => showPhotoViewer(
+                        context,
+                        imageFullPath(d.steps[i].imagePath!),
+                        caption: '第 ' + (i + 1).toString() + ' 步',
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        child: Image.file(
+                          imageFile(d.steps[i].imagePath!),
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const SizedBox.shrink(),
                         ),
                       ),
                     ),
-                  if (d.steps[i].timerSeconds != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.timer_outlined,
-                            size: 14,
+                  ),
+                if (d.steps[i].timerSeconds != null)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: 6,
+                      left: 20 + AppSpace.md,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 14,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          fmtDuration(d.steps[i].timerSeconds!),
+                          style: TextStyle(
+                            fontSize: AppType.label,
+                            height: 1.2,
+                            letterSpacing: 0.6,
                             color: scheme.onSurfaceVariant,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            fmtDuration(d.steps[i].timerSeconds!),
-                            style: TextStyle(
-                              fontSize: AppType.label,
-                              height: 1.2,
-                              letterSpacing: 0.6,
-                              color: scheme.onSurfaceVariant,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          ],
+                  ),
+              ],
+            );
+            if (onToggle == null) return tile;
+            return StepSwipeToggle(
+              done: isDone,
+              onToggle: () => onToggle(i),
+              child: tile,
+            );
+          },
         ),
       ),
   ];
@@ -323,7 +391,7 @@ Widget cookLogTile(BuildContext context, CookLogRow log) {
           log.cookedAt.toLocal().toString().substring(0, 16),
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpace.pair),
         for (var i = 1; i <= 5; i++)
           Icon(
             i <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
@@ -354,83 +422,3 @@ String fmtDuration(int sec) {
   final s = sec % 60;
   return m.toString().padLeft(2, '0') + ':' + s.toString().padLeft(2, '0');
 }
-
-
-
-/// 一步的正文：默认最多 4 行，超出收成省略号 + 「展开全文」。
-///
-/// 为什么要收：本地菜谱里"步骤"经常是整段抄下来的（一行一百多字），
-/// 详情页一屏就被第一步占满，后面的步骤要滑三屏才看到——违背"实用优先"。
-class _StepText extends StatefulWidget {
-  const _StepText({required this.text});
-  final String text;
-
-  @override
-  State<_StepText> createState() => _StepTextState();
-}
-
-class _StepTextState extends State<_StepText> {
-  static const int _maxLines = 4;
-
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = TextStyle(
-      fontSize: AppType.body,
-      height: AppType.stepHeight,
-      color: scheme.onSurface,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 先量一遍：没超过 4 行就不显示「展开」，省掉一个无用的入口。
-        final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
-          maxLines: _maxLines,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: constraints.maxWidth);
-        final clipped = painter.didExceedMaxLines;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.text,
-              style: style,
-              maxLines: _open ? null : _maxLines,
-              overflow: _open ? null : TextOverflow.ellipsis,
-            ),
-            if (clipped || _open)
-              Padding(
-                // 1.9.87：6 → 8。行盒从 23.25 抬到 24（15×1.62 取整）之后，6 看着贴着
-                // 最后一行；8 才和行距同一个呼吸。
-                padding: const EdgeInsets.only(top: 8),
-                // 1.9.100：原来是个裸 GestureDetector，点「展开全文」完全没有回执
-                // —— 这恰恰是一个会被反复点的动作。换 AppTappable：按下有一块
-                // 贴字的高亮，读屏也能报出"按钮"。
-                child: AppTappable(
-                  onTap: () => setState(() => _open = !_open),
-                  borderRadius: BorderRadius.circular(4),
-                  semanticLabel: _open ? '收起全文' : '展开全文',
-                  semanticButton: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                    child: Text(
-                      _open ? '收起' : '展开全文',
-                      style: TextStyle(
-                        fontSize: AppType.label,
-                        height: 1.2,
-                        letterSpacing: 0.6,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-

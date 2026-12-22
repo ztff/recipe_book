@@ -67,6 +67,20 @@ void main() {
     return t.style ?? const TextStyle();
   }
 
+  /// 1.9.138：设置页页脚挂在 CustomScrollView 最后一条 sliver，135% 字号下
+  /// 首屏不在懒加载范围里，直接 find.text 找不到——先把它滚出来再断言。
+  Future<void> reveal(WidgetTester tester, String text) async {
+    final f = find.text(text);
+    if (f.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        f,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+  }
+
   group('两个角色', () {
     testWidgets('底部导航栏页：顶部用 AppIntro，页脚用 AppNote', (tester) async {
       await pumpPage(tester, const NavOrderSettingsPage());
@@ -85,6 +99,7 @@ void main() {
 
     testWidgets('设置页页脚：从 11.5 × 0.8 的淡灰升到 caption 实色', (tester) async {
       await pumpPage(tester, const SettingsPage());
+      await reveal(tester, '所有数据只存在这台手机上，不上传。');
 
       final note = styleOf(tester, '所有数据只存在这台手机上，不上传。');
       expect(note.fontSize, AppType.caption, reason: '原来 11.5，135% 下太小');
@@ -93,6 +108,7 @@ void main() {
 
     testWidgets('两种说明都用一个颜色，不再分成 outline / 80% 灰两档', (tester) async {
       await pumpPage(tester, const SettingsPage());
+      await reveal(tester, '所有数据只存在这台手机上，不上传。');
       final pageNote = styleOf(tester, '所有数据只存在这台手机上，不上传。');
 
       await pumpPage(tester, const NavOrderSettingsPage());
@@ -107,7 +123,7 @@ void main() {
   group('设置里九个页面在 135% 下都排得开', () {
     final pages = <String, Widget Function()>{
       '设置': () => const SettingsPage(),
-      '外观与列表': () => const AppearanceSettingsPage(),
+      '外观': () => const AppearanceSettingsPage(),
       '烹饪模式': () => const CookSettingsPage(),
       '底部导航栏': () => const NavOrderSettingsPage(),
       '数据与备份': () => const DataSettingsPage(),

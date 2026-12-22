@@ -32,7 +32,7 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('外观与列表'), findsOneWidget);
+    expect(find.text('外观'), findsOneWidget);
     expect(find.text('烹饪模式'), findsOneWidget);
     expect(find.text('数据与备份'), findsOneWidget);
     expect(find.text('识别'), findsOneWidget);
@@ -43,11 +43,12 @@ void main() {
     expect(find.text('字号  100%'), findsNothing);
     expect(find.text('默认排序'), findsNothing);
 
-    await tester.tap(find.text('外观与列表'));
+    await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
 
     expect(find.text('主题色'), findsOneWidget);
-    expect(find.text('默认排序'), findsOneWidget);
+    // 1.9.132：列表默认排序已从外观页删掉（和首页右上角排序重复）
+    expect(find.text('默认排序'), findsNothing);
   });
 
   testWidgets('关于页能打开，带更新入口', (tester) async {
@@ -95,7 +96,7 @@ void main() {
     // M3E 的顶栏不会自己补返回键，首页没有上一页，也就不该出现
     expect(find.byIcon(Icons.arrow_back), findsNothing);
 
-    await tester.tap(find.text('外观与列表'));
+    await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.arrow_back), findsOneWidget);
 
@@ -104,6 +105,6 @@ void main() {
 
     // 退回设置首页：二级页里的内容没了，分组入口还在
     expect(find.text('主题色'), findsNothing);
-    expect(find.text('外观与列表'), findsOneWidget);
+    expect(find.text('外观'), findsOneWidget);
   });
 }

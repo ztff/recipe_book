@@ -99,11 +99,19 @@ void main() {
       reason: '这里原来乘了 0.7 透明度，135% 下几乎读不出来',
     );
 
-    // 不再是贴顶的那一小块：整块的中心落在屏高的中段
+    // 不再是贴顶的那一小块：整块起在顶栏下面，首屏上半区。
+    //
+    // 1.9.127（B6）：这一屏从"纯居中的死页"改成了有出口的页面——勾环块起在
+    // 40 的呼吸处，下面接判据卡和「重新检查一遍」。所以位置断言从"屏高
+    // 0.35–0.7 的中段"改成"首屏上半区"，并把新补的两件东西钉住。
     final center = tester.getCenter(find.text('封面都挺像照片'));
     final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    expect(center.dy / screen, greaterThan(0.35));
-    expect(center.dy / screen, lessThan(0.7));
+    expect(center.dy / screen, lessThan(0.35));
+    expect(center.dy, greaterThan(56), reason: '顶栏下面要留出 40 的呼吸，不能贴着');
+
+    // 新的两件东西：判据卡说清"凭什么说它没问题"，出口让用户能再查一次。
+    expect(find.text('什么样的封面会被挑出来'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cover-check-again')), findsOneWidget);
   });
 
   testWidgets('这两页都没有 11.5 号以下的字', (tester) async {

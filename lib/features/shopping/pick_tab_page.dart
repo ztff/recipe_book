@@ -208,8 +208,15 @@ class _PickTabPageState extends State<PickTabPage> {
                                 // 会随系统字号放大，字号一大文字区就顶出去
                                 // （360dp / 135% 实测溢 13px）。这里按「封面 + 文字区」
                                 // 估一个绝对高度，文字区随字号增量长。
+                                // 1.9.127 A3：页边距 12 → AppSpace.page，这里必须跟着改，
+                                // 否则算出来的卡片宽度比实际宽 16/cols，高度就偏矮。
+                                // 中间那个 10 是既有值——真实 crossAxisSpacing 是
+                                // AppSpace.md(12)，差 2 是 1.7 就留下的，这次不动它，
+                                // 免得一次改两件事说不清是谁造成的。
                                 final tileW =
-                                    (c.maxWidth - 12 * 2 - (cols - 1) * 10) /
+                                    (c.maxWidth -
+                                        AppSpace.page * 2 -
+                                        (cols - 1) * 10) /
                                     cols;
                                 final scale = MediaQuery.textScalerOf(context)
                                     .scale(1);
@@ -222,17 +229,20 @@ class _PickTabPageState extends State<PickTabPage> {
                                     83 +
                                     (43 * (scale - 1)).clamp(0, 90).toDouble();
                                 return GridView.builder(
+                                  // 1.9.127 A3 批一：这一页原来是 12，是三个主 tab 里
+                                  // 唯一不跟首页/统计对齐的。`AppSpace.page` 的注释
+                                  // 1.8.7 就写了「页面左右留白统一用它」，选菜没回填。
                                   padding: const EdgeInsets.fromLTRB(
-                                    12,
+                                    AppSpace.page,
                                     2,
-                                    12,
+                                    AppSpace.page,
                                     20,
                                   ),
                                   gridDelegate:
                                       SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: cols,
-                                        crossAxisSpacing: 10,
-                                        mainAxisSpacing: 10,
+                                        crossAxisSpacing: AppSpace.md,
+                                        mainAxisSpacing: AppSpace.md,
                                         mainAxisExtent:
                                             tileW / kCoverAspect + textRoom,
                                       ),
@@ -260,7 +270,14 @@ class _PickTabPageState extends State<PickTabPage> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                  // 1.9.127 A3 批二补漏：底栏是通栏纸条，纸条里的字要和上面的
+                  // 大标题、网格卡、胶囊同一条左缘（20），原来这里是 16。
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.page,
+                    8,
+                    AppSpace.page,
+                    8,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -314,7 +331,7 @@ class _PickTabPageState extends State<PickTabPage> {
   /// 后一个把「我知道要哪道菜」交回菜谱页，本页不重复造一个搜索框。
   Widget _decideBar(ColorScheme scheme) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+      padding: const EdgeInsets.fromLTRB(AppSpace.page, 4, AppSpace.page, 2),
       child: Row(
         children: [
           Expanded(
@@ -369,7 +386,7 @@ class _PickTabPageState extends State<PickTabPage> {
       height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 0),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 6),
@@ -412,7 +429,7 @@ class _PickTabPageState extends State<PickTabPage> {
       height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 0),
         children: [
           // 1.9.51：跟上面的份量条一样，左边先给一排的标签。
           // 两排胶囊挨着，靠"每排都有行首标签"分开，而不是靠灰字说明。
@@ -423,7 +440,7 @@ class _PickTabPageState extends State<PickTabPage> {
               selected: _sort == e.$1,
               onSelected: (_) => setState(() => _sort = e.$1),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpace.pair),
           ],
         ],
       ),
@@ -438,9 +455,9 @@ class _PickTabPageState extends State<PickTabPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.menu_book_outlined, size: 44, color: scheme.outline),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Text('还没有菜谱', style: TextStyle(color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             AppTextButton(
               onPressed: requestRecipeSearch,
               child: const Text('去记一道菜'),
@@ -462,7 +479,12 @@ class _PickTabPageState extends State<PickTabPage> {
         return AppTappable(
           onTap: _openList,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              6,
+              AppSpace.page,
+              2,
+            ),
             child: Row(
               children: [
                 Icon(
@@ -470,7 +492,7 @@ class _PickTabPageState extends State<PickTabPage> {
                   size: 16,
                   color: scheme.primary,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.pair),
                 Text(
                   // 1.9.82：进度一律写成「2/16」，不带空格——同一份数在
                   // 清单卡片、常驻底栏、这枚胶囊上都长同一个样子。
@@ -504,7 +526,7 @@ class _PickTabPageState extends State<PickTabPage> {
       height: 42,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 0),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 6, top: 4),
@@ -564,14 +586,16 @@ class _PickCard extends StatelessWidget {
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
       elevation: 0,
-      borderRadius: 14,
+      // 1.9.127：原来写死 14，是 AppRadius 五档之外的第六个值。
+      // 网格卡也是"卡片"，回到 [AppRadius.card]，与首页大卡同一档。
+      borderRadius: AppRadius.card,
       border: BorderSide(
         color: selected ? scheme.primary : scheme.outlineVariant,
         width: selected ? 2 : 1,
       ),
       child: AppTappable(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         // 1.9.114：原来传 `semanticLabel: recipe.name`，卡片里又有一遍菜名，
         // 读屏念「葱油拌面\n葱油拌面\n20 分钟 · 江浙\n2 人份」。
         // 不传 label，子节点会合成一句；份量行的两个加减按钮是独立节点，
@@ -636,7 +660,7 @@ class _PickCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: appTypeEmphasized(M3ETypeRole.titleSmall),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpace.titleGap),
                         Text(
                           recipe.minutes.toString() + ' 分钟 · ' + recipe.cuisine,
                           maxLines: 1,
@@ -655,8 +679,10 @@ class _PickCard extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 26),
                       child: selected
+                          // 1.9.127 A3：原来 `spaceBetween` 三个都是定宽，格子一窄
+                          // 就只能溢出（320 宽 / 135% 实测 5.2px）。现在中间那段
+                          // 用 Expanded 吃掉剩下的宽度、内容按需缩放，两端按钮位置不变。
                           ? Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 _StepBtn(
                                   icon: Icons.remove,
@@ -665,14 +691,21 @@ class _PickCard extends StatelessWidget {
                                       ? onMinus
                                       : null,
                                 ),
-                                Text(
-                                  servings.toString() + ' 人份',
-                                  // 1.9.73：人份是这张卡上和菜名一起要看的数，
-                                  // 原来 12（labelMedium），比旁边的时间小一档。
-                                  style: TextStyle(
-                                    fontSize: AppType.caption,
-                                    fontWeight: FontWeight.w600,
-                                    color: scheme.primary,
+                                Expanded(
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        servings.toString() + ' 人份',
+                                        // 1.9.73：人份是这张卡上和菜名一起要看的数，
+                                        // 原来 12（labelMedium），比旁边的时间小一档。
+                                        style: TextStyle(
+                                          fontSize: AppType.caption,
+                                          fontWeight: FontWeight.w600,
+                                          color: scheme.primary,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 _StepBtn(
@@ -753,14 +786,14 @@ class _StepBtn extends StatelessWidget {
       message: tooltip,
       child: AppTappable(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(AppRadius.small),
         semanticLabel: tooltip,
         child: Container(
           width: 24,
           height: 24,
           decoration: BoxDecoration(
             border: Border.all(color: scheme.outlineVariant),
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(AppRadius.small),
           ),
           child: Icon(
             icon,

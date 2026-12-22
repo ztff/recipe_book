@@ -28,7 +28,7 @@ void main() {
         return d is BoxDecoration && d.shape == BoxShape.circle;
       });
 
-  testWidgets('详情页顶栏四个图标各有一层 40dp 圆底', (tester) async {
+  testWidgets('详情页顶栏三个图标各有一层 40dp 圆底', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -47,7 +47,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: RecipeDetailPage(recipeId: id)));
     await tester.pumpAndSettle();
 
-    expect(scrims(), findsNWidgets(4), reason: '返回/分享/编辑/删除各一层，压图上的白图标才不糊');
+    expect(
+      scrims(),
+      findsNWidgets(3),
+      reason:
+          '返回/编辑/更多各一层，压图上的白图标才不糊。'
+          '1.9.127 从四层收到三层：分享和删除并进了那颗「更多」，'
+          '为的是把标题的宽度还回来',
+    );
     for (final e in scrims().evaluate()) {
       expect(tester.getSize(find.byWidget(e.widget)).width, 40);
     }

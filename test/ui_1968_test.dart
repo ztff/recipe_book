@@ -76,7 +76,7 @@ void main() {
   testWidgets('浅色 + 深色：五个主流程页没有 outline 文字', (tester) async {
     final pages = <String, Widget>{
       '设置首页': const SettingsPage(),
-      '外观与列表': const AppearanceSettingsPage(),
+      '外观': const AppearanceSettingsPage(),
       '数据与备份': const DataSettingsPage(),
       '选菜': const PickTabPage(),
       '统计': const StatsPage(),

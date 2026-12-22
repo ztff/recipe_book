@@ -193,7 +193,18 @@ class AppTappable extends StatelessWidget {
 /// 这里在最右边压一条「透明 → 页面底色」的渐变，把被裁掉的一半吃掉，
 /// 暗示「还能往右滑」。左侧不做渐隐：列表从左边对齐开始，露头反而奇怪。
 class AppEdgeFade extends StatelessWidget {
-  const AppEdgeFade({super.key, required this.child, this.width = 40});
+  const AppEdgeFade({
+    super.key,
+    required this.child,
+    this.width = defaultWidth,
+  });
+
+  /// 渐隐带宽度。
+  ///
+  /// 1.9.127（B1）：横向列表的**尾部内边距必须大于它**。此前首页菜系那一排
+  /// 尾 padding 是 20、渐隐带 40——滚到最右时最后一项仍有 20dp 落在渐隐带里，
+  /// 永远是半透明的半个字，看起来像切坏的。现在调用点多给一档呼吸，取 48。
+  static const double defaultWidth = 40;
 
   final Widget child;
 

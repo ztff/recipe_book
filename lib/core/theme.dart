@@ -378,6 +378,17 @@ M3EThemeData buildExpressiveTheme(
       labelStartPadding: 12,
       endPadding: 12,
     ),
+    // 1.9.132（纯黑巡检）：纯黑纸下开关的两档轨道默认几乎同色——
+    // 开 = primaryContainer #2A2320、关 = surfaceContainerHighest #2B251E，
+    // 压在卡片 #17140F 上只能靠白色滑块认开没开。给纯黑单独抬一档：
+    // 开 #6B5745（对卡片约 2.8:1，明显是"亮着的暖褐轨"），关 #322B23
+    // （比卡片亮一点、比开态暗一半，开/关一眼分得开）；暖褐纸与浅色不动。
+    switchTheme: brightness == Brightness.dark && pureBlack
+        ? const M3ESwitchTheme(
+            selectedTrackColor: Color(0xFF6B5745),
+            unselectedTrackColor: Color(0xFF322B23),
+          )
+        : M3ESwitchTheme.defaults,
     // 卡片的三级高度（1.9 P1）：静止平铺，悬停抬一档，按下抬到 L2。
     // M3E 默认按下是 level0——按下去只有一层淡淡的状态色，厚度没有变化，
     // 摸起来"像贴纸"。给按下补一点真实高度，是这一版手感的主要来源；
