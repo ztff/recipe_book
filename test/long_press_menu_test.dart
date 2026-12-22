@@ -11,7 +11,7 @@ import 'package:recipe_book/features/recipes/recipe_list_page.dart';
 import 'package:recipe_book/main.dart' as app;
 import 'package:recipe_book/widgets/recipe_card.dart';
 
-/// 1.9.3：长按卡片弹「开始做 / 加到采购清单」。
+/// 1.9.3：长按卡片弹「开始做 / 加到采购清单」（1.9.132 起多一项「删除这道菜」）。
 ///
 /// 首页撤掉「开始做」按钮之后，这里是唯一不用进详情就能开火的入口，
 /// 所以两条路都得有人盯着：菜单得出来，两个选项都得真能走通。
@@ -46,7 +46,7 @@ void main() {
     expect(find.byType(RecipeCard), findsWidgets, reason: '长按要有卡可按');
   }
 
-  testWidgets('长按卡片弹出两项：开始做 / 加到采购清单', (tester) async {
+  testWidgets('长按卡片弹出三项：开始做 / 加到采购清单 / 删除这道菜', (tester) async {
     seed();
     await open(tester);
 
@@ -55,6 +55,45 @@ void main() {
 
     expect(find.text('开始做'), findsOneWidget);
     expect(find.text('加到采购清单'), findsOneWidget);
+    expect(find.text('删除这道菜'), findsOneWidget);
+  });
+
+  testWidgets('菜单里点「删除这道菜」：先二次确认，确认后删库并从列表消失', (tester) async {
+    seed();
+    await open(tester);
+    final before = tester.widgetList(find.byType(RecipeCard)).length;
+    final totalBefore = app.appDb.allRecipes().length;
+
+    await tester.longPress(find.byType(RecipeCard).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除这道菜'));
+    await tester.pumpAndSettle();
+
+    // 先弹确认框，不直接删
+    expect(find.text('删除这道菜？'), findsOneWidget);
+    expect(app.appDb.allRecipes().length, totalBefore);
+
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+
+    expect(app.appDb.allRecipes().length, totalBefore - 1);
+    expect(tester.widgetList(find.byType(RecipeCard)).length, before - 1);
+  });
+
+  testWidgets('菜单里点「删除这道菜」再点取消：什么都不删', (tester) async {
+    seed();
+    await open(tester);
+    final totalBefore = app.appDb.allRecipes().length;
+
+    await tester.longPress(find.byType(RecipeCard).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除这道菜'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    expect(app.appDb.allRecipes().length, totalBefore);
+    expect(find.text('删除这道菜？'), findsNothing);
   });
 
   testWidgets('菜单里点「开始做」直接进烹饪模式', (tester) async {

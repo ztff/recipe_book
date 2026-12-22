@@ -11,9 +11,11 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../widgets/app_bars.dart';
-import '../../widgets/app_selects.dart';
 
-/// 外观与列表：主题模式、主题色、字号、列表默认排序。
+
+/// 外观：主题模式、主题色、字号、毛玻璃 / 纯黑 / 悬浮底栏等。
+///
+/// 1.9.132：原来的「列表默认排序」段已删（和首页右上角排序重复）。
 class AppearanceSettingsPage extends StatefulWidget {
   const AppearanceSettingsPage({super.key});
 
@@ -79,24 +81,41 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     final systemScale = MediaQueryData.fromView(View.of(context)).textScaler
         .scale(1);
     return Scaffold(
-      appBar: appTopBar(context, title: '外观与列表'),
+      appBar: appTopBar(context, title: '外观'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        // 1.9.127 A3 批二：16 → AppSpace.page，设置主页与子页从此同一条左缘。
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 32),
         children: [
           AppCard(
             color: scheme.surfaceContainerLow,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 1.9.127（A4 乙）：这张大卡里七段原本各写各的上下 padding，
+                // 实际段间距是 10 / 6 / 12 / 4 / 10 / 4 —— 六种，没有一条注释。
+                // 判据见 `AppSpace.cardY` 的注释：相邻两行说的是同一件事就用
+                // `pair` 6，换一件事就用 `md` 12。这里是卡顶 → 标签 → 6 → 分段控件。
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.card,
+                    AppSpace.cardY,
+                    AppSpace.card,
+                    AppSpace.pair,
+                  ),
                   child: Text(
                     '主题模式',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
+                // 左右 12 是**分段控件自己的外壳**，不是卡片内边：它有选中块的
+                // 圆角留白，按 16 收会看着比上面那行标签还靠里（原来就是 12 对 16）。
+                //
+                // 上下：顶 0 接着上一行标签底下的 6 ——「主题模式」和它的三选一
+                // 是同一件事，间距只该有一份；底 12 是换段，下一段是「主题色」。
+                // 原来写的是 8 / 4，加起来 12 看着没错，但两份各说一半，改的时候
+                // 谁也说不清哪个归谁（实测这一段上下加起来也没跟别人对齐）。
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, AppSpace.md),
                   child: AppSegmentedButton<AppThemeMode>(
                     showSelectedIcon: false,
                     segments: const [
@@ -109,15 +128,26 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                         _apply(s.copyWith(themeMode: v.first)),
                   ),
                 ),
+                // 顶 0：组间距已经由上一段的底 12 给过了，这里再给一份就是两重。
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.card,
+                    0,
+                    AppSpace.card,
+                    AppSpace.pair,
+                  ),
                   child: Text(
                     '主题色',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.card,
+                    0,
+                    AppSpace.card,
+                    AppSpace.md,
+                  ),
                   child: Wrap(
                     spacing: 12,
                     runSpacing: 8,
@@ -133,7 +163,9 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                                 ? kSeedColors[i].$2 + '（跟着壁纸走，暂时不生效）'
                                 : kSeedColors[i].$2,
                             child: AppTappable(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                               onTap: () {
                                 if (s.dynamicColor) return;
                                 _apply(s.copyWith(seedIndex: i));
@@ -210,7 +242,12 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 // 坐标换算会失准 —— 调到 135% 之后就拖不回来了（1.7.42 实测
                 // 复现）。它是个控件不是文字，本来也不该跟着放大。
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.card,
+                    0,
+                    AppSpace.card,
+                    AppSpace.pair,
+                  ),
                   child: MediaQuery.withNoTextScaling(
                     child: M3ESlider(
                       value: s.textScale,
@@ -226,7 +263,12 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 // 不解释一句，用户会以为滑块没生效——这行只在真不一致时出现。
                 if (systemScale > s.textScale + 0.001)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.card,
+                      0,
+                      AppSpace.card,
+                      AppSpace.md,
+                    ),
                     child: Text(
                       '系统字号 ' +
                           (systemScale * 100).round().toString() +
@@ -282,7 +324,19 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 AppListTile(
                   leading: Icon(Icons.tune, color: scheme.onSurfaceVariant),
                   title: const Text('模糊强度'),
-                  subtitle: const Text('40 以上基本看不出背后是什么'),
+                  // 1.9.127（C4）：滑块禁用时要说清是谁按住的。
+                  //
+                  // 原来副标题恒为「40 以上基本看不出背后是什么」，而 `onChanged`
+                  // 在毛玻璃关着 / 减少视觉效果开着时是 null——一条灰滑块配一句
+                  // 讲手感的说明，看不出"为什么拖不动"，像是坏了。
+                  // 三种状态各说一句，和上面「半透毛玻璃」那一行同一套写法。
+                  subtitle: Text(
+                    s.frostedGlassActive
+                        ? '40 以上基本看不出背后是什么'
+                        : s.reduceEffects
+                        ? '已关闭：减少视觉效果开着'
+                        : '毛玻璃没开，先打开上面那行才能调',
+                  ),
                   trailing: Text(
                     s.glassBlur.toString(),
                     style: appRowSubtitle(context),
@@ -291,7 +345,12 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 // 滑块同样不跟字号放大：见上方字号滑块那段注释（M3E 滑块在
                 // 135% 下坐标换算会失准）。
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.card,
+                    0,
+                    AppSpace.card,
+                    AppSpace.pair,
+                  ),
                   child: MediaQuery.withNoTextScaling(
                     child: M3ESlider(
                       value: s.glassBlur.toDouble(),
@@ -389,27 +448,10 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          Text('菜谱列表', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          AppCard(
-            color: scheme.surfaceContainerLow,
-            child: AppListTile(
-              leading: const Icon(Icons.sort),
-              title: const Text('默认排序'),
-              // 1.9.73：这里原来把当前值（「最近更新」）又写了一遍副标题，
-              // 一眼看过去同一行出现两次同一个词。值已经在右侧的
-              // AppSelectInline 里，副标题只保留"这条管什么"的信息——
-              // 而它管的正是这张卡所在的「菜谱列表」，没有再要说的。
-              // 行尾是排序下拉，合并进整行语义就点不到了。
-              keepTrailingSemantics: true,
-              trailing: AppSelectInline<String>(
-                value: s.defaultSort,
-                items: kSortOptions,
-                onChanged: (v) => _apply(s.copyWith(defaultSort: v)),
-              ),
-            ),
-          ),
+          // 1.9.132：原来底部还有一截「菜谱列表 → 默认排序」下拉。
+          // 首页右上角那枚排序菜单选完就写回 defaultSort（见 recipe_list_page
+          // `_pickSort`），两处都改同一个值——设置页这一行是重复入口，
+          // 已删。整页只管外观，标题也从「外观与列表」改成「外观」。
         ],
       ),
     );

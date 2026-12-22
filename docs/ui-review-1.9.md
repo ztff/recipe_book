@@ -2485,7 +2485,7 @@ daemon 的 `Build operations` 线程卡在 TLS `socketRead`，CPU 不涨、`cach
 
 出包结果：`我的食谱-1.9.84-M3E测试包-arm64.apk`，56976679 B，versionCode 159，
 V2 证书 SHA-256 仍是 `949631304862ef19…13738d`（与 1.9.77–1.9.83 同一张）。
-`flutter build` 全程 84s（含换镜像），18 页巡检见 `D:\toolchains\sweep135\1.9.84\`。
+`flutter build` 全程 84s（含换镜像），18 页巡检见 `toolchains/sweep135\1.9.84\`。
 
 ## 54. 1.9.85：底栏浮起来（A3）
 
@@ -2538,7 +2538,7 @@ V2 证书 SHA-256 仍是 `949631304862ef19…13738d`（与 1.9.77–1.9.83 同�
 ## 55. 1.9.85 巡检：18 页补齐，和这台模拟器崩了六次换来的两条经验
 
 A3 只看首页和选菜页不算数——底栏是全局的，四个 tab 都要看它在深色 135% 下的
-观感。这一轮 18 页全部拍到（`D:\toolchains\sweep135\1.9.85\`，含 `总览.png`），
+观感。这一轮 18 页全部拍到（`toolchains/sweep135\1.9.85\`，含 `总览.png`），
 但中间模拟器崩了六次，值得记两笔。
 
 ### 55.1 崩的不是脚本，是这台 AVD
@@ -3067,7 +3067,7 @@ V2 指纹其实一模一样（都是 94963130…e13738d），`apksigner verify` 
 #### 64.4 模拟器上真跑了一遍
 
 单测能证明按钮在、颜色对、点了会换图，但证明不了「相册选完真的存下来了」。
-所以手工走了一遍完整路径（脚本 `D:\toolchains\preview\verify-pick.ps1`）：
+所以手工走了一遍完整路径（脚本 `toolchains/preview\verify-pick.ps1`）：
 
 番茄牛腩汤 → 编辑 → 从图片识别菜谱 → 选竖版长截图 → 复核页 → 点第 1 步「补一张」
 → 系统相册 → 选成品照 → 回到复核页。
@@ -3087,7 +3087,7 @@ V2 指纹其实一模一样（都是 94963130…e13738d），`apksigner verify` 
   路径字符串。改名 `$Shot1/$Shot2/$Shot3` 才过
 - **总览目录只能放那 19 张**：手工补拍的 `16b-补一张.png` 落在 `sweep135\1.9.94\` 里，
   拼图脚本按 `*.png` 收，于是拼出 20 页、多出来的那格没有 caption。补拍图一律
-  放 `D:\toolchains\preview\fx1994\`
+  放 `toolchains/preview\fx1994\`
 
 #### 64.6 测试
 
@@ -3137,7 +3137,7 @@ V2 指纹其实一模一样（都是 94963130…e13738d），`apksigner verify` 
 `_steps[i].imagePath` → 存库 → 详情页读图。任何一跳断了，用户点完保存会发现图没了，
 而我在复核页看起来一切正常。
 
-所以这版手工走到底（`D:\toolchains\preview\verify-save.ps1`）：补第 1 步的图 → 完成
+所以这版手工走到底（`toolchains/preview\verify-save.ps1`）：补第 1 步的图 → 完成
 → 保存 → 回详情页 → 滚到步骤区。第 1 步下面确实挂着那张补进来的图，第 2、3 步没有。
 三条跳都通。
 
@@ -3350,7 +3350,7 @@ outline 两档、primary、onPrimary、secondary、tertiary、surfaceTint。
 ### 68.4 实机验证（1.9.120 测试包，模拟器 1080×2400 / 135% / 深色）
 
 - 六个色点逐个点过去，**字号滑块的轨道与 thumb 跟着换**橙 → 绿 → 蓝 → 紫 → 红 → 青。
-  对比图 `D:\toolchains\sweep135\_u17-seeds-compare.png`（6 张竖排，编号 1–6）。
+  对比图 `toolchains/sweep135\_u17-seeds-compare.png`（6 张竖排，编号 1–6）。
 - 底栏：首页 / 设置 / 外观三页都是收窄的胶囊，四角半圆，下沿有柔和投影，
   两侧留白明显（截图 `_u17-00-home.png`、`_u17-01-settings.png`、`_u17-02-appearance.png`）。
 - 列表到底：最后一条「西红柿炒鸡蛋」离胶囊还有一大段空白（`_u17-04-list-bottom.png`），
@@ -3735,7 +3735,7 @@ CHANGELOG 这一节把 1.9.120 / 1.9.121 / 1.9.122 四轮改动合成一篇
 
 ### 72.6 实机验证与遗留
 
-模拟器 1080×2400、字号 130%、深色。截图在 `D:\toolchains\sweep135\batch1\`。
+模拟器 1080×2400、字号 130%、深色。截图在 `toolchains/sweep135\batch1\`。
 
 **U01 通关，但有两种遗留**：
 
@@ -3853,7 +3853,7 @@ alpha 1.0，那样纸带就是一块实色，和 1.9.122 之前那种"图上贴�
 全量 **751 全绿**，`analyze` 0 issue。
 ### 72.11 巡检 19 页（含尾巴改动）
 
-目录 `D:\toolchains\sweep135\1.9.123-ui135`，**19 页全齐**，总览图 `总览.png`。
+目录 `toolchains/sweep135\1.9.123-ui135`，**19 页全齐**，总览图 `总览.png`。
 拍的是带尾巴改动的新包（`com.yg.recipe_book.test`），不是商店里那个 1.9.123——
 两条尾巴还没 commit，所以目录名只是接着版本号叫。
 
@@ -3874,7 +3874,7 @@ alpha 1.0，那样纸带就是一块实色，和 1.9.122 之前那种"图上贴�
 ## 73. 批二方案（六条，待批复）
 
 **这一节的六条都做了源码落点核对**，不是照 list 抄。取证用的是 1.9.123 巡检
-（`D:\toolchains\sweep135\1.9.123-ui135`，含批一两处尾巴）。
+（`toolchains/sweep135\1.9.123-ui135`，含批一两处尾巴）。
 
 ### 73.1 U05 识别规则页：首屏 9 条全是「水」
 
@@ -3987,7 +3987,7 @@ alpha 1.0，那样纸带就是一块实色，和 1.9.122 之前那种"图上贴�
 ### 73.8 批二实机取证（8 页，测试包 com.yg.recipe_book.test）
 
 包体 32.2MB（`flutter build apk --release --target-platform android-x64`，138.6s），
-`adb install -r` 保留数据。素材落 `D:\toolchains\sweep135\batch2\`。
+`adb install -r` 保留数据。素材落 `toolchains/sweep135\batch2\`。
 
 | 页 | 证据 | 结论 |
 | --- | --- | --- |
@@ -4268,7 +4268,7 @@ ledger §6 写批三 1.0–2.0 天，那是按「C 原案 + R-B」算的账。A 
 
 `flutter analyze lib test` → No issues found。
 
-**实拍（`D:\toolchains\sweep135\batch2\`）**
+**实拍（`toolchains/sweep135\batch2\`）**
 
 | 图 | 内容 |
 | --- | --- |
@@ -4680,7 +4680,7 @@ chipTheme: M3EChipTheme.defaults.copyWith(
 ## 81. 四态巡检 + 浅色全量（2026-12-12，发版前）
 
 批五和 U03 落地后，浅色态只验过 7 页、四种效果组合一页没跑。这次发版前补齐。
-取证目录 `D:\toolchains\sweep135\1.9.124-4state\`，四个子目录按状态命名。
+取证目录 `toolchains/sweep135\1.9.124-4state\`，四个子目录按状态命名。
 
 ### 81.1 跑了什么
 
@@ -4802,7 +4802,7 @@ A 态走 `sweep-135.ps1` 五段（Stage 1–5）；B/C/D 三态手工导航，�
 | 构建 | 32.2MB / 100–105s |
 | 装机 | `com.yg.recipe_book.test`，`mCurrentFocus` 每次都核过 |
 
-截图取证（`D:\toolchains\sweep135\1.9.125-fix\`）：
+截图取证（`toolchains/sweep135\1.9.125-fix\`）：
 
 - `00-首页-浅色-fade48-opaque.png` / `00-首页-深色-fade48-opaque.png` — 纸带实心、渐隐吃满一行、无残字
 - `08-识别规则.png` — 五枚胶囊完整、右边距 20dp、右端无白雾
@@ -4876,7 +4876,7 @@ A 态走 `sweep-135.ps1` 五段（Stage 1–5）；B/C/D 三态手工导航，�
 | 构建 | 32.2MB / 104.9s |
 | 装机 | `com.yg.recipe_book.test`，`mCurrentFocus` 每次核过 |
 
-截图（`D:\toolchains\sweep135\1.9.125-veil\`）：
+截图（`toolchains/sweep135\1.9.125-veil\`）：
 
 - `00-首页-浅色-038.png` / `00-首页-深色-062.png` — 定稿两态
 - `00-首页-浅色.png` — 第一版 0.45（压过头，留作对照）
@@ -5155,7 +5155,7 @@ D1-A 的原始方案是封面体检加「裁到上半」，落地时核对 `imag
 同样的透明度几乎看不见，所以基础档高一档（深 0.07、浅 0.10）。
 两档都收在 `AppCoverMark.alphaOf` / `thumbAlphaOf` 里，不散在三个页面。
 
-对照实拍：`D:\toolchains\sweep135\1.9.126-alpha\`（浅-选菜 / 深-选菜 / 深-首页 / 浅-首页）。
+对照实拍：`toolchains/sweep135\1.9.126-alpha\`（浅-选菜 / 深-选菜 / 深-首页 / 浅-首页）。
 浅色那张与 0.07 版逐像素一致，只有深色变淡——说明这一刀没误伤浅色。
 
 ### 86.11 巡检最后两段：不是坏了，是被弹窗挡住
@@ -5194,7 +5194,7 @@ Stage 4 收尾同一处改同口径。现在 20 页一把跑完，还会自动�
 photopicker 进程。
 
 结论：分段（`-Stage 1..5`）现在只是"中途想看图"的便利，不再是"必须"。
-取证：`D:\toolchains\sweep135\1.9.126-final\`。
+取证：`toolchains/sweep135\1.9.126-final\`。
 
 
 ---
@@ -5291,7 +5291,7 @@ U20h 记的是"封面 150 固定高，135% 下首屏只到「一句话说明」"
 所以改成人工前提，写进 `docs/135-check.md §前提 4`。等 `AppSwitchTile` 补上独立语义
 节点（那本来也是无障碍该修的一处）再回来自动化。
 
-取证：`D:\toolchains\sweep135\1.9.126-p3\`（5 张特写）+ `1.9.126-p3-full\`（Stage 0 全 19 页 + 总览）。
+取证：`toolchains/sweep135\1.9.126-p3\`（5 张特写）+ `1.9.126-p3-full\`（Stage 0 全 19 页 + 总览）。
 
 ## 88. 把"一整页一条 desc"拆开（1.9.126 · U20z）
 
@@ -5336,7 +5336,7 @@ bounds=[42,252][1038,2400]   ← 一整个屏幕
 拍出来的外观页就是葱油橙打勾、开关灰——`135-check.md §前提 4` 的人工步骤撤掉，
 巡检从此一条命令从零到十九页。
 
-取证：`D:\toolchains\sweep135\1.9.126-semantics\`（外观 / 设置 / 数据与备份 / 烹饪模式 +
+取证：`toolchains/sweep135\1.9.126-semantics\`（外观 / 设置 / 数据与备份 / 烹饪模式 +
 四份 xml）与 `1.9.126-seed\`（`-Seed` 跑出来的全 19 页 + 总览）。
 
 ## 89. 识别页：空的那半屏填什么（1.9.126 · U21a）
@@ -5361,7 +5361,7 @@ U20 清单清空之后重新翻 19 页实拍，识别页最扎眼：内容到 `y
 一个取舍：这张卡在语义树里被合并成一条 desc（三段连着念）。说明卡本来就该连着读，
 所以没像 U20z 那样逐行拆——那是给"一行一个动作"的列表行用的。
 
-取证：`D:\toolchains\sweep135\1.9.126-u21a\识别-新.png`（底部余白 55% → 约 30%）。
+取证：`toolchains/sweep135\1.9.126-u21a\识别-新.png`（底部余白 55% → 约 30%）。
 
 
 ## 90. 一行"看起来不像能点"的橙字（1.9.126 · U21b）
@@ -5388,7 +5388,7 @@ U20 清单清空之后重新翻 19 页实拍，识别页最扎眼：内容到 `y
 文本自己合并，得到「都不用图，换成色卡 / 清掉这 1 张，回落到菜名首字的色卡，按钮」。
 这条以后凡是用 `AppTappable` 包带文字的行都要记得。
 
-取证：`D:\toolchains\sweep135\1.9.126-u21b\封面体检-终.png`、`封面体检-2.xml`、`确认框.png`。
+取证：`toolchains/sweep135\1.9.126-u21b\封面体检-终.png`、`封面体检-2.xml`、`确认框.png`。
 
 ## 91. 一张读不出来的图，和三种"没有图"（1.9.126 · U21c）
 
@@ -5430,7 +5430,7 @@ U20 清单清空之后重新翻 19 页实拍，识别页最扎眼：内容到 `y
 出现两张色卡（截图菜 + 第一张无图菜）。这个"破例"是有意的——真出现两张，恰恰说明
 那两张都该换。
 
-取证：`D:\toolchains\sweep135\1.9.126-u21c\选菜.png`（回锅肉那格从糊字变成色 + 首字「回」，
+取证：`toolchains/sweep135\1.9.126-u21c\选菜.png`（回锅肉那格从糊字变成色 + 首字「回」，
 且没有「拍一张」角标，说明走的是新分支）。
 
 ## 92. 同一条判据，四个地方（1.9.126 · U21d）
@@ -5476,7 +5476,7 @@ debug 钩子（`debugCoverPlateJudge` / `debugClearCoverPlateMemo`），钩子�
 「换一个」不带黑底 + 135% 不溢出。详情页那 4 条新写在 `ui_19126_cover_kind_test.dart`。
 全量 811 → 814（−8 +7 +4）。
 
-取证：`D:\toolchains\sweep135\1.9.126-abc\`（`首页-新2.png` / `详情-回锅肉.png` /
+取证：`toolchains/sweep135\1.9.126-abc\`（`首页-新2.png` / `详情-回锅肉.png` /
 `换封面-弹层.png`）。
 
 ## 93. 一个首字，四个版面，几个字号（1.9.126 · 收口）
@@ -5500,7 +5500,7 @@ debug 钩子（`debugCoverPlateJudge` / `debugClearCoverPlateMemo`），钩子�
 实拍只有网格看得见变化（64 → 42，从"顶满格子"变成"占四成"，和首页大卡一个脾气），
 首页大卡 96 → 97、详情头图 96 → 92，肉眼分不出。
 
-取证：`D:\toolchains\sweep135\1.9.126-abc\选菜-比例.png`。
+取证：`toolchains/sweep135\1.9.126-abc\选菜-比例.png`。
 
 ## 94. 色卡页的顶栏，和它下面那行大标题（1.9.126 · 收口之二）
 
@@ -5519,7 +5519,7 @@ debug 钩子（`debugCoverPlateJudge` / `debugClearCoverPlateMemo`），钩子�
 顺带把两条测试钉住，免得以后有人"统一一下"又把它改回去：色卡态首屏 `detail-bar-title`
 不在、菜名只出现一次、滚 400 之后出现；照片态始终两处。
 
-取证：`D:\toolchains\sweep135\1.9.126-abc\详情-顶栏不重复.png`。
+取证：`toolchains/sweep135\1.9.126-abc\详情-顶栏不重复.png`。
 
 ## 95. 一个按钮该站在哪：贴着它的对象（1.9.126 · 收口之三）
 
@@ -5543,7 +5543,7 @@ debug 钩子（`debugCoverPlateJudge` / `debugClearCoverPlateMemo`），钩子�
 传了会把「换一张封面」读成两遍——U21b 在体检页底卡上已经踩过一次，这次直接绕开。
 实测 `content-desc` 单条，`bounds=[42,663][402,776]`，点下去还是同一套相册/拍照菜单。
 
-取证：`D:\toolchains\sweep135\1.9.126-abc\详情-换封面在图上.png`。
+取证：`toolchains/sweep135\1.9.126-abc\详情-换封面在图上.png`。
 
 ## 96. 一个元素不该等到最后一格才亮（1.9.126 · 收口之四）
 
@@ -5566,7 +5566,7 @@ debug 钩子（`debugCoverPlateJudge` / `debugClearCoverPlateMemo`），钩子�
 这一条只修了已经叠在图上、最容易被看见的那一处。
 
 测试：三段式断言（全亮 / 半透明 / 已退但色卡还在），`ui_19126_cover_kind_test.dart`。
-取证：`D:\toolchains\sweep135\1.9.126-fixfade\f3.png`（半透明那一格）。
+取证：`toolchains/sweep135\1.9.126-fixfade\f3.png`（半透明那一格）。
 
 ## 97. 抖一遍这个毛病是特例还是通病（1.9.126 · 只测绘）
 

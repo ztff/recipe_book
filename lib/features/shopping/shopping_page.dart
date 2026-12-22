@@ -225,13 +225,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         '清单是空的',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpace.pair),
                       Text(
                         '挑几道菜，用料会自动合起来按份量算好',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: AppSpace.lg),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -240,7 +240,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             icon: const Icon(Icons.add),
                             label: const Text('去选菜'),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpace.pair),
                           AppOutlinedButton.icon(
                             onPressed: _roll,
                             icon: const Icon(Icons.casino_outlined),
@@ -254,10 +254,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
               );
             }
             return ListView(
+              // 1.9.127 A3 批二：16 → AppSpace.page，和同层的选菜、首页对齐。
               padding: EdgeInsets.fromLTRB(
-                16,
+                AppSpace.page,
                 4,
-                16,
+                AppSpace.page,
                 24 + (floating ? AppFloatingActionBar.clearanceOf(context) : 0),
               ),
               children: [_billCard(context, shop)],
@@ -345,8 +346,21 @@ class _ShoppingPageState extends State<ShoppingPage> {
               AppTappable(
                 onTap: () => setState(() => _planOpen = !_planOpen),
                 semanticLabel: _planOpen ? '收起本单' : '展开本单',
+                // 1.9.127（A4 乙）：左右 12/8 → 卡片内边 16/16。
+                //
+                // 原来右边写 8，是想让「展开 ⌄」的箭头贴近卡边；接着两行也
+                // 各写了 8（菜名行的 ›、清单行的「+ 加一项」）。三处一起看才
+                // 露出问题：这张卡里手写的行左缘是 12，而它下面那些清单行是
+                // `AppListTile`、自带 16 —— 同一张卡里两种左缘，差 4dp。
+                // 右边借 8 也没换来什么：箭头本身有 1~2dp 视觉留白，
+                // 8+留白比左边 12 还紧，整片内容看着是往右压的。
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.card,
+                    10,
+                    AppSpace.card,
+                    10,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -359,7 +373,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             // 焦糖留给"要你按的那一个"（这里就是右下角的继续加菜）。
                             color: scheme.onSurface,
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: AppSpace.pair),
                           Text(
                             title,
                             style: Theme.of(context).textTheme.labelLarge
@@ -408,8 +422,17 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       ),
                     ),
                     // 1.9.114：不传 label（原来传 d.name，行里又排了一遍菜名）。
+                    // 1.9.127（A4 乙）：同上面「本单」那行，12/8 → 16/16。
+                    //
+                    // 这行右侧是「N 人份」+ ›，比上方那行还挤，而左缘还是 12
+                    // —— 菜名比清单里的料名往左伸了 4dp，扫下来只有这几行不齐。
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.card,
+                        8,
+                        AppSpace.card,
+                        8,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -437,7 +460,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       ),
                     ),
                   ),
-                if (plan.isNotEmpty) const SizedBox(height: 2),
+                // 1.9.127 A7：摘要行（「本单 2 道 · 共 4 人份」）与它下面的
+                // 两道菜名是同一条信息的两半，走 titleGap。菜名行自己带行高，
+                // 2 在这里不显挤（1212-A6 实拍）。
+                if (plan.isNotEmpty)
+                  const SizedBox(height: AppSpace.titleGap),
               ],
               // 1.9.112：「收起」只收菜名那几行，清单本身常驻。
               //
@@ -447,13 +474,22 @@ class _ShoppingPageState extends State<ShoppingPage> {
               // 「已买 2/16」——用户的第一反应是数据没了。收起要收的是
               // 「我选了哪几道菜」，不是「我要买什么」。
               const M3EDivider(),
+              // 1.9.127（A4 乙）：12/8 → 16/16，并去掉 Row 首位那个 `SizedBox(4)`。
+              //
+              // 那个 4 是补 12 → 16 的差：写的人知道「清单」该跟卡片内边对齐，
+              // 于是左内边 12 再加 4 凑成 16。凑是凑上了，可它是个假的左缘——
+              // 谁改内边都得记得还有这 4。现在内边自己就是 16，4 撤掉。
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 8, 6),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.card,
+                  0,
+                  AppSpace.card,
+                  6,
+                ),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        const SizedBox(width: 4),
                         Text(
                           '清单',
                           style: Theme.of(context).textTheme.titleSmall,
@@ -514,7 +550,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       out.add(
         AppTappable(
           onTap: toggleGroup,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.small),
           semanticLabel: doneAll ? '取消勾选整组' : '勾选整组',
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
@@ -531,7 +567,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(color: scheme.onSurface),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.pair),
                 Text(
                   items.where((s) => s.checked).length.toString() +
                       '/' +
@@ -543,7 +579,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   ),
                 ),
                 if (doneAll) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.pair),
                   Icon(
                     Icons.check_circle,
                     size: 14,
@@ -623,11 +659,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: cardSurface(scheme, Theme.of(context).brightness),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.small),
         ),
         child: AppTappable(
           onTap: toggle,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.small),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
@@ -642,6 +678,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   checkedChild: DecoratedBox(
                     decoration: BoxDecoration(
                       color: scheme.onSurface,
+                      // 4 是这颗 18dp 勾选框的专用值（理由见下面 uncheckedChild
+                      // 那段注释），不并入 AppRadius——它不是"档"，是这个尺寸上
+                      // 刚好能看出圆、又不像胶囊的值。
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Center(
@@ -832,7 +871,7 @@ class _ItemDialogState extends State<_ItemDialog> {
                     label: '数量（可空）',
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.pair),
                 Expanded(
                   child: AppSelectField<String>(
                     label: '单位',
@@ -843,7 +882,7 @@ class _ItemDialogState extends State<_ItemDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             AppSelectField<int>(
               label: '归到哪一组',
               value: _group,
@@ -929,6 +968,7 @@ class _BoughtGauge extends StatelessWidget {
               key: const ValueKey('bought-gauge'),
               height: 4,
               child: ClipRRect(
+                // 2 = 高度 4 的一半（两端是半圆），几何值不是圆角档。
                 borderRadius: BorderRadius.circular(2),
                 child: Stack(
                   fit: StackFit.expand,

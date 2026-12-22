@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../core/design_tokens.dart';
 import '../platform/material_bridge.dart';
 
 import './app_controls.dart';
@@ -65,7 +66,8 @@ class _PhotoViewerPage extends StatelessWidget {
             right: 6,
             child: AppTappable(
               onTap: () => Navigator.of(context).maybePop(),
-              borderRadius: BorderRadius.circular(24),
+              // 1.9.127：24 只是 48 点击区的一半，不是"第五档圆角"，按语义写胶囊。
+              borderRadius: BorderRadius.circular(AppRadius.pill),
               semanticLabel: '关闭',
               semanticButton: true,
               child: const Padding(

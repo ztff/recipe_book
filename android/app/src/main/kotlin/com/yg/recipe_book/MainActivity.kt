@@ -1,6 +1,7 @@
 package com.yg.recipe_book
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -26,6 +27,33 @@ class MainActivity : FlutterActivity() {
     private val ioWorker = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
     private var engine: OcrEngine? = null
+
+    // 1.9.129：系统「分享」（ACTION_SEND text/plain）进来的文本。
+    // 冷启动时先存这里等 Dart 来取；运行中收到的新分享走 channel 直接推给 Dart。
+    private var shareChannel: MethodChannel? = null
+    private var pendingShare: String? = null
+
+    private fun readShareText(intent: Intent?): String? {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return null
+        val type = intent.type ?: return null
+        if (!type.startsWith("text/")) return null
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+        return text.takeIf { it.isNotBlank() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val text = readShareText(intent) ?: return
+        // 同一次分享只消费一次：配置变化重建 Activity 时不会再导一遍
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        val ch = shareChannel
+        if (ch != null) {
+            ch.invokeMethod("shared", text)
+        } else {
+            pendingShare = text
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -219,6 +247,26 @@ class MainActivity : FlutterActivity() {
                 "sound" -> {
                     TimerAlarm.playSound(applicationContext)
                     result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // 1.9.129：系统「分享」入口。别的 App（如下厨房）点分享选本 App 时，
+        // 启动 Intent 带着 ACTION_SEND + EXTRA_TEXT；这里存起来等 Dart 来取。
+        pendingShare = readShareText(intent)
+        val share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yg/share")
+        shareChannel = share
+        share.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getSharedText" -> {
+                    val text = pendingShare
+                    pendingShare = null
+                    if (text != null) {
+                        // 取走就把启动 Intent 里的文本擦掉，避免重建 Activity 时重复触发导入
+                        runCatching { intent?.removeExtra(Intent.EXTRA_TEXT) }
+                    }
+                    result.success(text)
                 }
                 else -> result.notImplemented()
             }

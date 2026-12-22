@@ -347,7 +347,7 @@ B4 低清图丢了一条用料（5→4，少了「番茄」）、C2 认出一个
 A4 步骤结构变差、A6 丢菜名。收紧阈值也甩不掉——抖动来自宽度变化本身，不来自阈值。
 只有「正文框一个字不动、序号单独认再拼回文本」才能做到手术级改动。
 
-**验证（`D:\toolchains\ocr-stress\b20-mark2\`，对着 1.9.116 的 `after3-19116` 逐字段比）**
+**验证（`ocr-stress/b20-mark2\`，对着 1.9.116 的 `after3-19116` 逐字段比）**
 
 - A5：5 步 → **8 步**，八条编号全回来，正文和标点一字不差
 - 全量 20 张：**只有 A5 变了**，其余 19 张的菜名/步骤/用料零差异
@@ -506,7 +506,7 @@ adb shell content call --uri content://media/external --method scan_file --arg /
 
 ### B29 搜索框写「搜拼音」，实际只吃首字母　✅ 1.9.111
 
-- 来源：1.9.111 界面巡检（`D:\toolchains\audit-19111`）。搜索框提示是
+- 来源：1.9.111 界面巡检（`toolchains/audit-19111`）。搜索框提示是
   「搜菜名、拼音、标签、用料」，真机输 `fanqie` 一条都搜不到，输 `fqnnt` 才有
 - 根因：`lib/core/pinyin.dart` 的 `searchKey()` 只产出
   `PinyinHelper.getShortPinyin()` + 原文，即 `fqnnt|番茄牛腩汤`。全拼从来没进过键。

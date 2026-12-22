@@ -148,8 +148,16 @@ jobs:
           {
             echo "## v${VERSION} 更新内容"
             echo
-            if grep -q "^## ${BASE}$" CHANGELOG.md; then
-              awk -v v="${BASE}" '/^## /{ if (found) exit; if ($2 == v) { found=1; next } } found' CHANGELOG.md
+            if grep -Eq "^## ${BASE}($|（|[[:space:]])" CHANGELOG.md; then
+              awk -v v="${BASE}" '
+                /^## / {
+                  if (found) exit
+                  ver = $2
+                  sub(/（.*/, "", ver)
+                  if (ver == v) { found = 1; next }
+                }
+                found
+              ' CHANGELOG.md
             else
               echo "（CHANGELOG.md 里没有 ${BASE} 的条目）"
             fi

@@ -31,7 +31,7 @@ Future<bool> addCoverInline(BuildContext context, int recipeId) async {
     hasImage: false,
   );
   if (action == null || !context.mounted) return false;
-  if (action == CoverAction.remove) return false;
+  if (action == CoverAction.remove || action == CoverAction.edit) return false;
 
   final name = await pickAndCropCover(
     context,
@@ -144,9 +144,14 @@ Future<String?> pickAndCropCover(
 }
 
 /// 按框裁一张封面。流程和步骤图一样：先出 PNG，再让原生转 JPEG。
-Future<String?> _cropCover(File src, Rect rect, int sourceHeight) async {
+Future<String?> _cropCover(
+  File src,
+  Rect rect,
+  int sourceHeight, {
+  String prefix = 'cover_',
+}) async {
   final name =
-      'cover_' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
+      prefix + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
   final finalPath = imageFullPath(name);
   final tmp = finalPath + '.tmp.png';
   final ok = await cropRegionToFile(
@@ -163,4 +168,96 @@ Future<String?> _cropCover(File src, Rect rect, int sourceHeight) async {
   }
   deleteTempFile(tmp);
   return name;
+}
+
+/// 解码一张图的长宽（读不出来给 null）。
+Future<(double, double)?> _decodeImageSize(File file) async {
+  try {
+    final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+    final img = (await codec.getNextFrame()).image;
+    final w = img.width.toDouble();
+    final h = img.height.toDouble();
+    img.dispose();
+    try {
+      codec.dispose();
+    } catch (_) {}
+    return (w, h);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 1.9.132：编辑页点已有封面 →「调整这张图」：对当前封面重新框一次 16:9。
+///
+/// 返回约定和 [pickAndCropCover] 一致：
+/// - null：没改（返回键退出 / 解码失败 / 裁失败），旧图留着；
+/// - ''：点了「不要这张」，旧图已删，调用方应把封面清空；
+/// - 其它：新文件名（旧图已删）。
+Future<String?> recropCover(
+  BuildContext context,
+  String existingName, {
+  String title = '封面图',
+}) async {
+  final file = imageFile(existingName);
+  final size = await _decodeImageSize(file);
+  if (size == null) return null;
+  if (!context.mounted) return null;
+  final r = await Navigator.of(context).push<Rect?>(
+    MaterialPageRoute(
+      builder: (_) => StepCropPage(
+        source: file,
+        imageWidth: size.$1,
+        imageHeight: size.$2,
+        initial: null,
+        stepIndex: 0,
+        stepText: '',
+        initialAspect: kCoverAspect,
+        title: title,
+      ),
+    ),
+  );
+  if (r == null) return null;
+  if (r == Rect.zero) {
+    deleteImage(existingName);
+    return '';
+  }
+  final cropped = await _cropCover(file, r, size.$2.round());
+  if (cropped == null) return null;
+  deleteImage(existingName);
+  return cropped;
+}
+
+/// 1.9.132：编辑页点已有步骤配图 →「调整这张图」：对当前配图重新框一次（自由比例）。
+/// 返回约定同 [recropCover]。
+Future<String?> recropStepImage(
+  BuildContext context,
+  String existingName, {
+  int stepIndex = 0,
+}) async {
+  final file = imageFile(existingName);
+  final size = await _decodeImageSize(file);
+  if (size == null) return null;
+  if (!context.mounted) return null;
+  final r = await Navigator.of(context).push<Rect?>(
+    MaterialPageRoute(
+      builder: (_) => StepCropPage(
+        source: file,
+        imageWidth: size.$1,
+        imageHeight: size.$2,
+        initial: null,
+        stepIndex: stepIndex,
+        stepText: '',
+        title: '第 ' + (stepIndex + 1).toString() + ' 步配图',
+      ),
+    ),
+  );
+  if (r == null) return null;
+  if (r == Rect.zero) {
+    deleteImage(existingName);
+    return '';
+  }
+  final cropped = await _cropCover(file, r, size.$2.round(), prefix: 'step_');
+  if (cropped == null) return null;
+  deleteImage(existingName);
+  return cropped;
 }

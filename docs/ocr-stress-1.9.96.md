@@ -4,7 +4,7 @@
 > 6/6 步全对；换成 App 截图、海报、拼图，8 张真实样本只有 1 张能用。
 
 跑法：`tool/ocr-stress.ps1`（真机链路，逐张喂「从图片识别菜谱」）+ `tool/ocr_eval.py`
-（同三个 onnx 模型的离线旁证）。样本与截图在 `D:\toolchains\ocr-stress\`。
+（同三个 onnx 模型的离线旁证）。样本与截图在 `toolchains/ocr-stress\`。
 
 ---
 
@@ -149,10 +149,10 @@ B7（5847px 高）：识别跑了 60 秒以上才出复核页。中间没有任�
 
 ```powershell
 # 真机逐张跑（-Only 可指定样本前缀）
-pwsh -NoProfile -File .\tool\ocr-stress.ps1 -OutDir D:\toolchains\ocr-stress\run3 -Only A1,A2
+pwsh -NoProfile -File .\tool\ocr-stress.ps1 -OutDir toolchains/ocr-stress\run3 -Only A1,A2
 
 # 只复算已存的 xml
-pwsh -NoProfile -File .\tool\ocr-stress-analyze.ps1 -Dir D:\toolchains\ocr-stress\run3
+pwsh -NoProfile -File .\tool\ocr-stress-analyze.ps1 -Dir toolchains/ocr-stress\run3
 
 # 离线旁证（同三个 onnx 模型，注意它是按整行带切、会低估长行）
 python .\ocr_eval.py

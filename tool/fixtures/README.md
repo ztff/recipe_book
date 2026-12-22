@@ -12,7 +12,7 @@
 `cover16x9.png`、后推 `recipe-shot.png`，结果 `recipe-shot` 在第 1 格、`cover16x9` 在第 2 格。
 
 ```powershell
-$adb = 'D:\toolchains\android-sdk\platform-tools\adb.exe'
+$adb = 'toolchains/android-sdk\platform-tools\adb.exe'
 & $adb push tool\fixtures\cover16x9.png  /sdcard/Pictures/cover16x9.png
 & $adb push tool\fixtures\recipe-shot.png /sdcard/Pictures/recipe-shot.png
 & $adb shell content call --uri content://media/external/images/media --method scan_volume

@@ -4,7 +4,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../platform/material_bridge.dart';
 
 import '../../core/design_tokens.dart';
+import '../../core/diag.dart';
 import '../../core/motion.dart';
+import '../../core/recipe_type.dart';
 import '../../core/theme.dart';
 import '../../data/image_store.dart';
 import '../../widgets/app_buttons.dart';
@@ -91,7 +93,8 @@ Widget lowConfidenceMark(VoidCallback onDismiss) => Builder(
       message: '这行的字识别得没把握，核对一下',
       child: AppTappable(
         onTap: onDismiss,
-        borderRadius: BorderRadius.circular(10),
+        // 1.9.127：写死的 10 收进控件档。
+        borderRadius: BorderRadius.circular(AppRadius.control),
         semanticLabel: '这行识别没把握',
         semanticButton: true,
         child: Padding(
@@ -138,14 +141,14 @@ class IngredientEditRow extends StatelessWidget {
       scale: AppMotion.chipPressScale,
       child: AppTappable(
         onTap: onPickGroup,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.small),
         semanticLabel: '用料分组：' + e.grp,
         semanticButton: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppRadius.small),
           ),
           child: Text(
             e.grp,
@@ -156,6 +159,9 @@ class IngredientEditRow extends StatelessWidget {
       ),
     );
 
+    // 1.9.133：与浏览页用料行共用同一常量 RecipeType.ingredient（15 / 1.4 / 字距 0）。
+    const ingredientTextStyle = RecipeType.ingredient;
+
     final Widget nameField = AppTextField(
       controller: e.nameCtrl,
       hint: '名称',
@@ -163,15 +169,20 @@ class IngredientEditRow extends StatelessWidget {
       // 换 M3E 后没有逐点边框，用底色表达同一件事。
       // 1.9.100：底色改走 warnTint，深色下换更亮的一档。
       tint: e.low ? warnTint(Theme.of(context).brightness) : null,
+      textStyle: ingredientTextStyle,
     );
 
     final Widget qtyField = SizedBox(
+      // 1.9.127 A8：两个宽度都是"放得下三位数 + 两侧 16"的下限，不是随手写。
+      // 堆叠档（135% 及以上）跟 unit 一起占满第二行，96 能装「1000」；
+      // 单行档（字号 100–119%）只有 58，因为名称要 flex 4 吃剩下的宽度。
       width: stacked ? 96 : 58,
       child: AppTextField(
         controller: e.qtyCtrl,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
         hint: '数量',
+        textStyle: ingredientTextStyle,
       ),
     );
 
@@ -181,7 +192,16 @@ class IngredientEditRow extends StatelessWidget {
       child: Container(
         height: appFieldHeight(context),
         alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        // 1.9.127 A8：横向内边 12 → 16，跟 M3E 输入框对齐。
+        // 这一行三个槽原来的文字左起点是三个数：分组签 8（chip 的脚垫）、
+        // 名称与数量 16（`M3ETextFieldTheme.horizontalPadding` 的默认，我们
+        // 没有覆盖它）、单位 12（这里手写的）。三个数字并排在同一行里，
+        // 135% 下「200」「克」两个字跟上面的「细面条」差 4dp，读起来像
+        // 单位盒窄了一截（`a8-edit-ing.png`）。
+        // 改成 16 是让这一行的**输入类槽**统一：名称、数量、单位三块都是
+        // "填什么"的槽，等价就要同内边。分组签不跟——它是 chip，不是槽，
+        // 8 是 chip 的标准脚垫，改 16 会让「调料」两字把整行吃掉。
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
         // 1.9.124（批二 U07，同日修正）：用料单位框跟着输入框一起回
         // surfaceContainerHighest（M3 filled 的容器档）。之前写的
         // surfaceContainerLowest 是六档最低，深色下比纸面还暗。
@@ -195,6 +215,8 @@ class IngredientEditRow extends StatelessWidget {
         child: Text(
           e.unit.isEmpty ? '无' : e.unit,
           overflow: TextOverflow.ellipsis,
+          // 1.9.132（A）：原来继承 bodyMedium（14/20/0.25），跟旁边输入框的 15 对不上。
+          style: ingredientTextStyle.copyWith(color: scheme.onSurface),
         ),
       ),
     );
@@ -215,17 +237,20 @@ class IngredientEditRow extends StatelessWidget {
                   children: [
                     if (e.low) lowConfidenceMark(onClearLow),
                     tag,
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.pair),
                     Expanded(child: nameField),
                     removeBtn,
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.pair),
                 Row(
                   children: [
                     qtyField,
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.pair),
                     // 不定宽拉伸的话，「克」会孤零零吊在一个超宽框的左边。
+                    // 1.9.127 A8：堆叠档给 150——「毫升」这类两字单位 + 16 内边
+                    // 还有余量，长单位名（「汤匙」）也放得下；单行档只有 86，
+                    // 因为同一行里还有名称和数量。
                     SizedBox(width: 150, child: unitField),
                   ],
                 ),
@@ -236,11 +261,11 @@ class IngredientEditRow extends StatelessWidget {
               children: [
                 if (e.low) lowConfidenceMark(onClearLow),
                 tag,
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.pair),
                 Expanded(flex: 4, child: nameField),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.pair),
                 qtyField,
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.pair),
                 SizedBox(width: 86, child: unitField),
                 removeBtn,
               ],
@@ -255,6 +280,7 @@ class StepEditCard extends StatelessWidget {
     required this.index,
     required this.value,
     required this.onPickImage,
+    required this.onEditImage,
     required this.onClearImage,
     required this.onTimerSelected,
     required this.onCustomTimer,
@@ -265,6 +291,8 @@ class StepEditCard extends StatelessWidget {
   final int index;
   final StepEdit value;
   final VoidCallback onPickImage;
+  /// 1.9.132：点已有配图本身——弹「调整这张图 / 换一张 / 移除图片」。
+  final VoidCallback onEditImage;
   final VoidCallback onClearImage;
 
   /// null = 不用计时；[timerPresets] 里的是预设。
@@ -282,8 +310,17 @@ class StepEditCard extends StatelessWidget {
     return AppCard(
       margin: const EdgeInsets.symmetric(vertical: 6),
       color: scheme.surfaceContainerLow,
+      // 1.9.127（A4 乙）：左 12 → 卡片内边 16；右仍 8。
+      //
+      // 左边必须跟其他卡齐：这一档步骤卡直接铺满编辑页宽度，左 12 加上页面
+      // 那圈 20，内容落在 32，比上方菜名卡（36）少 4 —— 在编辑页里往下扫，
+      // 序号圆是唯一往左探出去的一列。
+      //
+      // 右边留 8 是有意的：里面是「拖动柄」+「删这一步」两颗图标按钮，各自
+      // 已有 8 的内边，视觉上到卡边约 16；硬加到 16 会把这两颗推离右缘，
+      // 中间的输入框再窄 8dp，135% 下多折一行不值。
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(AppSpace.card, 8, 8, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -304,7 +341,7 @@ class StepEditCard extends StatelessWidget {
                   ),
                 ),
                 if (s.low) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.pair),
                   lowConfidenceMark(onClearLow),
                 ],
                 const Spacer(),
@@ -331,18 +368,39 @@ class StepEditCard extends StatelessWidget {
               hint: '这一步做什么…',
               // 直接写在卡片上，不要输入框自己的底色和圆角。
               borderless: true,
+              // 1.9.133：与浏览页步骤正文共用 RecipeType.step（15 / 1.62 / 字距 0）。
+              textStyle: RecipeType.step,
+              // 1.9.135：内容宽度对齐详情页步骤正文。
+              // 详情页正文宽 = 屏宽 − 页边 20×2 − 编号列 20 − 间距 12 = 屏宽 − 72。
+              // 编辑页：屏宽 − 页边 20×2 = 卡片宽；卡片内边距横 16+8 = 24，
+              // M3E 输入框自身再各让 h 并含 1dp 内描边 → 宽 = 屏宽 − 64 − 2h − 2。
+              // 令两者相等：h = 3。
+              horizontalPadding: 3,
+
             ),
             if (s.imagePath != null)
               Stack(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      imageFile(s.imagePath!),
-                      width: double.infinity,
-                      height: 140,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  // 1.9.132：点配图本身就能改这张（以前只有右上角 × 能点、
+                  // 换图得去下面那枚按钮）。
+                  AppTappable(
+                    onTap: onEditImage,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    semanticLabel: '调整这一步的配图',
+                    semanticButton: true,
+                    child: ClipRRect(
+                      // 1.9.127：写死的 10 收进控件档。
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      child: Image.file(
+                        imageFile(s.imagePath!),
+                        width: double.infinity,
+                        height: 140,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, e, __) {
+                          diag('edit.stepImgErr ' + e.toString());
+                          return const SizedBox.shrink();
+                        },
+                      ),
                     ),
                   ),
                   Positioned(
@@ -374,7 +432,7 @@ class StepEditCard extends StatelessWidget {
               ],
             ),
             Wrap(
-              spacing: 6,
+              spacing: AppSpace.pair,
               children: [
                 for (final opt in timerPresets)
                   AppChoiceChip(
@@ -428,8 +486,12 @@ class EditSectionHeader extends StatelessWidget {
     return Row(
       children: [
         Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-        const SizedBox(width: 6),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(width: AppSpace.pair),
+        // 1.9.133：分区头字号对齐浏览页「食材」「步骤」（20 / 1.2 / w600）。
+        Text(
+          title,
+          style: RecipeType.sectionTitle.copyWith(color: scheme.onSurface),
+        ),
         const Spacer(),
         for (final a in actions)
           AppTextButton.icon(

@@ -1354,6 +1354,42 @@ class AppDb {
       .map(IngredientRow.fromRow)
       .toList();
 
+  /// 删掉「名字是空」的用料行（1.9.127 A8 甲）。
+  ///
+  /// OCR 导入留下过这样的残行：名称空、数量空、单位「克」——一行格式齐全，
+  /// 但没有一个字。详情页把它算进「食材 N 种」，点开是一行空白；采购清单
+  /// 也会多出一条没名字的待买项（回锅肉那道菜就是这样）。
+  ///
+  /// 判据只有一条：`name.trim()` 为空就删。分组签和单位救不了它——没有名字
+  /// 的用料不携带任何信息，也没法让人补全（编辑页里那一行同样是空的）。
+  ///
+  /// 「名字有、数量或单位空」的一律不动：那正是「盐适量」这种正常写法。
+  ///
+  /// 返回删掉的行数和受影响的菜名（去重，按出现顺序），启动日志里记一笔。
+  ({int rows, List<String> recipes}) purgeNamelessIngredients() {
+    // 判空放在 Dart 里做，不用 SQL 的 `trim()`：SQLite 的 trim 只认 ASCII
+    // 空格，全角空格（U+3000，OCR 和中文输入法都爱带）在它看来是有效字符。
+    // 全表扫一次，只在启动期跑，几千行的量级不值得为它写一个自定义函数。
+    final all = _db.select(
+      'SELECT i.id AS id, i.name AS name, r.name AS rname FROM ingredients i '
+      'JOIN recipes r ON r.id = i.recipe_id ORDER BY i.recipe_id, i.position',
+    );
+    bool nameless(Row r) =>
+        ((r['name'] as String?) ?? '').trim().isEmpty;
+    final bad = all.where(nameless).toList();
+    if (bad.isEmpty) return (rows: 0, recipes: <String>[]);
+    final names = <String>[];
+    _inTransactionOn(_db, () {
+      for (final b in bad) {
+        _db.execute('DELETE FROM ingredients WHERE id = ?', [b['id'] as int]);
+        final n = (b['rname'] as String?) ?? '';
+        if (n.isNotEmpty && !names.contains(n)) names.add(n);
+      }
+    });
+    _ping();
+    return (rows: bad.length, recipes: names);
+  }
+
   void wipeAll() {
     _db.execute('DELETE FROM shopping_items');
     _db.execute('DELETE FROM shopping_plan_dishes');

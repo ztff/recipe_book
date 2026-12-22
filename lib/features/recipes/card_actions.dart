@@ -5,7 +5,7 @@ import '../../core/design_tokens.dart';
 import '../../data/db.dart';
 import '../../widgets/app_surfaces.dart';
 
-/// 长按一张菜谱卡能做的两件事。
+/// 长按一张菜谱卡能做的三件事。
 ///
 /// 1.9.3：1.9.2 把今日卡上的「开始做」按钮和卡片左滑都撤了，首页就再没有
 /// 一条"直接开火"的路——都得先进详情页。长按本来就是这张卡的第二个入口
@@ -15,7 +15,10 @@ import '../../widgets/app_surfaces.dart';
 /// 为什么是菜单而不是"长按直接进烹饪"：直接进会把"加采购清单"挤掉，
 /// 而且长按是没法反悔的——误触就直接跳到全屏烹饪模式里，代价太大。
 /// 两行菜单多一次点击，但两只手都不用离开卡片。
-enum CardAction { cook, shopping }
+///
+/// 1.9.132：第三项「删除这道菜」（红字，放最底）。和详情页右上角那枚删除
+/// 一样要先二次确认（确认文案也同一句），菜单这里只负责把动作交回去。
+enum CardAction { cook, shopping, delete }
 
 /// 弹出长按菜单。返回 null 表示用户没选（点遮罩、按返回）。
 Future<CardAction?> showCardActions(
@@ -53,6 +56,18 @@ Future<CardAction?> showCardActions(
             leading: const Icon(Icons.add_shopping_cart),
             title: const Text('加到采购清单'),
             onTap: () => Navigator.pop(c, CardAction.shopping),
+          ),
+          const M3EDivider(),
+          AppListTile(
+            leading: Icon(
+              Icons.delete_outline,
+              color: Theme.of(c).colorScheme.error,
+            ),
+            title: Text(
+              '删除这道菜',
+              style: TextStyle(color: Theme.of(c).colorScheme.error),
+            ),
+            onTap: () => Navigator.pop(c, CardAction.delete),
           ),
         ],
       ),

@@ -40,9 +40,13 @@ void main() {
     appImageDir = Directory.systemTemp.createTempSync('ui_batch2_');
   });
 
-  Widget host(Widget child, {double textScale = 1.0}) {
+  Widget host(
+    Widget child, {
+    double textScale = 1.0,
+    Brightness brightness = Brightness.dark,
+  }) {
     return MaterialApp(
-      theme: buildTheme(Brightness.dark),
+      theme: buildTheme(brightness),
       builder: (context, c) => MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -108,19 +112,13 @@ void main() {
 
   // -------------------------------------------------------------------------
   // U06：开关打开态不再用 primary
+  // 1.9.127（浅色巡检 §18.2）：开着的那一档在两个主题下重量差 6.6 倍，
+  // 浅色改走 onSurfaceVariant，深色维持 primaryContainer。
   // -------------------------------------------------------------------------
   group('U06 开关底色', () {
-    testWidgets('打开态轨道走 primaryContainer，不是 primary', (tester) async {
-      phone(tester, width: 1080, height: 2400);
-      await tester.pumpWidget(host(const CookSettingsPage(), textScale: 1.35));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      final scheme = Theme.of(tester.element(find.byType(CookSettingsPage)))
-          .colorScheme;
-
+    List<Color> tracksOf(WidgetTester tester) {
       // 轨迹是 M3ESwitch 内部的 AnimatedContainer，按底色认。
-      final tracks = tester
+      return tester
           .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
           .where((c) {
             final d = c.decoration;
@@ -128,17 +126,79 @@ void main() {
           })
           .map((c) => (c.decoration! as BoxDecoration).color!)
           .toList();
+    }
+
+    Future<ColorScheme> pumpCook(WidgetTester tester, Brightness b) async {
+      phone(tester, width: 1080, height: 2400);
+      await tester.pumpWidget(
+        host(const CookSettingsPage(), textScale: 1.35, brightness: b),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      return Theme.of(tester.element(find.byType(CookSettingsPage)))
+          .colorScheme;
+    }
+
+    testWidgets('深色：打开态轨道走 primaryContainer，不是 primary', (tester) async {
+      final scheme = await pumpCook(tester, Brightness.dark);
+      final tracks = tracksOf(tester);
 
       expect(tracks, isNotEmpty, reason: '这页四个开关默认全开，该有轨道');
       expect(
         tracks.where((c) => c == scheme.primaryContainer).length,
         greaterThanOrEqualTo(1),
-        reason: '打开态该是 primaryContainer',
+        reason: '深色下打开态该是 primaryContainer（暖褐 #453930）',
       );
       expect(
         tracks.where((c) => c == scheme.primary).length,
         0,
         reason: 'primary 那档一屏十三块饱和色，就是这条要治的',
+      );
+    });
+
+    testWidgets('浅色：打开态轨道走 onSurfaceVariant，不是墨、不是 primary',
+        (tester) async {
+      final scheme = await pumpCook(tester, Brightness.light);
+      final tracks = tracksOf(tester);
+
+      expect(tracks, isNotEmpty, reason: '这页四个开关默认全开，该有轨道');
+      expect(
+        tracks.where((c) => c == scheme.onSurfaceVariant).length,
+        greaterThanOrEqualTo(1),
+        reason: '浅色下打开态该是中褐 onSurfaceVariant（#7A6A5C）',
+      );
+      expect(
+        tracks.where((c) => c == scheme.onSurface).length,
+        0,
+        reason: '墨（#241A13）是"我选了它"的实底，一屏九个就成黑墙了',
+      );
+      expect(
+        tracks.where((c) => c == scheme.primary).length,
+        0,
+        reason: 'primary 那档一屏十三块饱和色，就是这条要治的',
+      );
+    });
+
+    test('浅色轨道对纸面的对比落在 3.5–6 之间，两档主题差不到 3 倍', () {
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance(), lb = b.computeLuminance();
+        final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+        return (hi + 0.05) / (lo + 0.05);
+      }
+
+      final light = buildTheme(Brightness.light);
+      final dark = buildTheme(Brightness.dark);
+      final lightOn = contrast(light.colorScheme.onSurfaceVariant,
+          light.colorScheme.surface);
+      final darkOn =
+          contrast(dark.colorScheme.primaryContainer, dark.colorScheme.surface);
+
+      expect(lightOn, greaterThan(3.5), reason: '浅色下开着的那一下要读得出形');
+      expect(lightOn, lessThan(6), reason: '别再把开关做成路标');
+      expect(
+        lightOn / darkOn,
+        lessThan(3),
+        reason: '同一档语义，两个主题不该差一个量级（改前是 6.6 倍）',
       );
     });
   });

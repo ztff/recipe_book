@@ -275,10 +275,10 @@ flutter test test/ocr_layout_fixture_test.dart      # 16 份真机快照
 flutter test test/ocr_layout_fixture_test.dart --dart-define=UPDATE_BASELINE=true   # 改完基线
 
 # 重跑压测并归档新的 fixture
-pwsh -File tool/ocr-stress.ps1 -OutDir D:\toolchains\ocr-stress\runXXX
-adb pull /sdcard/Android/data/com.yg.recipe_book.test/files/ocr_raw D:\toolchains\ocr-stress\rawXXX
-pwsh -File tool/build-ocr-fixtures.ps1 -RawDir D:\toolchains\ocr-stress\rawXXX `
-     -LogPath D:\toolchains\ocr-stress\runXXX\run-all.log -MinVersion <版本>
+pwsh -File tool/ocr-stress.ps1 -OutDir toolchains/ocr-stress\runXXX
+adb pull /sdcard/Android/data/com.yg.recipe_book.test/files/ocr_raw toolchains/ocr-stress\rawXXX
+pwsh -File tool/build-ocr-fixtures.ps1 -RawDir toolchains/ocr-stress\rawXXX `
+     -LogPath toolchains/ocr-stress\runXXX\run-all.log -MinVersion <版本>
 ```
 
 跑之前记得：模拟器不能睡眠（会让 emulator 进程被杀，压测卡在某一张）；

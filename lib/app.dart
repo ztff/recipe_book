@@ -9,10 +9,14 @@ import 'platform/material_bridge.dart';
 import 'core/app_settings.dart';
 import 'core/bottom_bar_extent.dart';
 import 'core/design_tokens.dart';
+import 'core/diag.dart';
+import 'core/link_recipe.dart';
 import 'core/nav_intents.dart';
 import 'core/nav_pages.dart';
+import 'core/share_intake.dart';
 import 'core/tab_visibility.dart';
 import 'core/theme.dart';
+import 'features/recipes/recipe_edit_page.dart';
 import 'features/recipes/recipe_list_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shopping/pick_tab_page.dart';
@@ -92,6 +96,28 @@ class RecipeApp extends StatelessWidget {
                   data: mq.copyWith(textScaler: TextScaler.linear(scale)),
                   child: child ?? const SizedBox.shrink(),
                 );
+                if (kDiagBuild) {
+                  // 诊断包：记录每一个落进 Dart 的触摸（卡住时看还有没有指针事件）。
+                  content = Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (e) => diag(
+                      'PTR down p=' +
+                          e.pointer.toString() +
+                          ' at=(' +
+                          e.position.dx.round().toString() +
+                          ',' +
+                          e.position.dy.round().toString() +
+                          ')',
+                    ),
+                    onPointerUp: (e) => diag(
+                      'PTR up p=' + e.pointer.toString(),
+                    ),
+                    onPointerCancel: (e) => diag(
+                      'PTR cancel p=' + e.pointer.toString(),
+                    ),
+                    child: content,
+                  );
+                }
                 // 1.7.39：在 Material 之上再套一层 Expressive 主题。
                 // 这样两套树共存（Material 组件仍读 ThemeData，M3E 组件读 M3ETheme），
                 // 组件可以逐页替换，中途每一版都能发；最后一版再摘掉 MaterialApp。
@@ -148,7 +174,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// 记的是「当前停在哪个页面」而不是下标——设置里调完顺序，
   /// 下标会变，页面不该跟着跳到别人身上。
   NavPage _current = NavPage.recipes;
@@ -163,17 +189,52 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    diag('home.initState shareLen=' + (incomingShare.value?.length ?? -1).toString());
+    WidgetsBinding.instance.addObserver(this);
     recipeSearchRequests.addListener(_onRecipeSearchRequested);
     pickTabRequests.addListener(_onPickTabRequested);
     recipesTabRequests.addListener(_onRecipesTabRequested);
+    // 1.9.129：系统「分享」进来的链接（冷启动可能在 initState 之前就写进来了）
+    incomingShare.addListener(_onShareRequested);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onShareRequested());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    diag('lifecycle ' + state.toString());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     recipeSearchRequests.removeListener(_onRecipeSearchRequested);
     pickTabRequests.removeListener(_onPickTabRequested);
     recipesTabRequests.removeListener(_onRecipesTabRequested);
+    incomingShare.removeListener(_onShareRequested);
     super.dispose();
+  }
+
+  /// 1.9.129：别的 App 点「分享 → 我的食谱」送进来的文本。
+  /// 认得出下厨房 / 懒饭 / 豆果 / 美食杰 / 日日煮 / 小红书链接就直接开新建菜谱页并自动导入；认不出给一句提示。
+  void _onShareRequested() {
+    final text = incomingShare.value;
+    if (!mounted || text == null) return;
+    incomingShare.value = null; // 消费掉，避免同一段文本再触发一次
+    final link = sharedRecipeLink(text);
+    diag('share.requested link=${link != null} len=${text.length}');
+    if (link == null) {
+      appSnack(
+        isWechatMiniProgramLink(text)
+            ? kWechatMiniProgramLinkHint
+            : '分享的文字里没认出下厨房/懒饭/豆果/美食杰/日日煮/小红书菜谱链接',
+        context: context,
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => RecipeEditPage(initialLink: text)),
+    );
+    diag('share.pushed edit page');
   }
 
   /// 选菜页点「搜菜谱」：切到菜谱页，菜谱页自己会把搜索框聚焦。

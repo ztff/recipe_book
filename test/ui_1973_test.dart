@@ -5,6 +5,7 @@ import 'package:recipe_book/core/app_settings.dart';
 import 'package:recipe_book/core/paths.dart';
 import 'package:recipe_book/data/db.dart';
 import 'package:recipe_book/data/seed.dart';
+import 'package:recipe_book/features/recipes/recipe_list_page.dart';
 import 'package:recipe_book/features/settings/appearance_settings_page.dart';
 import 'package:recipe_book/features/shopping/pick_tab_page.dart';
 import 'package:recipe_book/main.dart' as app;
@@ -53,21 +54,24 @@ void main() {
       if (t.style?.fontSize == size) t.data ?? '?',
   ];
 
-  testWidgets('外观页的「默认排序」,当前值只说一次', (tester) async {
+  // 1.9.132：排序设置只在首页右上角一处，外观页不再重复出现「菜谱列表 → 默认排序」。
+  testWidgets('外观页不再有「默认排序」；排序只在菜谱页右上角进', (tester) async {
     await pump(tester, const AppearanceSettingsPage());
 
-    // 1.9.125：这一页又长出两截（模糊强度滑块、液态玻璃 / 悬浮底栏两行），
-    // 「默认排序」整行掉到首屏之外。ListView 不构建视口外的子项，直接数
-    // Text 会得到 0——先把它滚进来，这一行才在树里。
-    await tester.scrollUntilVisible(find.text('默认排序'), 200);
+    await tester.scrollUntilVisible(find.text('减少视觉效果'), 200);
     await tester.pumpAndSettle();
 
-    final hit = tester
-        .widgetList<Text>(find.byType(Text))
-        .where((t) => t.data == '最近更新')
-        .length;
-    expect(hit, 1, reason: '副标题复述了右侧已经写着的「最近更新」，同一行读起来是两个词');
-    expect(find.text('默认排序'), findsOneWidget);
+    expect(find.text('默认排序'), findsNothing);
+    expect(find.text('菜谱列表'), findsNothing);
+    expect(
+      tester.widgetList<Text>(find.byType(Text)).where((t) => t.data == '最近更新'),
+      isEmpty,
+      reason: '外观页不该再出现排序当前值，免得和右上角排序入口打架',
+    );
+
+    await tester.pumpWidget(const MaterialApp(home: RecipeListPage()));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('排序'), findsOneWidget);
   });
 
   testWidgets('选菜页的「查看」和卡片上的时间、人份都是 13', (tester) async {

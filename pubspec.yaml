@@ -18,7 +18,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.9.126+201
+version: 1.9.150+2219
 
 environment:
   sdk: ^3.13.7
@@ -49,6 +49,7 @@ dependencies:
   intl: ^0.20.3
   archive: ^4.7.1
   wakelock_plus: ^1.8.2
+  wakelock_plus_platform_interface: ^1.7.0
   image_picker: ^1.2.4
   lpinyin: ^2.0.3
   sqlite3: ^3.8.0
@@ -61,6 +62,9 @@ dependencies:
     path: third_party/material_3_expressive
   figma_squircle: ^0.6.3
   dynamic_color: ^2.1.0
+  # 1.9.128：下厨房分享链接导入。对方站点挂阿里云滑块验证，直连被抓时要在
+  # App 里开一个 WebView 让用户滑一下再把菜谱页的 HTML 取回来（仅 Android/iOS）。
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:

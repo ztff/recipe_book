@@ -102,7 +102,7 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
     return Scaffold(
       appBar: appTopBar(context, title: '识别'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 32),
         children: [
           AppCard(
             color: scheme.surfaceContainerLow,
@@ -153,7 +153,7 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.cardGap),
           AppCard(
             color: scheme.surfaceContainerLow,
             child: const AppListTile(
@@ -173,7 +173,7 @@ class _RecognitionSettingsPageState extends State<RecognitionSettingsPage> {
           AppCard(
             color: scheme.surfaceContainerLow,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpace.card),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

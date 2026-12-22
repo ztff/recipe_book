@@ -229,41 +229,70 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
           // 这里没用 EmptyGlow（选菜页那层暖光）：它的径向渐变收到 0.62 半径后，
           // alpha 从 1/255 掉到 0 的那一圈会在深色底上留下一条确有实据的细环
           // （实机 1.9.74 巡检放大可见）。空页要的只是"摆正"，不是底光。
+          //
+          // 1.9.127（B6）：这条"全通过"的路径原来是一个死页——一个勾环两行字，
+          // 全屏再没有能点的东西，也没有任何话解释"凭什么说它没问题"。
+          // 现在把判据卡一并放出来（和挑出问题时看到的是同一张卡），
+          // 底下补一个「重新检查一遍」——用户在这个 App 里换封面的路径有好几条
+          // （详情页、编辑页、选图裁剪），换完回来这一页不会自己知道。
           : _suspects.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline,
-                      size: 40,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    Text(
-                      '封面都挺像照片',
-                      style: TextStyle(
-                        fontSize: AppType.body,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      '看过的 ' + _total.toString() + ' 张里没有一张像截图',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: AppType.caption,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+          ? ListView(
+              // 1.9.127 A3 批二：两态都跟 AppSpace.page 走。
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                40,
+                AppSpace.page,
+                32,
               ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 40,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      Text(
+                        '封面都挺像照片',
+                        style: TextStyle(
+                          fontSize: AppType.body,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        '看过的 ' + _total.toString() + ' 张里没有一张像截图',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: AppType.caption,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.xl),
+                _RulesCard(scheme: scheme),
+                const SizedBox(height: AppSpace.sm),
+                Center(
+                  child: AppTextButton(
+                    key: const ValueKey('cover-check-again'),
+                    onPressed: _scan,
+                    child: const Text('重新检查一遍'),
+                  ),
+                ),
+              ],
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                8,
+                AppSpace.page,
+                32,
+              ),
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 16),
@@ -298,7 +327,7 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                   clipBehavior: Clip.antiAlias,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.lg,
+                      horizontal: AppSpace.card,
                     ),
                     child: Column(
                       children: [
@@ -342,7 +371,12 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                     // 色卡…清掉这 1 张…」，同一句报两遍。让两行文本自己合。
                     onTap: _dropAll,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.card,
+                        AppSpace.cardY,
+                        AppSpace.card,
+                        AppSpace.cardY,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -356,7 +390,7 @@ class _CoverCheckPageState extends State<CoverCheckPage> {
                                     color: scheme.onSurface,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: AppSpace.titleGap),
                                 Text(
                                   '清掉这 ' +
                                       _suspects.length.toString() +
@@ -402,7 +436,12 @@ class _RulesCard extends StatelessWidget {
     return AppCard(
       color: scheme.surfaceContainerLow,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.card,
+          AppSpace.cardY,
+          AppSpace.card,
+          AppSpace.cardY,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

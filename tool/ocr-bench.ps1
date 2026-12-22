@@ -9,8 +9,8 @@
 #   pwsh -NoProfile -File tool\ocr-bench.ps1 -Only A5,B7
 #   pwsh -NoProfile -File tool\ocr-bench.ps1 -WaitSeconds 600
 param(
-  [string]$Adb = 'D:\toolchains\android-sdk\platform-tools\adb.exe',
-  [string]$SamplesDir = 'D:\toolchains\ocr-stress\samples',
+  [string]$Adb = 'toolchains/android-sdk\platform-tools\adb.exe',
+  [string]$SamplesDir = 'toolchains/ocr-stress\samples',
   [string]$OutDir = '',
   [string[]]$Only = @(),
   [string]$Package = 'com.yg.recipe_book.test',
@@ -26,7 +26,7 @@ if (-not (Test-Path -LiteralPath $SamplesDir)) { throw "找不到样本目录：
 
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
   $stamp = Get-Date -Format 'MMdd-HHmmss'
-  $OutDir = Join-Path 'D:\toolchains\ocr-stress' "bench-$stamp"
+  $OutDir = Join-Path 'toolchains/ocr-stress' "bench-$stamp"
 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 

@@ -185,7 +185,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.small),
               child: SizedBox(
                 width: 84,
                 height: 84,
@@ -233,7 +233,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                     style: Theme.of(context).textTheme.labelLarge
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpace.noteGap),
                   // 1.9.82：这行从 12 号升到 13 号以后，34 个字在 135% 下要 4 行，
                   // 而 `maxLines: 3` 把它截成「…再选「不要…」。旁边就是 84 的
                   // 缩略图和「调整」，可用宽度只放得下 26 个字，这里收短到 26。
@@ -326,19 +326,19 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
     // 封面单独算一张：只截到封面、步骤一张都没有，也是"截到了配图"（1.9.93）。
     // 以前只数步骤，这种情形会写成「这张图没截到配图」，跟上面那张封面自相矛盾。
     final coverKept =
-        widget.coverBox != null && widget.coverBox!.isNotEmpty && widget.coverBox![0] != null;
+        widget.coverBox != null &&
+        widget.coverBox!.isNotEmpty &&
+        widget.coverBox![0] != null;
     final kept = stepKept + (coverKept ? 1 : 0);
     // 1.9.94：有没有"换一张"这条路，决定提示语能不能这么许诺
     final canPick = widget.onPickStepImage != null;
     final hint = kept == 0
-        ? (canPick
-            ? '这张图没截到配图。可以「补一张」，也可以直接完成'
-            : '这张图没截到配图，可以直接完成')
+        ? (canPick ? '这张图没截到配图。可以「补一张」，也可以直接完成' : '这张图没截到配图，可以直接完成')
         : (stepKept == 0
-            ? (canPick
-                ? '只截到封面，步骤图没找到。原图里有就「框选」，没有就「补一张」'
-                : '只截到封面，步骤图没找到。想补哪一步就点「框选」。')
-            : '截了 ' + kept.toString() + ' 张。不满意就点「调整」，四条边都能拖。');
+              ? (canPick
+                    ? '只截到封面，步骤图没找到。原图里有就「框选」，没有就「补一张」'
+                    : '只截到封面，步骤图没找到。想补哪一步就点「框选」。')
+              : '截了 ' + kept.toString() + ' 张。不满意就点「调整」，四条边都能拖。');
     return Scaffold(
       appBar: appTopBar(
         context,
@@ -356,7 +356,12 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
           Container(
             width: double.infinity,
             color: scheme.surfaceContainerLow,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              10,
+              AppSpace.page,
+              10,
+            ),
             child: Text(
               hint,
               style: TextStyle(
@@ -368,9 +373,15 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                12,
+                AppSpace.page,
+                24,
+              ),
               itemCount: widget.texts.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: AppSpace.cardGap),
               itemBuilder: (c, i) {
                 if (i == 0) return _coverCard(scheme);
                 final idx = i - 1;
@@ -383,7 +394,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppRadius.small),
                           child: SizedBox(
                             width: 84,
                             height: 84,
@@ -428,7 +439,7 @@ class _StepCropReviewPageState extends State<StepCropReviewPage> {
                                 style: Theme.of(context).textTheme.labelLarge
                                     ?.copyWith(color: scheme.onSurfaceVariant),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpace.noteGap),
                               Text(
                                 widget.texts[idx].trim().isEmpty
                                     ? '（没有文字）'

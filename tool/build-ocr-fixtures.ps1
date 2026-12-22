@@ -2,8 +2,8 @@
 #
 # 用法：
 #   pwsh -File tool/build-ocr-fixtures.ps1 `
-#        -RawDir D:\toolchains\ocr-stress\raw198 `
-#        -LogPath D:\toolchains\ocr-stress\run198\run-all.log `
+#        -RawDir toolchains/ocr-stress\raw198 `
+#        -LogPath toolchains/ocr-stress\run198\run-all.log `
 #        -OutDir  test\fixtures\ocr `
 #        -MinVersion 1.9.98
 #
@@ -15,7 +15,7 @@ param(
   [Parameter(Mandatory = $true)][string]$RawDir,
   [Parameter(Mandatory = $true)][string]$LogPath,
   [string]$OutDir = 'test\fixtures\ocr',
-  [string]$SamplesDir = 'D:\toolchains\ocr-stress\samples',
+  [string]$SamplesDir = 'toolchains/ocr-stress\samples',
   [string]$MinVersion = ''
 )
 

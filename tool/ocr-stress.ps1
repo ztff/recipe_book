@@ -7,9 +7,9 @@
 #
 # 输出：<OutDir>\<样本名>.xml（检查配图页语义树）、.png（截图）、result.csv（汇总）
 param(
-  [string]$SamplesDir = 'D:\toolchains\ocr-stress\samples',
-  [string]$OutDir = 'D:\toolchains\ocr-stress\run',
-  [string]$Adb = 'D:\toolchains\android-sdk\platform-tools\adb.exe',
+  [string]$SamplesDir = 'toolchains/ocr-stress\samples',
+  [string]$OutDir = 'toolchains/ocr-stress\run',
+  [string]$Adb = 'toolchains/android-sdk\platform-tools\adb.exe',
   [string]$Package = 'com.yg.recipe_book.test',
   [string[]]$Only = @(),
   [switch]$KeepApp

@@ -470,15 +470,28 @@ void main() {
       );
     });
 
-    testWidgets('照片态：顶栏标题照旧常显（压在图上的一部分）', (tester) async {
+    testWidgets('照片态：首屏也只在图上写一遍，滚出去后顶栏才补', (tester) async {
       final id = addLong('回锅肉', writeTestCover('detail_bar_photo.png'));
       await open(tester, id);
 
       expect(find.byKey(const ValueKey('detail-bar-title')), findsNothing);
       expect(
         find.text('回锅肉'),
-        findsNWidgets(2),
-        reason: '照片态是"图铺到顶栏底下"，标题本来就该压在图上',
+        findsOneWidget,
+        reason:
+            '1.9.127 起照片态不再常显：135% 下顶栏右侧并着三颗钮，'
+            '标题只剩五个字的位置，「回锅肉」这类六个字的必被切成残句，'
+            '而正文大标题就在它下面 8dp——第二遍是负收益，不是标识',
+      );
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.byKey(const ValueKey('detail-bar-title')),
+        findsOneWidget,
+        reason: '正文标题连同头图一起滚出去后，名字得回到顶栏',
       );
     });
 

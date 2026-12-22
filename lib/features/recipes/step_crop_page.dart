@@ -267,7 +267,7 @@ class _StepCropPageState extends State<StepCropPage> {
                           color: scheme.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.noteGap),
                     ],
                     // 1.9.81：这句原先是 bodySmall（12）27 个字，135% 下折两行、
                     // 断在「…四角 / 改框」，正好把小字压到 13 的地板以下。
@@ -454,7 +454,7 @@ class _StepCropPageState extends State<StepCropPage> {
                         onPressed: _resetToAuto,
                         child: const Text('用自动的'),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpace.pair),
                       AppFilledButton(
                         onPressed: () {
                           final off = _lastOffset;
@@ -661,6 +661,7 @@ class _StepCropPageState extends State<StepCropPage> {
             decoration: BoxDecoration(
               color: Colors.white,
               border: Border.all(color: Colors.black54, width: 1),
+              // 2：10×10 裁切角标上的微圆角，是图形细节不是界面圆角档。
               borderRadius: BorderRadius.circular(2),
             ),
           ),

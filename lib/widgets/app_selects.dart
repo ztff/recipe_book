@@ -162,7 +162,7 @@ class AppSelectInline<T> extends StatelessWidget {
     }
     return M3EMenu(
       anchorBuilder: (context, open) => AppTappable(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.small),
         onTap: enabled ? open : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),

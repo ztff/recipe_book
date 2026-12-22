@@ -30,7 +30,20 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
     this.focusIndicatorColor,
     this.positionSpring = const M3ESpring(stiffness: 380, damping: 0.55),
     this.sizeSpring = const M3ESpring(stiffness: 380, damping: 0.7),
+    this.selectedTrackColor,
+    this.unselectedTrackColor,
   });
+
+  /// 本仓库补丁（1.9.132 · 纯黑巡检）：开启态轨道色覆写。null 走默认逻辑
+  /// （深色 primaryContainer / 浅色 onSurfaceVariant）。纯黑纸下
+  /// primaryContainer（#2A2320）与关闭态 surfaceContainerHighest（#2B251E）
+  /// 几乎同色，开关是开是关只能靠滑块认；由 theme.dart 在纯黑主题里传一档
+  /// 明显更亮的暖褐，其余纸面保持原值。
+  final Color? selectedTrackColor;
+
+  /// 关闭态轨道色覆写。null 走默认 surfaceContainerHighest（纯黑下 #2B251E，
+  /// 压在卡片 #17140F 上偏暗，同样由 theme.dart 在纯黑主题里抬一档）。
+  final Color? unselectedTrackColor;
 
   /// defaults.
 
@@ -155,11 +168,25 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
         disabledTrackOpacity,
       );
     }
+    // 1.9.132：主题给了覆写就先用覆写（纯黑纸下开/关两档默认值几乎同色）。
+    final override = value ? selectedTrackColor : unselectedTrackColor;
+    if (override != null) return override;
     // 本仓库补丁（1.9.124，批二 U06）：打开态轨道由 primary 换成 primaryContainer。
     // 识别规则页一屏 9 个、烹饪模式页 4 个开关，primary 那档浅桃一屏 13 块饱和色，
     // 读起来像满屏警示。primaryContainer 是同一色相的深一档，开关仍然读得出"开着"，
     // 但不再抢眼睛。上面 disabled 分支和下面 thumbColor 跟着一起改，三处是一套。
-    return value ? scheme.primaryContainer : scheme.surfaceContainerHighest;
+    //
+    // 本仓库补丁（1.9.127，浅色巡检 §18.2）：浅色下 `primaryContainer` **不是**
+    // 深一档，它是墨 `ink`（#241A13，见 theme.dart 的 selectedContainer）——
+    // 那是给底栏指示器、筛选胶囊、分段控件、选中行用的"我选了它"实底，一屏最多
+    // 三五块。开关接上它以后，识别规则页一屏 9 个近纯黑胶囊，对纸面 15:1，
+    // 比深色下的同一档（#453930，2.3:1）重了一个量级，两套主题的"开"读成了
+    // 两种强度。浅色下改用 `onSurfaceVariant`（#7A6A5C），对比降到约 4.8:1：
+    // 仍是"明显的实心轨 + 亮滑块"，但不再当路标。深色维持原值。
+    final onTrack = scheme.brightness == Brightness.light
+        ? scheme.onSurfaceVariant
+        : scheme.primaryContainer;
+    return value ? onTrack : scheme.surfaceContainerHighest;
   }
 
   /// thumbColor.
@@ -186,6 +213,13 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
     if (hovered || focused || pressed) {
       // 轨道已经是 primaryContainer，交互态的滑块要"点亮"才有反馈，
       // 所以这两档与静止态互换（本仓库补丁 1.9.124，见 trackColor 那段注释）。
+      //
+      // 1.9.127：浅色下轨道换成了中褐 `onSurfaceVariant`，`primary` 那支焦糖
+      // 压在它上面只有 1.2:1，按下去滑块等于消失。浅色改走 `onSurface`——
+      // 静止态是米白点、按下变墨点，深浅反转，一按就看得见；仍不引入第三种色相。
+      if (value && scheme.brightness == Brightness.light) {
+        return scheme.onSurface;
+      }
       return value ? scheme.primary : scheme.onSurfaceVariant;
     }
     return value ? scheme.onPrimaryContainer : scheme.outline;
@@ -252,6 +286,8 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
     bool clearFocusIndicatorColor = false,
     M3ESpring? positionSpring,
     M3ESpring? sizeSpring,
+    Color? selectedTrackColor,
+    Color? unselectedTrackColor,
   }) {
     return M3ESwitchTheme(
       trackWidth: trackWidth ?? this.trackWidth,
@@ -285,6 +321,8 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
           : (focusIndicatorColor ?? this.focusIndicatorColor),
       positionSpring: positionSpring ?? this.positionSpring,
       sizeSpring: sizeSpring ?? this.sizeSpring,
+      selectedTrackColor: selectedTrackColor ?? this.selectedTrackColor,
+      unselectedTrackColor: unselectedTrackColor ?? this.unselectedTrackColor,
     );
   }
 
@@ -382,6 +420,16 @@ class M3ESwitchTheme extends M3EThemeExtension<M3ESwitchTheme> {
       ),
       positionSpring: t < 0.5 ? positionSpring : other.positionSpring,
       sizeSpring: t < 0.5 ? sizeSpring : other.sizeSpring,
+      selectedTrackColor: Color.lerp(
+        selectedTrackColor,
+        other.selectedTrackColor,
+        t,
+      ),
+      unselectedTrackColor: Color.lerp(
+        unselectedTrackColor,
+        other.unselectedTrackColor,
+        t,
+      ),
     );
   }
 

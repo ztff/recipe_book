@@ -15,11 +15,14 @@ import '../../core/paths.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../core/pick_image.dart';
 import '../../core/servings_scale.dart';
+import '../../core/recipe_type.dart';
+import '../../core/keep_awake.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
 import '../../data/image_store.dart';
 import '../cook/cook_mode_page.dart';
+import '../cook/rate_dialog.dart';
 import '../shopping/shopping_actions.dart';
 import 'cover_pick.dart';
 import 'recipe_edit_page.dart';
@@ -32,9 +35,17 @@ import '../../widgets/app_dialogs.dart';
 import '../../widgets/app_floating_action_bar.dart';
 import '../../widgets/app_feedback.dart';
 import '../../widgets/app_bars.dart';
+import '../../widgets/app_selects.dart';
 import '../../widgets/dish_glyph.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/staggered_enter.dart';
+
+/// 详情页顶栏「更多」菜单的两条动作（1.9.127）。
+///
+/// 分享和删除原来各占一颗顶栏圆钮，把标题挤到只剩五个字；
+/// 收进菜单后这两个动作的选中值用字符串常量，调用点和测试都引这里。
+const String kDetailActionShare = 'share';
+const String kDetailActionDelete = 'delete';
 
 class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({super.key, required this.recipeId});
@@ -45,7 +56,8 @@ class RecipeDetailPage extends StatefulWidget {
   State<RecipeDetailPage> createState() => _RecipeDetailPageState();
 }
 
-class _RecipeDetailPageState extends State<RecipeDetailPage> {
+class _RecipeDetailPageState extends State<RecipeDetailPage>
+    with WidgetsBindingObserver {
   RecipeDetail? _detail;
 
   /// 份量缩放。null 表示按菜谱原始份量显示；退出页面就丢，
@@ -72,6 +84,33 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   /// 实测能把整个页面拖死。listener 只在真正滚动时同步。
   final ScrollController _sc = ScrollController();
 
+  /// 做饭时左滑步骤打的勾（1.9.133 起点按，1.9.137 改左滑）。只在本次停留有效，不落库；
+  /// 从编辑页回来重新加载时清空（步骤可能被改过 / 换过顺序）。
+  final Set<int> _doneSteps = <int>{};
+
+  void _toggleStep(int i) {
+    setState(() {
+      if (!_doneSteps.remove(i)) _doneSteps.add(i);
+    });
+  }
+
+  /// 详情页结算（1.9.134）：在详情页把步骤逐个打勾做完后，点「做完了」，
+  /// 复用做菜页的评分框记一笔，跟「开始烹饪 → 做完了」走同一个 markCooked。
+  Future<void> _settle() async {
+    final d = _detail;
+    if (d == null) return;
+    final result = await showCookRateDialog(context);
+    if (!mounted || result == null) return;
+    appDb.markCooked(d.recipe.id, result.rating, result.note);
+    appSnack(
+      result.rating == null
+          ? '已记下这次做菜'
+          : '已记下这次做菜 · ' + result.rating.toString() + ' 星',
+      context: context,
+    );
+    _reload();
+  }
+
   void _onScroll() {
     final next = _sc.hasClients ? _sc.offset : 0.0;
     if (next != _scroll.value) _scroll.value = next;
@@ -80,12 +119,29 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sc.addListener(_onScroll);
+    // 1.9.133：这一页就是用户平时做饭对着看的页面，停留期间屏幕也要常亮。
+    _syncAwake();
+    appSettings.addListener(_syncAwake);
     _reload();
   }
 
+  void _syncAwake() {
+    KeepAwake.hold(this, on: appSettings.value.keepAwake);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) KeepAwake.reapply();
+  }
+
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    appSettings.removeListener(_syncAwake);
+    KeepAwake.release(this);
     _sc.dispose();
     _scroll.dispose();
     super.dispose();
@@ -103,6 +159,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     setState(() {
       _detail = appDb.detail(widget.recipeId);
       _servingsOverride = null;
+      _doneSteps.clear();
     });
   }
 
@@ -181,6 +238,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     final r = d.recipe;
     final scheme = Theme.of(context).colorScheme;
     final hasImage = hasCoverImage(r.imagePath);
+    // 1.9.134：全部步骤都打过勾 → 步骤列表末尾出现结算入口。
+    final allDone = d.steps.isNotEmpty && _doneSteps.length == d.steps.length;
     // 底栏（加清单 / 开始烹饪）内容高 52 + 上下 8/12，提示条要让开这 72。
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _lightStatusIcons
@@ -250,10 +309,12 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               SliverPadding(
                 // 底部让位跟着底栏形态走：浮起来时给它一倍胶囊高，
                 // 贴底时原来的 24 就够。
+                // 1.9.127 A3 批二：页边距 16 → AppSpace.page（1.8.7 定的口径，
+                // 这一页当时没回填，进详情页内容会整体往左挪 4dp）。
                 padding: EdgeInsets.fromLTRB(
-                  16,
+                  AppSpace.page,
                   8,
-                  16,
+                  AppSpace.page,
                   24 +
                       (floatingActionBarOf(context)
                           ? AppFloatingActionBar.clearanceOf(context)
@@ -273,9 +334,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                               Expanded(
                                 child: Text(
                                   r.name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall,
+                                  // 1.9.133：原来走 headlineSmall（24 / 32 / w400），
+                                  // 和编辑页菜名框（20 / 1.3 / w600）不是一档。
+                                  style: RecipeType.name.copyWith(
+                                    color: scheme.onSurface,
+                                  ),
                                 ),
                               ),
                             ],
@@ -305,13 +368,16 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                       ),
                     ),
                     if (r.description != null && r.description!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpace.pair),
                       StaggeredEnter(
                         index: 1,
                         child: Text(
                           r.description!,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          // 1.9.132（A）：从 bodyMedium（14/20/0.25）提到 15 / 1.55 / 字距 0，
+                          // 与编辑页「一句话说明」输入框同一档。
+                          style: RecipeType.prose.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
@@ -336,7 +402,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                                   .onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppSpace.md),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -359,12 +425,12 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                       ),
                     ),
                     if (r.tags.isNotEmpty) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpace.md),
                       StaggeredEnter(
                         index: 3,
                         child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
+                          spacing: AppSpace.pair,
+                          runSpacing: AppSpace.pair,
                           children: [
                             for (final t in r.tags)
                               AppAssistChip(label: Text(t)),
@@ -372,7 +438,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.section),
                     detailSectionTitle(
                       context,
                       '食材',
@@ -391,14 +457,83 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     ...ingredientGroups(context, d, _shownServings),
                     // 1.8.90：模块之间统一 32（= 卡片间距 12 的近似两倍）。
                     // 之前各段都是 20，用料和步骤看起来像同一块内容。
-                    const SizedBox(height: 32),
-                    detailSectionTitle(context, '步骤'),
-                    const SizedBox(height: 14),
-                    ...stepTiles(context, d),
+                    const SizedBox(height: AppSpace.section),
+                    detailSectionTitle(
+                      context,
+                      '步骤',
+                      // 1.9.133：没打勾时提示可以打勾，打了勾改显进度。
+                      // 1.9.137：打勾手势从点按改成整行左滑。
+                      hint: _doneSteps.isEmpty
+                          ? '左滑步骤可打勾'
+                          : _doneSteps.length.toString() +
+                                '/' +
+                                d.steps.length.toString(),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    ...stepTiles(
+                      context,
+                      d,
+                      done: _doneSteps,
+                      onToggle: _toggleStep,
+                    ),
+                    if (allDone) ...[
+                      const SizedBox(height: AppSpace.md),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(AppRadius.field),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle,
+                                  size: 18,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    d.steps.length.toString() + ' 步都做完了',
+                                    style: RecipeType.prose.copyWith(
+                                      color: scheme.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '记下这一次，可以顺手打个分；跳过也会记上次数。',
+                              style: TextStyle(
+                                fontSize: AppType.label,
+                                height: 1.4,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: AppFilledButton.icon(
+                                onPressed: _settle,
+                                icon: const Icon(Icons.check),
+                                label: const Text('做完了 · 记下这次'),
+                                height: 48,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (r.tips != null && r.tips!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpace.section),
                       detailSectionTitle(context, '小贴士'),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpace.md),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
@@ -406,22 +541,20 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                           // 贴士是一段"旁白"，用比纸再浅一档的底把它压成引文块，
                           // 不用描边——描边一多整页就像表单。
                           color: scheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppRadius.field),
                         ),
                         child: Text(
                           r.tips!.trim(),
-                          style: TextStyle(
-                            fontSize: AppType.body,
-                            height: AppType.bodyHeight,
+                          style: RecipeType.prose.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
                     ],
                     if (d.logs.isNotEmpty) ...[
-                      const SizedBox(height: 32),
+                      const SizedBox(height: AppSpace.section),
                       detailSectionTitle(context, '做过的记录'),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpace.md),
                       for (final log in d.logs.take(5))
                         cookLogTile(context, log),
                     ],
@@ -450,7 +583,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
           label: const Text('加清单'),
           height: 52,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpace.pair),
         Expanded(
           child: AppFilledButton.icon(
             onPressed: d.steps.isEmpty
@@ -472,11 +605,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     );
     if (!floatingActionBarOf(context)) {
       return SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        minimum: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 12),
         child: row,
       );
     }
-    return AppFloatingActionBar(insetX: 16, child: row);
+    return AppFloatingActionBar(child: row);
   }
 }
 
@@ -635,11 +768,11 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     onLightBarChanged?.call(imagePath != null && !coverIsShot && t < 0.78);
     // 展开时（t=0）压在图上，用白字；收起后回到正常的前景色。
     // 色卡态压的是淡色，起点直接就是墨色，不跟着 t 走。
-    final Color baseTitle = coverIsShot ? onSurface : const Color(0xFFFFFFFF);
+    // 1.9.127：顶栏标题改成"滚出去才补"，公式里已不再需要 titleColor；
+    // baseTitle 保留给 `_scrimmed` 之外的可读性判断（见下方 baseIcon 的同款处理）。
     final Color baseIcon = coverIsShot
         ? onSurfaceVariant
         : const Color(0xFFFFFFFF);
-    final Color titleColor = Color.lerp(baseTitle, onSurface, t)!;
     final Color iconColor = Color.lerp(baseIcon, onSurfaceVariant, t)!;
     return Stack(
       fit: StackFit.expand,
@@ -833,7 +966,7 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                           size: 16,
                           color: onSurfaceVariant,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.pair),
                         Text(
                           '换一张封面',
                           style: TextStyle(
@@ -869,46 +1002,39 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  // 1.9.126：色卡态也走"滚出去再补名字"，和无图那套同一处。
-                  // 只有照片态才常显——那时候顶栏标题是压在图上的一部分版式；
-                  // 色卡是一块平色，首屏正下方就是同一句话的大标题，两行隔着
-                  // 8dp 各写一遍名字，读起来像页面在自我介绍两次。
-                  child: imagePath == null || coverIsShot
-                      ? ValueListenableBuilder<double>(
-                          valueListenable: scroll,
-                          builder: (_, offset, _) {
-                            // 正文大标题从 minExtent + 8 开始，一屏字号下大约
-                            // 47dp 高：滚到 96 左右它已经出去，这时顶栏补上名字。
-                            final a = ((offset - 96) / 24).clamp(0.0, 1.0);
-                            if (a <= 0) return const SizedBox.shrink();
-                            return Opacity(
-                              opacity: a,
-                              child: Text(
-                                title,
-                                key: const ValueKey('detail-bar-title'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: appTypeEmphasized(M3ETypeRole.titleLarge)
-                                    .copyWith(color: onSurface),
-                              ),
-                            );
-                          },
-                        )
-                      : Text(
+                  // 1.9.127：三态统一走"正文标题滚出去再补名字"，照片态不再常显。
+                  //
+                  // 1.9.60 定的是"白字标题压在图上，算这张页面的标识，两条都留"。
+                  // 那时标题还读得完整。1.9.127 复核 135% 实拍发现前提没了：
+                  // 顶栏右侧还并着分享/编辑/删除三颗圆钮，标题只剩约五个字的
+                  // 位置，「回锅肉美味做法」被切成「回锅肉美味…」——第二遍是
+                  // 个残句，不是标识；而它正下方 8dp 就是同一个名字的大标题。
+                  // 所以照片态和另外两态并成一条规则：一屏只留一处名字。
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: scroll,
+                    builder: (_, offset, _) {
+                      // 正文大标题顶边在内容坐标 maxExtent + 8，幻灯片式地往上走；
+                      // 滚到它整体越过顶栏（minExtent）之后再补名字，才不会和
+                      // 屏幕中部的那个大标题同时在场。
+                      //   无图：maxExtent == minExtent，96 是 1.9.60 的实测定值；
+                      //   有图/色卡：头图占掉 cover 那么高，阈值跟着下移 cover。
+                      final double fadeStart =
+                          96 + (imagePath == null ? 0 : cover);
+                      final a = ((offset - fadeStart) / 24).clamp(0.0, 1.0);
+                      if (a <= 0) return const SizedBox.shrink();
+                      return Opacity(
+                        opacity: a,
+                        child: Text(
                           title,
+                          key: const ValueKey('detail-bar-title'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: appTypeEmphasized(M3ETypeRole.titleLarge)
-                              .copyWith(color: titleColor),
+                              .copyWith(color: onSurface),
                         ),
-                ),
-                _scrimmed(
-                  AppIconButton(
-                    icon: Icon(Icons.share_outlined, color: iconColor),
-                    tooltip: '发给附近设备',
-                    onPressed: onShare,
+                      );
+                    },
                   ),
-                  t,
                 ),
                 _scrimmed(
                   AppIconButton(
@@ -918,11 +1044,29 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                   ),
                   t,
                 ),
+                // 1.9.127：分享和删除并进这一颗。
+                //
+                // 原来顶栏并着三颗圆钮（分享 / 编辑 / 删除），411dp 宽的屏被吃掉
+                // 约 175dp，标题只剩五个字的位置——「回锅肉美味做法」滚上来之后
+                // 仍然是一句残句（1.9.127 实拍 b3-bottom.png）。
+                // 三个动作里只有「编辑」是常走的，分享和删除都是低频；
+                // 收成一颗「更多」之后标题回到约 231dp，七个字放得下。
+                // 代价是这两个动作从一步变两步，是这一处唯一的取舍。
                 _scrimmed(
-                  AppIconButton(
-                    icon: Icon(Icons.delete_outline, color: iconColor),
-                    tooltip: '删除',
-                    onPressed: onDelete,
+                  AppMenuButton<String>(
+                    icon: Icon(Icons.more_vert, color: iconColor),
+                    tooltip: '更多',
+                    items: const [
+                      (kDetailActionShare, '发给附近设备'),
+                      (kDetailActionDelete, '删除这道菜'),
+                    ],
+                    onSelected: (v) {
+                      if (v == kDetailActionShare) {
+                        onShare();
+                      } else if (v == kDetailActionDelete) {
+                        onDelete();
+                      }
+                    },
                   ),
                   t,
                 ),

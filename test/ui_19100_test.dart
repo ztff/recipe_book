@@ -11,6 +11,7 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:recipe_book/core/theme.dart';
@@ -133,7 +134,7 @@ void main() {
       expect(find.byType(RecipeEditPage), findsOneWidget);
     });
 
-    testWidgets('三个图标的热区互不重叠', (tester) async {
+    testWidgets('顶栏只剩编辑和更多，两颗的热区不重叠', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
@@ -145,16 +146,76 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final share = tester.getRect(find.byIcon(Icons.share_outlined));
+      // 1.9.127：分享和删除收进「更多」，顶栏原来的三颗并排变成两颗。
+      // 这一改是为了把标题的宽度还回来——三个圆钮占掉 175dp，
+      // 411dp 的屏只剩五个字，「回锅肉美味做法」滚上来照样是残句。
+      expect(find.byIcon(Icons.share_outlined), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+
       final edit = tester.getRect(find.byIcon(Icons.edit_outlined));
-      final del = tester.getRect(find.byIcon(Icons.delete_outline));
+      final more = tester.getRect(find.byIcon(Icons.more_vert));
 
       // 图标 24dp + 每颗按钮 48dp 热区：相邻图标中心应至少隔 48dp。
       const minGap = 48.0;
-      expect(edit.center.dx - share.center.dx, greaterThanOrEqualTo(minGap),
-          reason: '分享 → 编辑');
-      expect(del.center.dx - edit.center.dx, greaterThanOrEqualTo(minGap),
-          reason: '编辑 → 删除');
+      expect(more.center.dx - edit.center.dx, greaterThanOrEqualTo(minGap),
+          reason: '编辑 → 更多');
+    });
+
+    testWidgets('「更多」菜单里能找到分享和删除', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          home: RecipeDetailPage(recipeId: id),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+
+      expect(find.text('发给附近设备'), findsOneWidget);
+      expect(find.text('删除这道菜'), findsOneWidget);
+    });
+
+    testWidgets('滚动后补上来的名字不再被切掉后半截', (tester) async {
+      // 这条是 1.9.127 收动作的目的本身：411dp 的屏上，三颗钮的时候
+      // 标题只剩约 175dp，「回锅肉美味做法」滚上来是「回锅肉美味…」；
+      // 收成两颗后约 231dp，七个字放得下。
+      final longId = db.saveRecipe(
+        RecipeDraft(
+          name: '回锅肉美味做法',
+          servings: 2,
+          ingredients: [DraftIngredient(name: '五花肉', qty: 300, unit: '克')],
+          steps: [for (var i = 1; i <= 12; i++) DraftStep(text: '第 $i 步')],
+        ),
+        'huiguorou',
+      );
+
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: RecipeDetailPage(recipeId: longId),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+      await tester.pumpAndSettle();
+
+      final bar = find.byKey(const ValueKey('detail-bar-title'));
+      expect(bar, findsOneWidget);
+      final para = tester.renderObject<RenderParagraph>(bar);
+      expect(
+        para.didExceedMaxLines,
+        isFalse,
+        reason: '顶栏标题还带着省略号，说明宽度仍然不够放七个字',
+      );
     });
   });
 }

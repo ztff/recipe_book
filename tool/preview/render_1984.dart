@@ -1,8 +1,8 @@
 // 离屏渲染 1.9.84 首页，用来在没有模拟器 / 出包被网络卡住时先看版面。
 //
 // 跑法（深浅各一次）：
-//   $env:PREVIEW_THEME='dark';  $env:PREVIEW_OUT='D:\...\暗色.png'
-//   $env:PREVIEW_THEME='light'; $env:PREVIEW_OUT='D:\...\浅色.png'
+//   $env:PREVIEW_THEME='dark';  $env:PREVIEW_OUT='preview-output\暗色.png'
+//   $env:PREVIEW_THEME='light'; $env:PREVIEW_OUT='preview-output\浅色.png'
 //   flutter test tool\preview\render_1984.dart
 //
 // 说明：这里用的是真 widget 树（真主题、真分流、真排版），只是字体来自系统
@@ -23,14 +23,14 @@ import 'package:recipe_book/features/recipes/recipe_list_page.dart';
 import 'package:recipe_book/main.dart' as app;
 import 'package:recipe_book/platform/material_bridge.dart';
 
-const _coverSrc = r'D:\toolchains\preview';
+const _coverSrc = r'toolchains/preview';
 
 void main() {
   testWidgets('render home 1.9.84', (tester) async {
     final env = Platform.environment;
     final light = env['PREVIEW_THEME'] == 'light';
     final outPath = env['PREVIEW_OUT'] ??
-        r'D:\Documents\DoubaoWork\sp\我的食谱-1.9.84-首页离屏.png';
+        r'preview-output/我的食谱-1.9.84-首页离屏.png';
 
     // 字体：把系统的微软雅黑挂到 Roboto 这个族上，测试环境默认是 Ahem（方块字）。
     final ttc = File(r'C:\Windows\Fonts\msyh.ttc').readAsBytesSync();

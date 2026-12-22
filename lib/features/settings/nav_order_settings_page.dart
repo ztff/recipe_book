@@ -1,11 +1,14 @@
 import '../../platform/material_bridge.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/design_tokens.dart';
 import '../../core/nav_pages.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
+
 import 'package:material_3_expressive/material_3_expressive.dart';
+
 import '../../widgets/app_bars.dart';
 
 /// 设置 → 底部导航栏：用上下箭头调四个 tab 的先后。
@@ -29,7 +32,9 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
       final p = _order.removeAt(i);
       _order.insert(j, p);
     });
-    updateSettings(appSettings.value.copyWith(navOrder: List<NavPage>.of(_order)));
+    updateSettings(
+      appSettings.value.copyWith(navOrder: List<NavPage>.of(_order)),
+    );
   }
 
   void _reset() {
@@ -46,7 +51,7 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
     return Scaffold(
       appBar: appTopBar(context, title: '底部导航栏'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 32),
         children: [
           const AppIntro('调整底部四个入口的先后。手机上从左到右，宽屏从上到下。'),
           AppCard(
@@ -71,8 +76,9 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
                         ),
                         AppIconButton(
                           tooltip: '下移',
-                          onPressed:
-                              i == _order.length - 1 ? null : () => _move(i, 1),
+                          onPressed: i == _order.length - 1
+                              ? null
+                              : () => _move(i, 1),
                           icon: const Icon(Icons.arrow_downward),
                         ),
                       ],
@@ -85,15 +91,23 @@ class _NavOrderSettingsPageState extends State<NavOrderSettingsPage> {
           const SizedBox(height: 16),
           AppOutlinedButton.icon(
             onPressed: atDefault ? null : _reset,
-            icon: const Icon(Icons.restore),
-            // 顺序照 kDefaultNavOrder 拼，将来默认顺序变了这里不会说错话
+            // 1.9.127（浅色巡检 §18.3）：C4 立的是"禁用态必须当行说明是谁按住的"。
+            // 这颗以前在默认顺序时只是变灰，一个字不说，看起来像坏了。
+            // 灰态下不再叫"恢复"——那是个已经无事可做的动作名——直接陈述状态，
+            // 文案本身就说明了原因；图标同时从"还原"换成"打勾"。
+            icon: Icon(atDefault ? Icons.check : Icons.restore),
+            // 灰态不再列出顺序：上面四行就是顺序，这里只要说清"为什么点不动"。
+            // 带上"（菜谱 · 选菜 · 统计 · 设置）"会多出一行字，135% 下直接被截成省略号
+            // ——比原来不解释还显坏。恢复态仍然列出来，因为那时它是在说"将变成什么样"。
             label: Text(
-              '恢复默认顺序（' +
-                  kDefaultNavOrder.map(navPageLabel).join(' · ') +
-                  '）',
+              atDefault
+                  ? '已经是默认顺序'
+                  : '恢复默认顺序（' +
+                        kDefaultNavOrder.map(navPageLabel).join(' · ') +
+                        '）',
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.md),
           const AppNote('改完立刻生效：当前停在哪一页不会变，不会被顺序带着跳走。'),
         ],
       ),

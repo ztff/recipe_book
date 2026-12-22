@@ -1,8 +1,8 @@
 # 只解析、不跑机：把 ocr-stress.ps1 存下来的检查配图页语义树重新算一遍。
 # 改度量口径时用它复算，不必再花一个多小时重跑模拟器。
-#   pwsh -NoProfile -File .\ocr-stress-analyze.ps1 -Dir D:\toolchains\ocr-stress\run
+#   pwsh -NoProfile -File .\ocr-stress-analyze.ps1 -Dir toolchains/ocr-stress\run
 param(
-  [string]$Dir = 'D:\toolchains\ocr-stress\run'
+  [string]$Dir = 'toolchains/ocr-stress\run'
 )
 
 $ErrorActionPreference = 'Stop'

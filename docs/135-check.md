@@ -18,7 +18,11 @@
 2. App 已设成**浅色 + 字号 135%**（`设置 → 外观与列表`）。脚本读不到应用内设置，
    这两项要自己确认；同一台模拟器装过一次就会保留。深色那档另跑一次（`-Seed`
    只管主题色，不碰浅色/深色）。
-3. `adb` 在默认路径 `D:\toolchains\android-sdk\platform-tools\adb.exe`
+   **1.9.127 起明暗也能交给脚本**：加 `-Theme light`（或 `dark`）会在开拍前自己进
+   外观页点「浅色 / 深色」，默认输出目录自动带 `-light` 后缀，和深色那轮不互相覆盖。
+   只在 `-Stage 0 / 1` 生效——其余段直接跳子页，给了参数也会 Warning 提示。
+   （在此之前每一轮浅色都要人工点一下，所以 1.9.119 之后连续两轮只有深色图。）
+3. `adb` 在默认路径 `<ANDROID_HOME>\platform-tools\adb.exe`
    （换路径用 `-Adb` 指定）
 4. **主题色要固定成手选的一支**（1.9.126 起补）。动态取色开着时，强调色跟着
    模拟器壁纸变——这批巡检里「继续加菜」「获取更新」被读成"暖纸里唯一的冷色"，
@@ -33,16 +37,19 @@
 
 ```powershell
 # 全量：先 seed 主题，再一口气拍十九页
-pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1 -Seed
+pwsh -NoProfile -File tool\sweep-135.ps1 -Seed
 
-# 分段：-Seed 只在 Stage 0 / 1 开头执行，所以先跑一次第 1 段
-pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1 -Stage 1 -Seed
+# 浅色：同一套页，输出目录自动变成 <时间>-light
+pwsh -NoProfile -File tool\sweep-135.ps1 -Seed -Theme light
+
+# 分段：-Seed / -Theme 只在 Stage 0 / 1 开头执行，所以先跑一次第 1 段
+pwsh -NoProfile -File tool\sweep-135.ps1 -Stage 1 -Seed
 ```
 
 输出：
 
-- 单页截图：`D:\toolchains\sweep135\<时间>\00-首页.png` 等
-- 总览图：`D:\toolchains\sweep135\<时间>\总览.png`
+- 单页截图：`sweep135/<时间>\00-首页.png` 等
+- 总览图：`sweep135/<时间>\总览.png`
 
 ## 九个页面各看什么
 
@@ -60,6 +67,7 @@ pwsh -NoProfile -File D:\Documents\DoubaoWork\sp\recipe_book\tool\sweep-135.ps1 
 | 09 | 关于 | 其他组「关于」 | 版本号对不对；两段说明和两条路径完整 |
 | 10 | 详情 | 菜谱 tab 点「葱油拌面」 | 菜名只出现一次；食材分组与份量加减可辨认 |
 | 10b | 烹饪步骤 | 详情底栏「开始烹饪」 | 全屏一张纸：右上「x/xx」不挤；28 号大字正文折行后仍完整；底下两颗胶囊整颗在屏内 |
+| 10c | 烹饪食材面板 | 10b 页右上「看食材」 | 名称与用量两端对齐到卡边；135% 下每行不折；最后一条要能看见（1.9.127 起抽屉按内容展开，8 条一屏放下，末行离手势条约 45dp） |
 | 11 | 编辑菜谱 | 详情右上「编辑」 | 类型判定说明（`AppNote`）完整；分段控件文字不挤 |
 | 12 | 选菜 | 底栏「选菜」 | 行首标签「按 / 排序」看得见；胶囊选中不刺眼 |
 | 13 | 采购清单 | 12 页顶部「清单 x / y」 | 组计数「主料 2/4」与组名同灰；已勾行的名字与份量同一个灰、靠删除线表意（不是淡到看不见） |
@@ -143,10 +151,12 @@ force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉
 
 ### 1.9.83 起：分段跑，且图库要先清干净
 
-- `-Stage 1..5`：1 = 00–08 设置九页；2 = 10 详情、11 编辑；3 = 12 选菜、12b 弹层、
-  13 清单、14 统计；4 = 15 裁切、16 检查配图；5 = 09 关于（单独一段，拍完不返回）。
+- `-Stage 1..5`：1 = 00–08 设置九页；2 = 10 详情、10b 烹饪、10c 烹饪食材面板、11 编辑；
+  3 = 12 选菜、12b 弹层、13 清单、14 统计；4 = 15 裁切、16 检查配图；
+  5 = 09 关于（单独一段，拍完不返回）。
   每段都保证从首页开始（App 没在跑就拉起，在跑就 `keyevent 4` 退到首页，最多三次），
-  **不做 force-stop**。总览以目录里的文件为准、按文件名排序，18 张齐了才拼
+  **不做 force-stop**。总览以目录里的文件为准、按文件名排序，
+  `$CapOf` 里每一页都在才拼（现 20 页；加页只需在 `$CapOf` 加一行，页数自动跟）
 - `10-详情` 必须进**有封面**的菜（葱油拌面）：进没有封面的菜时，封面上的进光、暗角、
   顶部压暗、底部渐隐四层全都不画，这页等于没验
 - 图库卫生：photopicker 只给「Photo taken on …」这种时间戳，脚本按格子 y/x 序取第 N 张。
@@ -154,8 +164,73 @@ force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉
   那张。跑之前先清空：
   `adb shell content delete --uri content://media/external/images/media --where "1=1"`，
   再让脚本自己推两张夹具，顺序才稳定（竖版菜谱图后推 → 第 1 格；16:9 封面 → 第 2 格）
+- **手拍取证别写 `/sdcard/` 根目录**：`adb shell screencap -p /sdcard/x.png` 会进相册，
+  下一次 Stage 4 取格子就错位（1.9.127 第十批踩过：浅色缺 15、深色缺 15 与 16；
+  清掉三张并重推夹具才恢复，而重推的时间戳比上一轮新，15-裁切页的源图也就换了）。
+  要么写 `/sdcard/Download/`，要么直接 `adb exec-out screencap -p > 本机文件`
 - `Get-UiXml` 不认 `uiautomator dump` 的退出码：这台模拟上它成功也返回 1，只看 xml 里
   有没有 `<hierarchy>`
+
+### 1.9.127 起：抽屉会自己报"贴没贴底"
+
+10c 那两行料之所以丢了两轮巡检才发现，是因为**截图上"只有那么多"和"裁掉了"长得一样**：
+拍出来 8 条看着就是 8 条，谁也不会想到原本应该有 8 条。所以脚本现在拍完两处抽屉各量一次：
+
+| 位置 | 断言名 | 怎么打开 | 正常表现（135%） |
+| --- | --- | --- | --- |
+| `-Stage 2` 10c | `10c-烹饪食材面板` | 烹饪页「看食材」 | 末项「料酒」2222 / 178px |
+| `-Stage 2` 详情 | `lan-share` | 「更多」→「发给附近设备」 | 末项「去打开接收」2148 / 252px |
+| `-Stage 2` 编辑 | `cover-actions` | 点封面块（换一张成品图 / 补一张封面） | 末项「移除图片」2274 / 126px |
+| `-Stage 2` 编辑 | `choice-sheet` | 滚到用料区点「用料分组」 | 末项「确定」2201 / 199px |
+| `-Stage 3` 首页 | `card-actions` | 长按第一张通栏卡 | 末项「加到采购清单」2274 / 126px |
+| `-Stage 3` 首页 | `tag-sheet` | 「按标签筛选」 | 末项「#硬菜」2222 / 178px |
+| `-Stage 3` 选菜 | `12b-今天吃什么` | 「今天吃什么」 | 末项「就这些」2243 / 157px |
+
+判据：页面上有「拖动把手」才检查（不是抽屉态就跳过并说一声）；把手之下取 bottom 最大的
+desc 节点；落到**屏高 − 60px** 以内就打 `[裁切告警]`，并在收尾汇总——缺页提前 return 时也会打。
+不中断巡检，一页裁切不该让整轮白跑。
+
+后五处走 `Assert-SheetBy -Name -Open -BackTo`：一个壳子管「打开 → 量末项 → 关掉 → 确认
+回到原页」。打开失败只打印跳过并记进 `$skippedSheets`，收尾会写「抽屉没测到 N 处」——
+**跳过不等于通过**，别把它当绿灯。
+
+- 阈值 `-ClipMargin 60` 可调。调大就是**反向验证**：`-ClipMargin 300` 跑 Stage 3，
+  12b 的 2243 会被判成告警（实测通过），证明这条链真会响
+- 屏高不写死：从全屏遮罩节点（0,0 起、最靠下）反推，换机型不用改
+- 为什么不用「差多少像素」做判据：M3E 抽屉浅深两色、不同内容的底部留白本来就不同
+  （118–260px），只有"贴到屏底"这一个信号是稳定的
+
+### 1.9.127 起：掉线了脚本自己爬起来（A8 第十二批）
+
+这台 swiftshader 模拟器跑十几张截图就会整个 qemu 消失，`adb` 会给出三种不同的话：
+
+| 报错 | 含义 |
+| --- | --- |
+| `no devices/emulators found` | qemu 进程已经没了 |
+| `device offline` | 进程在，连接断了 |
+| `error: closed` | 命令发出去了，连接从中途被掐 |
+
+以前这三种都只能停下手动重启 AVD、再补那一段。现在任一命中就走恢复流程：
+
+1. 按命令行杀掉**这个 AVD** 的 `emulator.exe` / `qemu-system-x86_64.exe`
+   （不能只发 `adb emu kill`：它异步返回，之后十几秒 `devices` 里还挂着，
+   这段窗口里 `am start` 和截图都会"成功在正在关机的机器上"，下一条命令就 `error: closed`）
+2. `adb kill-server` → `start-server`，等 `emulator-5554` 真的从列表消失（最多 25 秒）
+3. `-no-snapshot` 冷启动（崩溃后的快照可能已经坏了，加载它反而起不来）
+4. 等 `get-state = device` **且** `boot_completed = 1` 两个都成立（最多 300 秒）
+5. `am start` 拉起 App，随后由重跑的段自己 `Start-App` 退到首页
+
+五段各自被 `Invoke-Stage` 包住：重启后整段重跑，最多 4 次；收尾打印
+「模拟器自动重启 N 次」。**注意重跑不是增量**——该段已经拍过的页会重新拍一遍，
+所以基线目录里不会出现半新半旧的同页。
+
+两次演练（第十二批实测）：
+
+| 场景 | 结果 |
+| --- | --- |
+| 起跑时就没有设备 | 自动开机 → 跑完 5 页 + 3 处抽屉断言 |
+| 跑到一半 `adb emu kill` | 重启两次（第二次清掉了残留 `emulator.exe` 进程）→ 第 3 次重跑完整跑完 |
+
 ### 1.9.93 起：第 16 页要看的第三件事——封面缩略图是不是一块纯色
 
 `16-检查配图` 除了「有没有…」「三处说明是不是同一个灰」，现在还要看**封面卡里的
@@ -175,11 +250,11 @@ force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉
 说明它跟主动作抢了重量。**封面卡同理（1.9.95 起）**：封面被清空后也该是两颗，且它
 补的是 16:9 裁切那份（`pickAndCropCover`），不是整张照片。这一页的「补一张」不进
 脚本——它要开系统相册选一张新图，拍出来和正常态一样，值不值那 30 秒另说；真要验就
-手工走一遍（`D:\toolchains\preview\verify-pick.ps1` / `verify-cover.ps1`）。
+手工走一遍（`preview/verify-pick.ps1` / `verify-cover.ps1`）。
 
 夹具结构（`tool/fixtures/recipe-shot.png`，1080×2400）：顶部 0..640 是成品照，
 标题 660、副标题 730，1560 以下是留白。重画脚本不在仓库里
-（`D:\toolchains\preview\fx1993\draw-fixture.ps1`），改完直接覆盖仓库那张，
+（`preview/fx1993\draw-fixture.ps1`），改完直接覆盖仓库那张，
 跑 Stage 4 前记得先清图库，否则 photopicker 里第 1 格会被上一次的副本占掉。
 
 ### 装包报「签名不一致」时，先看包名
@@ -193,7 +268,7 @@ force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉
 所以装包前先跑一句：
 
 ```powershell
-& 'D:\toolchains\android-sdk\build-tools\37.0.0\aapt2.exe' dump badging `
+& '<ANDROID_HOME>/build-tools/37.0.0/aapt2.exe' dump badging `
   build\app\outputs\flutter-apk\app-release.apk | Select-String '^package'
 ```
 
@@ -240,3 +315,144 @@ force-stop 之后它还盖在最上面。所以顺序是 先 `keyevent 4` 撤掉
 `Tap-DescLike` 本身没动：其它页（番茄牛腩汤、设置、选菜）一直好用，改它反而引入
 新风险。这条链的验收标准就一句：连跑三次 `-Stage 5` 不出人工补拍。1.9.96 实测
 连跑 4 次全过，19 页都是脚本直出。
+
+### 1.9.127：`Start-App` 退过头会一路退进别的 App
+
+Stage 5 开头那轮"按返回直到看见底栏「菜谱」"有个死循环：只要前一环把 App 退到了桌面，
+dump 里就**永远**没有「菜谱」，循环会按满 4 次返回，一直退进系统里最底下的应用——
+这轮退进了 Google 搜索，后续每个 `Wait-Desc` 都报"没见到"，整轮停在 18 页。
+
+修法：每轮先查 `dumpsys window | mCurrentFocus`，**前台不是本包就直接 `am start` 拉回来**
+（不用 `force-stop`，1.9.83 的教训），不再按返回。同一轮里恢复后 Stage 5 正常拍出
+`09-关于`，全量 19 页 + 总览一次跑齐。
+
+> 附带一条纪律（写进 `ui-framework.md` §6）：判"少了一页"之前先看日志尾巴有没有
+> `共 N 页`。这一轮我第一次就是脚本还在跑时查的目录，把 18 张当成了"缺页"。
+
+### 1.9.127 二次：第 16 页的选图别写死 index
+
+`16-检查配图` 是"编辑页 → 从图片识别菜谱 → 选一张图 → 等 OCR 落到复核页"。原来写死
+`Tap-PhotoTile -Index 0`，注释写"第一张是竖版菜谱图"。这个前提会失效：图库顺序按拍摄时间
+排，12/11 这轮变成
+
+| index | 内容 | OCR 结果 |
+|---|---|---|
+| 0 | 编辑页截图 | 认不出「用料 / 第 1 步」 |
+| 1 | 关于页截图 | 只认到零散文字 |
+| 2 | 菜谱详情页 | ✅ 3 步全出 |
+| 3 | 纯色封面测试图 16:9 | 什么都不认 |
+
+于是深色轮连挂两轮，都在编辑页空等 60 秒。
+
+改法两点，第二点比第一点更要紧：
+
+1. **不写死**：先数选图页有几个 `content-desc="Photo taken…"` 的格子，从 0 开始逐张试，
+   进了「检查配图」就停。图库以后再变也不用改脚本。
+2. **失败的分支要接**：认不出的图 OCR 完不会回编辑页，而是弹一层
+   `识别到的原始文字 / 复制全部 / 关闭` 的预览。原来只等「检查配图」，这一层一弹就再也等
+   不到，接着 `Tap-Desc '从图片识别菜谱'` 全落在预览层上——**第一张失败之后整条流程都在
+   错位**，日志才会出现"第 2 张只认到原文，然后 8 秒没见到「返回」"。现在循环里同时盯
+   「检查配图」和「识别到的原始文字」，后者先到就点「关闭」再换下一张。
+
+改完 `-Stage 4` 一次通过：`拍好 16-检查配图`，`1211-A2-dark` 补齐 19 页并拼出总览。
+
+> 提醒：这张图 OCR 出来的三步是**番茄牛腩汤的步骤**，不是回锅肉的。拍的时候别以为拍错了页。
+
+## 推不上去时，先分清是「缺权限」还是「撞规则」（1.9.126）
+
+1.9.126 发预发布时连被拒两次，报错都挂着 `GH013`，但原因完全不是一回事。
+
+**第一层：缺 `workflow` scope，看报错内容就能认**
+
+```
+remote: - refusing to allow an OAuth App to create or update workflow
+remote:   `.github/workflows/build.yml` without `workflow` scope
+```
+
+只要这次提交碰了 `.github/workflows/` 下任何文件就会这样。`gh auth status` 里
+scopes 是 `'gist', 'read:org', 'repo'`，少了 `workflow`，补上：
+
+```powershell
+& 'gh' auth refresh -h github.com -s workflow
+```
+
+这一步得人自己点，机器替不了：gh 会打一个一次性码，并把页面开在
+`github.com/login/device`，而 GitHub 常常先跳一个 **Verify Session**（往邮箱发码），
+验完才轮到输码和 Authorize。gh 进程会一直挂着等，别以为它卡死了。
+
+**第二层：撞上 `main-protect`，但 owner 能穿过去**
+
+补完 scope 再推，报错换成：
+
+```
+remote: Bypassed rule violations for refs/heads/main:
+remote: - Changes must be made through a pull request.
+```
+
+注意是 `Bypassed` 不是 `declined`——仓库上有一条 `main-protect` ruleset
+（要求 PR、禁 force push、要线性历史），owner 有绕过权，所以这次是推成功的。
+看见这行不用改流程，除非哪天想连发版也走 PR。
+
+**第三层：最坑的一层，`gh` 有权限而 `git` 用的不是它**
+
+现象：`gh auth status` 明明已经显示 `'gist', 'read:org', 'repo', 'workflow'`，
+`git push` 还是原封不动报缺 `workflow` scope。原因是 git 的凭证不从 gh 的 keyring 取：
+
+```powershell
+git config --show-origin --get-all credential.helper
+# file:<Git 安装目录>/etc/gitconfig	manager          ← 系统级，排在前面
+git config --show-origin --get-all credential.https://github.com.helper
+# file:~/.gitconfig	!gh auth git-credential
+```
+
+系统级那个 `manager`（Git Credential Manager）排在前面，凭据管理器里存着
+`git:https://github.com` 这条老 token，它没有 `workflow` scope，于是先被它答了。
+
+先确诊再改，比密码指纹，不打印明文：
+
+```powershell
+$in = "protocol=https`nhost=github.com`n`n"
+$pw = (($in | git credential fill 2>&1 | Select-String '^password=') -replace '^password=','').Trim()
+(Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($pw))) -Algorithm SHA256).Hash.Substring(0,16)
+# 再用 gh auth token 取一次，同样算指纹，两边比
+```
+
+两个指纹不一样，就是取错了来源。修法是让 `github.com` 这个 URL 段先清空
+helper 列表、只留 gh，再把凭据管理器里那条老凭证删掉：
+
+```powershell
+git config --global --unset-all credential.https://github.com.helper
+git config --global --add credential.https://github.com.helper ""    # 这行是重置，不能省
+git config --global --add credential.https://github.com.helper "!gh auth git-credential"
+cmdkey /delete:LegacyGeneric:target=git:https://github.com
+```
+
+没有那行**空值**，系统级的 `manager` 仍然排在前面，改了等于没改——这是本节
+唯一容易漏的地方。改完再算一次指纹，两边一样才叫修完；然后用
+`git ls-remote origin -h refs/heads/main` 和一次 `git push`（返回
+`Everything up-to-date` 也算通）确认链路。
+
+影响面只限 `github.com` 这一段，系统级的 `manager` 不动，别的仓库照旧走 GCM。
+
+## 预发布怎么发（1.9.126 起）
+
+tag 带连字符就是预发布，CI 里只有一行在管这件事：
+
+```yaml
+prerelease: ${{ contains(github.ref_name, '-') }}
+```
+
+所以发预发布只要两步（版本号换成当时那版的）：
+
+```powershell
+git tag -a v1.9.126-beta.1 -m "1.9.126 预发布"
+git push origin v1.9.126-beta.1
+```
+
+- `releases/latest` 会跳过预发布，所以 App 里那个「检查更新」入口仍然指向上一个
+  正式版。想让人看到预发布，得自己进 Releases 列表点。
+- 发布说明自动回退到正式版本号那一段：脚本里 `BASE="${VERSION%%-*}"`，拿
+  `1.9.126` 去 CHANGELOG 找，不会写成"没有条目"。
+- 正式发版时记得把 `pubspec.yaml` 的 build number 抬一格（`+201` → `+202`）：
+  预发布包和正式包同号的话，装过预发布的人再装正式版，系统会当同版本重装，
+  能装，但没有"更新"的感觉。

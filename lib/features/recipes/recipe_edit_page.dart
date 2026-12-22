@@ -9,11 +9,19 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants.dart';
 import '../../core/design_tokens.dart';
+import '../../core/recipe_type.dart';
+import '../../core/diag.dart';
 import '../../core/dish_kind.dart';
 import '../../core/image_tool.dart';
 import '../../core/image_stats.dart';
+import '../../core/link_fetch.dart';
+import '../../core/link_recipe.dart';
 import '../../core/ocr.dart';
+import '../../core/xiaohongshu_ocr.dart';
 import '../../core/ocr_progress.dart';
+import 'link_import_dialog.dart';
+import 'link_verify_page.dart';
+import 'xiaohongshu_import_page.dart';
 import 'recipe_edit_widgets.dart';
 import 'cover_pick.dart';
 import 'step_crop_review_page.dart';
@@ -41,9 +49,13 @@ import '../../widgets/app_bars.dart';
 import '../../widgets/app_selects.dart';
 
 class RecipeEditPage extends StatefulWidget {
-  const RecipeEditPage({super.key, this.recipeId});
+  const RecipeEditPage({super.key, this.recipeId, this.initialLink});
 
   final int? recipeId;
+
+  /// 1.9.129：从系统「分享」直接带进来的文本（ACTION_SEND）。
+  /// 新建菜谱时进页面就自动开始导入，不用用户再贴一遍。
+  final String? initialLink;
 
   @override
   State<RecipeEditPage> createState() => _RecipeEditPageState();
@@ -110,6 +122,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   bool _ocrBusy = false;
   String _ocrStatus = '';
 
+  /// 1.9.128：链接导入进行中（抓页面 / 下图片 / 等人机验证）。
+  /// 和 OCR 共用顶部那条进度横幅与 [_ocrStatus] 文案。
+  bool _linkBusy = false;
+
   /// 1.9.111：编辑页有未保存改动时，返回先拦一次。
   /// `_allowPop` 是「已经在放行」的标记——`PopScope` 的 `canPop` 只有在
   /// 重建后才写回 route 的 popDisposition，所以真正的 pop 要等下一帧。
@@ -137,7 +153,22 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   @override
   void initState() {
     super.initState();
+    diag(
+      'edit.initState recipeId=' +
+          (widget.recipeId?.toString() ?? 'null') +
+          ' linkLen=' +
+          ((widget.initialLink?.length) ?? -1).toString(),
+    );
     _load();
+    final link = widget.initialLink;
+    if (link != null && link.trim().isNotEmpty) {
+      // 1.9.129：系统分享进来的链接。等第一帧画完再开抓——页面先立起来，
+      // 顶栏那条进度横幅才有地方显示；编辑已有菜谱时不自动导入（不覆盖原菜）。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        diag('edit.postFrame importStart mounted=' + mounted.toString());
+        if (mounted && widget.recipeId == null) _runLinkImport(link);
+      });
+    }
   }
 
   void _load() {
@@ -184,6 +215,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     if (_ings.isEmpty) _ings.add(IngEdit());
     if (_steps.isEmpty) _steps.add(StepEdit());
     _baseSig = _signature();
+    diag(
+      'edit.load ings=' +
+          _ings.length.toString() +
+          ' steps=' +
+          _steps.length.toString(),
+    );
     setState(() => _loading = false);
   }
 
@@ -240,15 +277,23 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   /// 放行并退出：先把 canPop 改成 true 并重建，等这一帧画完再 pop。
   /// 直接 pop 会被 PopScope 再拦一次（route 手上还是旧的 canPop）。
   void _popAfterAllow([Object? result]) {
+    diag(
+      'edit.popAfterAllow allow=' +
+          _allowPop.toString() +
+          ' mounted=' +
+          mounted.toString(),
+    );
     if (_allowPop) return;
     _allowPop = true;
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      diag('edit.popAfterAllow frame mounted=' + mounted.toString());
       if (mounted) Navigator.of(context).pop(result);
     });
   }
 
   Future<void> _confirmDiscard() async {
+    diag('edit.confirmDiscard open');
     final leave = await showAppDialog<bool>(
       context: context,
       builder: (c) => AppAlertDialog(
@@ -268,6 +313,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         ],
       ),
     );
+    diag(
+      'edit.confirmDiscard result=' +
+          leave.toString() +
+          ' mounted=' +
+          mounted.toString(),
+    );
     if (leave == true && mounted) _popAfterAllow();
   }
 
@@ -278,6 +329,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   @override
   void dispose() {
+    diag('edit.dispose recipeId=' + (widget.recipeId?.toString() ?? 'null'));
     // 带着「撤销」的提示条属于这个页面的临时状态，页面没了就收掉，
     // 否则返回列表后还能点，回调会打到已销毁的 State 上。
     appSnackClear();
@@ -295,6 +347,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   }
 
   void _snack(String msg, {VoidCallback? undo}) {
+    diag('edit.snack: ' + msg + (undo == null ? '' : ' [undo]'));
     appSnack(
       msg,
       context: context,
@@ -323,6 +376,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     );
     if (action == null || !mounted) return;
     switch (action) {
+      // 1.9.132：点已有封面 →「调整这张图」：对当前这张重新框 16:9，不再只给换图/移除。
+      case CoverAction.edit:
+        final cur = _imagePath;
+        if (cur == null) return;
+        final next = await recropCover(context, cur);
+        if (!mounted || next == null) return;
+        setState(() => _imagePath = next.isEmpty ? null : next);
       case CoverAction.camera:
         await _pickImage(camera: true);
       case CoverAction.gallery:
@@ -618,6 +678,357 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     }
   }
 
+  /// 1.9.128：从下厨房 / 懒饭 / 豆果 / 美食杰 / 日日煮 / 小红书分享链接导入。
+  ///
+  /// 流程：贴链接 → 抓页面 →（撞滑块就开内置 WebView 让用户滑一下）→
+  /// 解析正文 → 下载封面和每步配图 → 和截图识别一样直接覆盖表单并留撤销快照。
+  /// 图片哪一张下不下来只跳过那一张，不挡文字导入。
+  Future<void> _importFromLink() async {
+    final input = await showLinkImportDialog(context);
+    if (!mounted || input == null) return;
+    await _runLinkImport(input);
+  }
+
+  /// 真正开抓：弹窗输入和系统分享进来共用这一段（1.9.129 拆出来）。
+  Future<void> _runLinkImport(String input) async {
+    final link = parseRecipeLink(input);
+    diag(
+      'import.start link=' +
+          link.toString() +
+          ' busy=' +
+          (_linkBusy || _ocrBusy).toString(),
+    );
+    if (link == null) {
+      _snack(
+        isWechatMiniProgramLink(input)
+            ? kWechatMiniProgramLinkHint
+            : '只认得下厨房、懒饭、豆果、美食杰、日日煮、小红书的菜谱链接',
+      );
+      return;
+    }
+    if (_linkBusy || _ocrBusy) return;
+    final siteName = switch (link.source) {
+      RecipeLinkSource.xiachufang => '下厨房',
+      RecipeLinkSource.lanfan => '懒饭',
+      RecipeLinkSource.douguo => '豆果',
+      RecipeLinkSource.meishi => '美食杰',
+      RecipeLinkSource.daydaycook => '日日煮',
+      RecipeLinkSource.xiaohongshu => '小红书',
+    };
+    final uri = recipeLinkUri(link);
+    setState(() {
+      _linkBusy = true;
+      _ocrStatus = '正在打开链接…';
+    });
+    try {
+      final sw = Stopwatch()..start();
+      LinkRecipeDraft? parsed;
+      if (link.source == RecipeLinkSource.xiaohongshu) {
+        if (!linkVerifySupported) {
+          throw const _LinkImportException('小红书笔记要在手机网页里读取，这台设备打不开；请用手机或截图识别');
+        }
+        setState(() => _ocrStatus = '正在打开小红书笔记…');
+        diag('import.xhs push url=' + uri.toString());
+        parsed = await Navigator.of(context).push<LinkRecipeDraft>(
+          MaterialPageRoute(builder: (_) => XiaohongshuImportPage(url: uri)),
+        );
+        diag(
+          'import.xhs popped ok=' +
+              (parsed != null).toString() +
+              ' mounted=' +
+              mounted.toString(),
+        );
+        if (!mounted) return;
+        if (parsed == null) {
+          throw const _LinkImportException('没读取到小红书笔记，取消导入了');
+        }
+      } else {
+        final res = switch (link.source) {
+          RecipeLinkSource.xiachufang => await fetchXiachufangRecipe(uri),
+          RecipeLinkSource.lanfan => await fetchLanfanRecipe(uri),
+          RecipeLinkSource.douguo => await fetchDouguoRecipe(uri),
+          RecipeLinkSource.meishi => await fetchMeishiRecipe(uri),
+          RecipeLinkSource.daydaycook => await fetchDaydaycookRecipe(uri),
+          RecipeLinkSource.xiaohongshu => const LinkFetchResult.fail(
+            LinkFetchError.network,
+          ),
+        };
+        diag(
+          'import.fetch done ms=' +
+              sw.elapsedMilliseconds.toString() +
+              ' htmlLen=' +
+              (res.html?.length ?? -1).toString() +
+              ' err=' +
+              res.error.toString() +
+              ' status=' +
+              (res.statusCode?.toString() ?? '-'),
+        );
+        if (!mounted) return;
+        var html = res.html;
+        if (html == null && res.error == LinkFetchError.humanCheck) {
+          if (!linkVerifySupported) {
+            throw _LinkImportException(
+              '$siteName要求人机验证，这台设备打不开验证页；稍后再试，或用手机导入',
+            );
+          }
+          setState(() => _ocrStatus = '$siteName要人机验证，滑一下…');
+          diag('import.verify push');
+          html = await Navigator.of(context).push<String>(
+            MaterialPageRoute(builder: (_) => LinkVerifyPage(url: uri)),
+          );
+          diag(
+            'import.verify popped htmlLen=' +
+                (html?.length ?? -1).toString() +
+                ' mounted=' +
+                mounted.toString(),
+          );
+          if (!mounted) return;
+          if (html == null) throw const _LinkImportException('没完成人机验证，取消导入了');
+        } else if (html == null) {
+          throw _LinkImportException(switch (res.error) {
+            LinkFetchError.notFound => '没找到这道菜，链接可能失效了',
+            LinkFetchError.network => '网络连不上$siteName，检查一下网络',
+            _ => '$siteName返回了意外的内容（${res.statusCode ?? '—'}）',
+          });
+        }
+
+        parsed = switch (link.source) {
+          RecipeLinkSource.xiachufang => parseXiachufangHtml(
+            html,
+            rules: appDb.ingredientRuleSet(),
+            sourceUrl: uri.toString(),
+          ),
+          RecipeLinkSource.lanfan => parseLanfanHtml(
+            html,
+            rules: appDb.ingredientRuleSet(),
+            sourceUrl: uri.toString(),
+          ),
+          RecipeLinkSource.douguo => parseDouguoHtml(
+            html,
+            rules: appDb.ingredientRuleSet(),
+            sourceUrl: uri.toString(),
+          ),
+          RecipeLinkSource.meishi => parseMeishiHtml(
+            html,
+            rules: appDb.ingredientRuleSet(),
+            sourceUrl: uri.toString(),
+          ),
+          RecipeLinkSource.daydaycook => parseDaydaycookHtml(
+            html,
+            rules: appDb.ingredientRuleSet(),
+            sourceUrl: uri.toString(),
+          ),
+          RecipeLinkSource.xiaohongshu => null,
+        };
+        if (parsed == null) {
+          throw _LinkImportException('页面打开了，但没认出菜谱内容（$siteName可能改版了）');
+        }
+      }
+      var draft = parsed;
+      var xhsOcrRan = false;
+      if (link.source == RecipeLinkSource.xiaohongshu && ocrAvailable) {
+        if (!draft.isVideo &&
+            draft.galleryImageUrls.isNotEmpty &&
+            !(draft.ingredients.isNotEmpty && draft.steps.isNotEmpty)) {
+          xhsOcrRan = true;
+          setState(() => _ocrStatus = '正在准备识别笔记图片…');
+          draft = await ocrXiaohongshuGallery(
+            draft,
+            rules: appDb.ingredientRuleSet(),
+            onImage: (i, total) {
+              if (mounted) {
+                setState(() => _ocrStatus = '正在识别笔记图片 ${i + 1}/$total…');
+              }
+            },
+            onProgress: (i, total, done, intraTotal) {
+              if (mounted) {
+                setState(
+                  () => _ocrStatus =
+                      '正在识别笔记图片 ${i + 1}/$total（$done/$intraTotal）',
+                );
+              }
+            },
+          );
+          if (!mounted) return;
+        }
+      }
+      diag(
+        'import.parsed ok=true name=' +
+            draft.name +
+            ' ings=' +
+            draft.ingredients.length.toString() +
+            ' steps=' +
+            draft.steps.length.toString() +
+            ' xhsOcr=' +
+            xhsOcrRan.toString(),
+      );
+
+      // 先把所有文字落进表单，再慢慢下图；中途取消/退出也只是少几张图。
+      final totalImgs =
+          (draft.coverImageUrl == null ? 0 : 1) +
+          draft.steps.where((s) => s.imageUrl != null).length;
+      diag('import.images total=' + totalImgs.toString());
+      var doneImgs = 0;
+      String? coverName;
+      if (draft.coverImageUrl != null) {
+        setState(() => _ocrStatus = '正在保存图片 1/$totalImgs');
+        coverName = await _storeRemoteImage(
+          draft.coverImageUrl!,
+          forStep: false,
+        );
+        doneImgs++;
+        diag(
+          'import.img cover done=' +
+              doneImgs.toString() +
+              ' name=' +
+              (coverName ?? 'null'),
+        );
+      }
+      final stepNames = <String?>[];
+      for (final s in draft.steps) {
+        if (s.imageUrl == null) {
+          stepNames.add(null);
+          continue;
+        }
+        if (mounted) {
+          setState(() => _ocrStatus = '正在保存图片 ${doneImgs + 1}/$totalImgs');
+        }
+        final sn = await _storeRemoteImage(s.imageUrl!, forStep: true);
+        stepNames.add(sn);
+        doneImgs++;
+        if (kDiagBuild) {
+          diag(
+            'import.img step ' +
+                doneImgs.toString() +
+                '/' +
+                totalImgs.toString() +
+                ' name=' +
+                (sn ?? 'null'),
+          );
+        }
+      }
+      diag('import.imagesAllDone mounted=' + mounted.toString());
+      if (!mounted) return;
+
+      final snapshot = _snapshotForm();
+      diag('import.commit begin');
+      setState(() {
+        _linkBusy = false;
+        _ocrStatus = '';
+        if (draft.name.isNotEmpty) _nameCtrl.text = draft.name;
+        if ((draft.description ?? '').isNotEmpty) {
+          _descCtrl.text = draft.description!;
+        }
+        if ((draft.tips ?? '').isNotEmpty) _tipsCtrl.text = draft.tips!;
+        for (final i in _ings) {
+          i.dispose();
+        }
+        _ings.clear();
+        for (final i in draft.ingredients) {
+          _ings.add(
+            IngEdit(
+              name: i.name,
+              qty: i.qty == null ? '' : _trimNum(i.qty!),
+              grp: i.group,
+              unit: i.unit ?? (i.qty == null ? '' : '克'),
+            ),
+          );
+        }
+        for (final s in _steps) {
+          s.dispose();
+        }
+        _steps.clear();
+        for (var i = 0; i < draft.steps.length; i++) {
+          _steps.add(
+            StepEdit(
+              text: draft.steps[i].text,
+              imagePath: i < stepNames.length ? stepNames[i] : null,
+            ),
+          );
+        }
+        if (_ings.isEmpty) _ings.add(IngEdit());
+        if (_steps.isEmpty) _steps.add(StepEdit());
+        if (coverName != null) _imagePath = coverName;
+      });
+
+      diag(
+        'import.commit returned steps=' +
+            _steps.length.toString() +
+            ' ings=' +
+            _ings.length.toString(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        diag('import.commit postFrame mounted=' + mounted.toString());
+      });
+
+      final gotImgs =
+          (coverName != null ? 1 : 0) +
+          stepNames.where((n) => n != null).length;
+      if (link.source == RecipeLinkSource.xiaohongshu) {
+        final sb = StringBuffer('已读取小红书「${draft.name}」');
+        final hasRecipe =
+            draft.ingredients.isNotEmpty || draft.steps.isNotEmpty;
+        if (hasRecipe) {
+          sb.write(
+            xhsOcrRan
+                ? '：图片文字识别出 ${draft.ingredients.length} 条用料、'
+                      '${draft.steps.length} 步'
+                : '：正文里识别出 ${draft.ingredients.length} 条用料、'
+                      '${draft.steps.length} 步',
+          );
+        } else if (draft.isVideo) {
+          sb.write('的标题和封面（视频笔记不做画面识别，用料和步骤请手动补充后保存）');
+        } else if (xhsOcrRan) {
+          sb.write('的标题和封面，图片里没认出菜谱结构，用料和步骤请手动补充后保存');
+        } else {
+          sb.write('的标题和正文，用料和步骤请手动补充后保存');
+        }
+        if (totalImgs > 0) sb.write('，共 $gotImgs/$totalImgs 张图');
+        if (hasRecipe) sb.write('，检查一下再保存');
+        _snack(sb.toString(), undo: () => _restoreForm(snapshot));
+      } else {
+        final sb = StringBuffer(
+          '已从链接导入「${draft.name}」：${draft.ingredients.length} 条用料、'
+          '${draft.steps.length} 步',
+        );
+        if (totalImgs > 0) sb.write('、$gotImgs 张图');
+        if (gotImgs < totalImgs) sb.write('（${totalImgs - gotImgs} 张没下下来）');
+        sb.write('，检查一下再保存');
+        _snack(sb.toString(), undo: () => _restoreForm(snapshot));
+      }
+      diag('import.finished');
+    } on _LinkImportException catch (e) {
+      diag('import.linkError ' + e.message);
+      if (!mounted) return;
+      setState(() {
+        _linkBusy = false;
+        _ocrStatus = '';
+      });
+      _snack(e.message);
+    } catch (e, st) {
+      diag(
+        'import.error ' +
+            e.toString() +
+            '\n' +
+            st.toString().split('\n').take(6).join('\n'),
+      );
+      if (!mounted) return;
+      setState(() {
+        _linkBusy = false;
+        _ocrStatus = '';
+      });
+      _snack('导入失败：$e');
+    }
+  }
+
+  /// 下载一张网络图 → 走现有存图链（封面缩 1400 / 步骤图缩 1600）。
+  /// 失败返回 null（跳过这张图）。文件读写都在 core/pick_image 里，UI 层不碰盘。
+  Future<String?> _storeRemoteImage(String url, {required bool forStep}) async {
+    final bytes = await downloadLinkImage(url);
+    if (bytes == null || bytes.isEmpty) return null;
+    return storeImageBytes(bytes, forStep: forStep);
+  }
+
   /// 导入前的表单快照，用于撤销。
   List<Object?> _snapshotForm() => [
     _nameCtrl.text,
@@ -728,6 +1139,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   }
 
   Future<void> _save() async {
+    diag('edit.save tapped');
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       _snack('先给这道菜起个名字');
@@ -796,6 +1208,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       }
     }
     final savedId = appDb.saveRecipe(draft, searchKey(name));
+    diag(
+      'edit.save saved id=' +
+          savedId.toString() +
+          ' steps=' +
+          steps.length.toString(),
+    );
     if (before.isNotEmpty) {
       final after = appDb.referencedImages();
       for (final n in before) {
@@ -808,6 +1226,16 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
 
   @override
   Widget build(BuildContext context) {
+    diag(
+      'edit.build loading=' +
+          _loading.toString() +
+          ' busy=' +
+          (_linkBusy || _ocrBusy).toString() +
+          ' ings=' +
+          _ings.length.toString() +
+          ' steps=' +
+          _steps.length.toString(),
+    );
     if (_loading) {
       return const Scaffold(body: Center(child: AppProgress.circular()));
     }
@@ -817,8 +1245,26 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     return PopScope(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) {
+        diag(
+          'edit.popInvoked didPop=' +
+              didPop.toString() +
+              ' allow=' +
+              _allowPop.toString(),
+        );
         if (didPop || _allowPop) return;
-        if (!_isDirty) {
+        var dirty = true;
+        try {
+          dirty = _isDirty;
+        } catch (e, st) {
+          diag(
+            'edit.popInvoked isDirty threw ' +
+                e.toString() +
+                '\n' +
+                st.toString().split('\n').take(6).join('\n'),
+          );
+        }
+        diag('edit.popInvoked dirty=' + dirty.toString());
+        if (!dirty) {
           _popAfterAllow();
           return;
         }
@@ -829,10 +1275,22 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           context,
           title: _isNew ? '记一道菜' : '编辑菜谱',
           actions: [
+            // 1.9.128：从下厨房分享链接导入（封面 + 步骤图一起下）。
+            AppIconButton(
+              tooltip: '从链接导入菜谱',
+              onPressed: (_ocrBusy || _linkBusy) ? null : _importFromLink,
+              icon: _linkBusy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: AppProgress.circular(size: 18, strokeWidth: 2),
+                    )
+                  : const Icon(Icons.link),
+            ),
             if (ocrAvailable)
               AppIconButton(
                 tooltip: '从图片识别菜谱',
-                onPressed: _ocrBusy ? null : _importFromImage,
+                onPressed: (_ocrBusy || _linkBusy) ? null : _importFromImage,
                 icon: _ocrBusy
                     ? const SizedBox(
                         width: 18,
@@ -847,19 +1305,25 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         body: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              // 1.9.127 A3 批二：16 → AppSpace.page，与首页/统计/选菜对齐。
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                8,
+                AppSpace.page,
+                0,
+              ),
               sliver: SliverList.list(
                 children: [
-                  if (_ocrBusy) ...[
+                  if (_ocrBusy || _linkBusy) ...[
                     Container(
-                      margin: const EdgeInsets.only(bottom: 12),
+                      margin: const EdgeInsets.only(bottom: AppSpace.cardGap),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
                         color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                       ),
                       child: Row(
                         children: [
@@ -875,7 +1339,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              _ocrStatus.isEmpty ? '正在识别…' : _ocrStatus,
+                              _ocrStatus.isEmpty
+                                  ? (_linkBusy ? '正在导入…' : '正在识别…')
+                                  : _ocrStatus,
                               style: TextStyle(
                                 color: scheme.onSecondaryContainer,
                               ),
@@ -890,7 +1356,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                   // 按下的状态色（圆角跟着卡片的 16 走）。
                   AppTappable(
                     onTap: _coverOptions,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppRadius.field),
                     // 1.9.114：空白态里面那两个 Icon + Text 自己会报语义，
                     // 再给一层 label 就成了「加一张成品图\n加一张成品图（可选）」，
                     // 读屏念两遍。有图时块里只有一个 Image，才需要这一句。
@@ -899,7 +1365,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       height: 150,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.field),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: _imagePath == null
@@ -911,7 +1377,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                                   size: 32,
                                   color: scheme.onSurfaceVariant,
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: AppSpace.pair),
                                 Text(
                                   '加一张成品图（可选）',
                                   style: TextStyle(
@@ -926,7 +1392,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                                 Image.file(
                                   imageFile(_imagePath!),
                                   fit: BoxFit.cover,
-                                  errorBuilder: (c, e, s) => Container(),
+                                  errorBuilder: (c, e, s) {
+                                    diag('edit.coverImgErr ' + e.toString());
+                                    return Container();
+                                  },
                                 ),
                                 Positioned(
                                   right: 8,
@@ -942,28 +1411,44 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                             ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  // 1.9.127（A6）：表单字段之间一律 16。
+                  //
+                  // 原来是：封面→菜名 16、菜名→说明 12、说明→小贴士 12、
+                  // 小贴士→菜系 16、菜系→类型 16，往后全 16 —— 只有中间两个
+                  // 12，没有注释。12 大概是"这三个框长得一样，挨紧点能读成一组"，
+                  // 可它们在 135% 下各自带着 filled 底和 16 圆角，12 反而让
+                  // 三行糊成一整块大输入区。统一 16 之后：字段是字段，
+                  // 组与组的界线交给那圈标签（labelLarge + 6）去说。
+                  const SizedBox(height: AppSpace.lg),
+                  // 1.9.132（A）：输入文字不再沿用 M3E 基线 bodyLarge（16/24/0.5），
+                  // 逐项对齐浏览页的字号、行高、字距。
                   AppTextField(
                     controller: _nameCtrl,
                     textInputAction: TextInputAction.next,
                     label: '菜名',
                     hint: '例如 西红柿炒鸡蛋',
+                    // 1.9.133：与浏览页菜名共用 RecipeType.name。
+                    textStyle: RecipeType.name,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.lg),
                   AppTextField(
                     controller: _descCtrl,
                     maxLines: 2,
                     label: '一句话说明（可选）',
+                    // 1.9.133：与浏览页说明/小贴士共用 RecipeType.prose。
+                    textStyle: RecipeType.prose,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.lg),
                   AppTextField(
                     controller: _tipsCtrl,
                     maxLines: 4,
                     minLines: 1,
                     label: '小贴士（可选）',
                     hint: '火候、替换食材、翻车教训都写这儿',
+                    // 1.9.133：与浏览页说明/小贴士共用 RecipeType.prose。
+                    textStyle: RecipeType.prose,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Row(
                     children: [
                       Expanded(
@@ -985,9 +1470,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Text('类型', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.pair),
                   // 1.9.126：「自动」以前和荤 / 素 / 主食并列在同一排分段里。
                   // 一个说的是"怎么定"，三个说的是"定成了什么"，同权并列容易被
                   // 读成第四种类型（1.9.125 全量测绘）。拆成两层：先问要不要自动，
@@ -1007,7 +1492,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                               '自动判定',
                               style: Theme.of(context).textTheme.labelLarge,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: AppSpace.titleGap),
                             Text(
                               '按菜名和用料猜：' + dishKindLabel(_autoKind),
                               style: appRowSubtitle(context),
@@ -1046,7 +1531,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                           setState(() => _kind = s.first),
                     ),
                   ],
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpace.noteGap),
                   // 1.9.68：这行是"这个控件怎么定的"说明，此前 bodySmall + outline，
                   // 深色 135% 下几乎看不见。改用 AppNote（13 / 行高 1.6 / 同色）。
                   //
@@ -1064,9 +1549,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                                 '」，随机挑菜的荤素搭配按这个算',
                       padding: const EdgeInsets.only(top: 8),
                     ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Text('难度', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.pair),
                   AppSegmentedButton<int>(
                     segments: [
                       for (var i = 0; i < kDifficultyLabels.length; i++)
@@ -1076,12 +1561,12 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     onSelectionChanged: (s) =>
                         setState(() => _difficulty = s.first),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '总用时（分钟）',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.lg),
+                  // 1.9.127（B5）：这里原来还有一行外层标签「总用时（分钟）」，
+                  // 加上槽内浮标签「总用时」和值「30 分钟」，同一件事在
+                  // 一条 60dp 的带子里说了三遍。上面「菜系」「口味」两个下拉
+                  // 都只靠浮标签说话，这个字段和它们并排，本来就该一样——
+                  // 单位由选项文字（「30 分钟」）交代，不必再进标题。
                   AppSelectField<int>(
                     label: '总用时',
                     value: _minuteOptions.contains(_minutes) ? _minutes : 30,
@@ -1090,9 +1575,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ],
                     onChanged: (v) => setState(() => _minutes = v),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Text('几人份', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.pair),
                   Wrap(
                     spacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -1117,9 +1602,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Text('标签', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.pair),
                   Row(
                     children: [
                       Expanded(
@@ -1140,8 +1625,8 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                        spacing: AppSpace.pair,
+                        runSpacing: AppSpace.pair,
                         children: [
                           for (final t in _tags)
                             AppInputChip(
@@ -1151,7 +1636,10 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                         ],
                       ),
                     ),
-                  const SizedBox(height: 22),
+                  // 1.9.127（A6）：「食材」「步骤」是**分组标题**（带图标的小标题，
+                  // `EditSectionHeader`），不是详情页那种大段标题，所以走
+                  // `groupTop` 24，不是 `section` 32。与外观页「菜谱列表」同档。
+                  const SizedBox(height: AppSpace.groupTop),
                   EditSectionHeader(
                     icon: Icons.egg_alt_outlined,
                     title: '食材',
@@ -1169,7 +1657,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     ],
                   ),
                   for (var i = 0; i < _ings.length; i++) _ingRow(i),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: AppSpace.groupTop),
                   EditSectionHeader(
                     icon: Icons.format_list_numbered,
                     title: '步骤',
@@ -1185,7 +1673,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
               sliver: SliverReorderableList(
                 itemCount: _steps.length,
                 onReorderItem: _reorderSteps,
@@ -1195,7 +1683,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpace.section)),
           ],
         ),
       ),
@@ -1252,6 +1740,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       index: index,
       value: s,
       onPickImage: () => _pickStepImage(index),
+      onEditImage: () => _editStepImage(index),
       onClearImage: () => setState(() => s.imagePath = null),
       onTimerSelected: (opt) => setState(() => s.timerSeconds = opt),
       onCustomTimer: () => _pickCustomTimer(index),
@@ -1392,6 +1881,24 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     setState(() => _steps[index].imagePath = stored);
   }
 
+  /// 1.9.132：点步骤图（已有图）→「调整这张图 / 换一张 / 移除图片」。
+  Future<void> _editStepImage(int index) async {
+    final cur = _steps[index].imagePath;
+    if (cur == null) return;
+    final action = await showStepImageActions(context);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case StepImageAction.edit:
+        final next = await recropStepImage(context, cur, stepIndex: index);
+        if (!mounted || next == null) return;
+        setState(() => _steps[index].imagePath = next.isEmpty ? null : next);
+      case StepImageAction.replace:
+        await _pickStepImage(index);
+      case StepImageAction.remove:
+        setState(() => _steps[index].imagePath = null);
+    }
+  }
+
   Future<void> _pickCustomTimer(int index) async {
     final current = _steps[index].timerSeconds ?? 300;
     // 同样不手搓 controller：对话框退场期间输入框还会重建，提前
@@ -1468,4 +1975,10 @@ String? resolveCoverAfterOcr({
 }) {
   if (decided) return current;
   return current ?? stored;
+}
+
+/// 1.9.128：链接导入里可以直接给用户看的中文错误。
+class _LinkImportException implements Exception {
+  const _LinkImportException(this.message);
+  final String message;
 }

@@ -46,9 +46,9 @@ class _MissingCoversPageState extends State<MissingCoversPage> {
   }
 
   Future<void> _open(RecipeRow r) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => RecipeDetailPage(recipeId: r.id)));
     // 回来可能刚补了图（或被删了），名单要重算
     _reload();
   }
@@ -70,7 +70,7 @@ class _MissingCoversPageState extends State<MissingCoversPage> {
     return Scaffold(
       appBar: appTopBar(context, title: '封面缺失'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 32),
         children: [
           if (_rows.isEmpty)
             Padding(
@@ -128,7 +128,7 @@ class _MissingCoversPageState extends State<MissingCoversPage> {
               // 清单行本身不带左右内边距（首页里就是贴着页面 20 走的），
               // 塞进卡片后要补一档 16，否则菜名会贴着卡片圆角。
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.card),
                 child: Column(
                   children: [
                     for (var i = 0; i < _rows.length; i++)

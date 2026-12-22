@@ -48,6 +48,8 @@ class AppTextField extends StatelessWidget {
     this.variant = M3ETextFieldVariant.filled,
     this.tint,
     this.borderless = false,
+    this.textStyle,
+    this.horizontalPadding,
   });
 
   final TextEditingController? controller;
@@ -83,6 +85,13 @@ class AppTextField extends StatelessWidget {
   /// 不要底色也不要边框（编辑页步骤正文那种「直接写在卡片上」的场合）。
   final bool borderless;
 
+  /// 输入文字的样式（字号 / 行高 / 字重 / 字距）。不传沿用 M3E 基线 bodyLarge（16/24/0.5）。
+  final TextStyle? textStyle;
+
+  /// 输入文字左右各让出多少（M3E 默认 16）。1.9.135：编辑页步骤正文要跟
+  /// 详情页步骤正文同宽同折行，由调用方按「屏宽 − 72」反推出补偿值。
+  final double? horizontalPadding;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -98,6 +107,8 @@ class AppTextField extends StatelessWidget {
     final theme = M3ETextFieldTheme(
       containerHeight: appFieldHeight(context),
       verticalPadding: 8 * scale,
+      horizontalPadding: horizontalPadding ?? 16,
+      inputTextStyle: textStyle,
       // 1.8.7：圆角从 12 放到 16。
       filledShape: BorderRadius.circular(AppRadius.field),
       outlinedShape: BorderRadius.circular(AppRadius.field),
