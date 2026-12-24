@@ -67,7 +67,7 @@ void main() {
 
     // 行本身：一句整标签
     expect(
-      find.bySemanticsLabel('关于，版本、获取更新、离线说明'),
+      find.bySemanticsLabel('关于，版本、获取更新与数据说明'),
       findsOneWidget,
     );
     // 分组标题必须自己是一个节点，不能是"其他 关于 版本…"那种连读
@@ -76,7 +76,7 @@ void main() {
     expect(find.bySemanticsLabel('数据'), findsOneWidget);
 
     // 每行的副标题也进整标签了，不该再单独出现一个只有副标题的节点
-    expect(find.bySemanticsLabel('版本、获取更新、离线说明'), findsNothing);
+    expect(find.bySemanticsLabel('版本、获取更新与数据说明'), findsNothing);
     handle.dispose();
   });
 

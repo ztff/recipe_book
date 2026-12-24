@@ -788,6 +788,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
           throw _LinkImportException(switch (res.error) {
             LinkFetchError.notFound => '没找到这道菜，链接可能失效了',
             LinkFetchError.network => '网络连不上$siteName，检查一下网络',
+            LinkFetchError.tooLarge => '$siteName页面内容太大，没法导入',
             _ => '$siteName返回了意外的内容（${res.statusCode ?? '—'}）',
           });
         }
@@ -1885,7 +1886,9 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   Future<void> _editStepImage(int index) async {
     final cur = _steps[index].imagePath;
     if (cur == null) return;
-    final action = await showStepImageActions(context);
+    // 动图不提供「调整这张图」：裁剪重编码只剩第一帧。
+    final animated = isAnimatedImageFile(imageFile(cur));
+    final action = await showStepImageActions(context, allowEdit: !animated);
     if (!mounted || action == null) return;
     switch (action) {
       case StepImageAction.edit:

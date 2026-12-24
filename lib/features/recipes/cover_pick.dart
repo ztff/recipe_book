@@ -235,6 +235,8 @@ Future<String?> recropStepImage(
   int stepIndex = 0,
 }) async {
   final file = imageFile(existingName);
+  // 动图裁不了：画布裁剪只会留下第一帧，误调时直接保留原图。
+  if (isAnimatedImageFile(file)) return existingName;
   final size = await _decodeImageSize(file);
   if (size == null) return null;
   if (!context.mounted) return null;

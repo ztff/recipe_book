@@ -1,5 +1,115 @@
 # 代码审查记录（recipe_book）
 
+> 当前基线：**1.9.151+2220**（2026-12-24）—— `flutter analyze` 0 issues；`flutter test` **1016 项全过**（1.9.150 发布时 970 条；随后 N1–N6、备份恢复点、收藏/想做、步骤动图、多久没做筛选/排序、菜谱纯文本分享与图片占用统计清理共新增 46 条）；`lib/` 127 个 Dart 文件 32,988 行；`test/` 175 个测试文件。
+> 第一轮（1.7.28，R1–R31）与第二轮（1.7.47–1.7.52，R32–R62）保留为历史记录；最新复核见下方「第三轮审查」。
+
+---
+
+# 第三轮审查（当前 · 2026-12-24，1.9.150）
+
+范围：复核前两轮未闭项，并抽查 1.9.128～1.9.150 新增的链接导入、内置 WebView、小红书图文 OCR、系统分享、局域网接收、备份与图片链路。不是对 31,762 行源码的逐行重审。
+
+## 总览
+
+| 等级 | 含义 | 本轮新增/复开 |
+|---|---|---|
+| P1 | 稳定性 / 数据完整性，用户可能丢数据或遇到并发问题 | 1 |
+| P2 | 资源、安全边界或结构风险，正常主流程不一定立刻出事 | 3 |
+| P3 | 小项 / 体验 / 口径不一致 | 2 |
+| 合计 | | **6 条（N1–N6）** |
+
+本轮未发现新的直接丢库或启动即崩的 P0 问题；旧局域网 P0/P1 修复仍在，但接收端并发闸门发现一处复查窗口。
+
+---
+
+## 一、旧问题复核
+
+| 项 | 当前状态 | 依据 / 说明 |
+|---|---|---|
+| R1–R31 | 保持已修 | 第一轮修复未回退；回归用例仍在 `test/backup_import_test.dart` 等 |
+| R35 局域网并发上限 | **已修（第三次复核时曾复开，见 N1 修复记录）** | 现在 `_busy` 在 `await _readBody(req)` 之前占位，读取与后续处理全程包在 `try/finally` 中 |
+| R42 `use_build_context_synchronously` | 仍关闭 | `analysis_options.yaml:13` |
+| R43 空 `catch (_) {}` | 仍普遍 | 静态扫描 `lib/` 内约 83 处 |
+| R46 局域网发现失败原因 | 仍合并为「没找到」 | `lan_share.dart` `discoverDevices` 捕获所有异常后返回空列表 |
+| R47 分享大图未预压 | 仍为观察项 | 单张 >8MB 直接不发送；未压缩、未加进度，连接超时 6 秒 |
+| R52 注释与实现不符 | 已修 | `AndroidManifest.xml` / `pubspec.yaml` / `about_settings_page.dart` / `update_checker.dart` 已同步为「本地优先、链接导入按需联网、获取更新交给浏览器」 |
+| R56 无障碍语义 | 有改善但未完成 | `Semantics(` 12 处、`semanticLabel` 43 处（1.7.47 时为 0 / 12） |
+| R57 `debugPrint` 进 release | 仍为观察项 | 静态扫描 21 处（1.7.47 时为 16 处），见 `image_migrate`、`backup` 等 |
+| R58 接收来源标识 | 已修 | `IncomingRecipe.from` + `sendRecipeTo` 带 `x-device-name`，确认弹窗可显示来源 |
+| R59 图片唯一名竞态 | 已收口（受 N1 影响） | 接收端本意由单请求 `_busy` 串行化；N1 修复后该项才真正成立 |
+| R60 先校验后落图 | 已修 | `lan_payload.dart` 先解析校验文字，再解码/写入图片 |
+| R61 三套备份/导出入口口径 | 仍分散 | `core/backup.dart`（自动备份）、`data/backup.dart`（整库 zip）、`data/lan_payload.dart`（局域网）各自处理 |
+| R62 Windows 端 | 状态更新 | Windows x64 zip 已随 1.9.150 发布；本地 OCR、到点系统通知、系统分享入口、内置 WebView 仍仅 Android |
+
+---
+
+## 二、P1：并发 / 稳定性
+
+### N1 局域网接收的 `_busy` 闸门存在 await 竞态（已修 · 2026-12-24）
+- 位置：`lib/core/lan_share.dart` 的 `LanReceiver._handle`
+- 现象（修前）：先检查 `if (_busy) return 429`，随后 `await _readBody(req)` 读请求体；`_busy = true` 写在 `await` **之后**。两个并发 POST 可以同时通过检查，各自读完 body 后都进入确认/落库流程，确认弹窗可能叠加，且同时写 SQLite。
+- 影响：原本用于防并发写库和叠弹窗的保护失效；配合慢速请求更易触发。
+- 修复：通过 `_busy` 检查后立即置 `true`，再 `await _readBody(req)`；读取、确认、落库、回复和 413 分支全部包在 `try/finally` 中，结束时复位 `_busy`。
+- 回归：`test/lan_share_test.dart` 新增「第一条还在读请求体时，第二条并发请求直接 429」——第一条慢速请求只发一半 body，断言第二条得到 429、不进入确认/落库，补完第一条后正常 200 且只确认落库一次。
+- 验证：`flutter analyze` 0 issues；`flutter test test/lan_share_test.dart` 11 条全过。
+
+---
+
+## 三、P2：新增功能的资源与安全边界
+
+### N2 链接抓取 HTML 无响应体大小上限（已修 · 2026-12-24）
+- 位置：`lib/core/link_fetch.dart` 的 `_fetchRecipePage`、`lib/core/link_guards.dart`
+- 现象：`resp.transform(utf8.decoder).join().timeout(timeout)` 把整页读进内存，只有 20 秒总超时，没有字节上限；`downloadLinkImage` 已有 12MB 上限，页面抓取没有对应保护。
+- 影响：异常大页面、慢速持续输出或错误页可能占用大量内存；影响链接导入稳定性。
+- 修复：`link_guards.dart` 定义 `kMaxLinkHtmlBytes = 4MB`；`_fetchRecipePage` 先检查 `content-length`，再按块流式读取，超过上限立即中止并返回新增的 `LinkFetchError.tooLarge`，编辑页提示「$siteName页面内容太大，没法导入」。
+- 回归：`test/link_fetch_security_test.dart` 覆盖正常小页面、`Content-Length` 超限、无 `Content-Length` 的流式超限三条。
+
+### N3 链接图片下载仅限 scheme + 魔数，未限制目标主机（已修 · 2026-12-24）
+- 位置：`lib/core/link_fetch.dart` 的 `downloadLinkImage`、`lib/core/link_guards.dart`
+- 现象：只校验 `http/https`、大小 ≤12MB、响应 MIME 与图片魔数；图片 URL 来自第三方页面 HTML，可以是任意主机（包括 `127.0.0.1`、局域网 IP 或非站点 CDN）。
+- 影响：若页面内容被篡改或站点被劫持，App 可能在用户导入链接时被引导请求内网地址；即使只有图片字节才会落盘，请求本身已发出。
+- 修复：图片白名单集中到 `link_guards.dart`（`chuimg.com`、`xiachufang.com`、`lanfanapp.com`、`douguo.com`、`meishi.cc`、`meishij.net`、`daydaycook.com`、`cdn.sanity.io`、`xiaohongshu.com`、`xhscdn.com`），仅允许 http/https 标准端口且拒绝 userInfo；`downloadLinkImage` 发请求前校验主机，关闭自动重定向，手动最多跟 3 跳并对每跳重新校验，保留 12MB 上限、MIME 与图片魔数校验。
+- 回归：`test/link_fetch_security_test.dart` 覆盖白名单放行、环回/私网/链路本地/外部域名/非常规端口拒绝、非白名单地址不发请求、重定向到内网被拦截、正常图片下载。
+
+### N4 两个内置 WebView 使用 unrestricted JS 且无导航白名单（已修 · 2026-12-24）
+- 位置：`lib/features/recipes/xiaohongshu_import_page.dart`、`lib/features/recipes/link_verify_page.dart`
+- 现象：两者都设置 `JavaScriptMode.unrestricted`，`NavigationDelegate` 只处理 `onPageFinished` / `onWebResourceError`，没有 `onNavigationRequest` 域名限制；入口 URL 由分享链接解析得到，后续重定向/页面链接可跳到其它站点。
+- 影响：页面加载的是外部内容，若短链/页面跳到无关站点，会在同一 WebView 中执行脚本；目前没有注入 JS channel，风险主要是外部页面行为与数据暴露面。
+- 修复：两个 WebView 的 `NavigationDelegate` 增加 `onNavigationRequest`，只拦截主框架并放行白名单（小红书短链/笔记/登录验证：`xhslink.com`、`xhslink.cn`、`xiaohongshu.com`；菜谱人机验证：五家菜谱站点域名），越界跳转 `NavigationDecision.prevent` 并提示；`onPageFinished` 与小红书 `_grab` 再校验当前 URL，防服务端重定向绕过；未新增 JS bridge。
+- 回归：`test/link_fetch_security_test.dart` 覆盖两套 URL 白名单的允许/拦截。
+- 实机补测（2026-12-24，Android 16 / API 36 x86_64 模拟器 `recipe_light`，临时 HTTP 代理供假页面）：
+  - 小红书：从系统分享打开 `http://xhslink.com/start` → 同域跳 `http://xhslink.com/allowed` 放行并触发 `pageFinished`；随后跳 `http://example.com/blocked` 被拦，diag 记录 `xhs.blockedNav url=http://example.com/blocked`，代理无 `example.com` 请求。实测发现原轮询定时器会把拦截提示覆写回「页面还在加载」，已在 `xiaohongshu_import_page.dart` 用 `_navBlocked` + `_cancelRetry()` 收口并复测：提示保持「已拦截外部页面跳转…」，不再继续轮询；点「读取」或同域新页面会解除拦截态。
+  - 人机验证页：用临时探针入口打开 `LinkVerifyPage(http://m.meishi.cc/html5/zuofa/start.html)`（验证后已删除探针），同域跳 `.../allowed.html` 放行并触发 `pageFinished`，随后跳 `http://example.com/blocked` 被拦，diag 记录 `verify.blockedNav url=http://example.com/blocked`，代理无 `example.com` 请求，页面提示保持「已拦截外部页面跳转；返回取消或重试一次」。
+  - 留档：`build/n4_xhs_screen3.png`、`build/n4_xhs_diag3.log`、`build/n4_verify_screen.png`、`build/n4_verify_diag.log`。
+
+---
+
+## 四、P3：口径与维护
+
+### N5 关于页与更新注释仍宣称「完全离线 / 不联网」（已修 · 2026-12-24）
+- 位置：`lib/features/settings/about_settings_page.dart`、`lib/core/update_checker.dart`、`lib/features/settings/settings_page.dart`
+- 现象（修前）：关于页仍写「完全离线：不联网、无账号、无上传……应用自己不联网」；1.9.128 起链接导入会按用户主动提供的链接访问菜谱站点和图片 CDN，文档已改为「本地优先、链接导入按需联网」，应用内文案和注释尚未同步。
+- 修复：关于页改为「本地优先：数据默认只保存在这台设备上，无账号、无云同步、无后台上传。只有你主动使用链接导入时，应用才会访问对应菜谱站点和图片 CDN；获取更新只是交给系统浏览器打开发布页，应用自身不发起更新请求。」；设置首页关于行副标题改为「版本、获取更新与数据说明」；`update_checker.dart` 注释限定为「应用自身不发起更新请求，只通过系统浏览器打开发布页」。
+- 回归：`test/settings_nav_test.dart` 关于页用例断言出现「本地优先」「只有你主动使用链接导入」且不再出现「完全离线」；`test/ui_19115_test.dart` 同步更新设置首页关于行语义标签。
+
+### N6 自动备份保留策略当前为「只增不删」（已修 · 2026-12-24）
+- 位置：`lib/core/backup.dart`（`BackupService.keep`、`_prune`）
+- 现象（修前）：每 7 天自动备份到 `Download/recipe_book_backup`，但 `keep = 0` 时 `_prune` 直接返回，不删旧备份；数据与备份页只显示文件数和总大小，没有清理入口。
+- 修复：按用户选择采用「固定保留最近 N 份」——`BackupService.keep = 10`；`run()` 写入新备份后调用 `_prune()`，超过 10 份时把 `list()`（新的在前）中第 11 份及更旧的通过 `yg/backup.delete` 删掉。页面仍显示份数与总大小。
+- 回归：新增 `test/backup_prune_test.dart` 2 条，通过 `yg/backup` 假通道验证「已有 10 份 + 新备份后删掉最旧 1 份」和「未超过 10 份不删」。
+
+---
+
+## 五、结论
+
+- 当前 1.9.150 的静态与测试基线干净：`flutter analyze` 0 issue，1009 条测试全过；前两轮数据安全修复整体保持。
+- **N1–N6 已修**：N1 `_busy` 提前占位 + 并发回归；N2 HTML 4MB 上限 + 流式测试；N3 图片主机/CDN 白名单 + 逐跳重定向校验；N4 两个 WebView 主框架导航白名单 + 当前 URL 复核 + 模拟器实测；N5 关于页/设置副标题/更新注释统一为本地优先与按需联网说明；N6 自动备份保留最近 10 份、超出自动删最旧 + 保留策略回归。
+- 第三轮 P1–P3 项已全部收口；旧观察项继续保留：`use_build_context_synchronously` 仍关闭、空 `catch` 83 处、`debugPrint` 21 处、无障碍语义仍不完整、三套备份口径分散。
+
+---
+
+# 第一轮审查（历史 · 2026-11-28，1.7.28）
+
 基线：`flutter analyze` 0 issues；`flutter test` 由 128 项增至 **158 项全过**（2026-11-28）。
 说明：下面这些问题跑测试不会红，属于「用了才出事」的类型。带「已实测」的是写临时 widget/单元测试跑出来的结论（临时文件已删）。
 状态：`待修 / 观察 / 已修`。**31 条全部已修。**

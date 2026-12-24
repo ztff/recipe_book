@@ -263,4 +263,77 @@ void main() {
       client.close(force: true);
     }
   });
+
+  test('第一条还在读请求体时，第二条并发请求直接 429', () async {
+    final rx = LanReceiver.instance;
+    var askCount = 0;
+    var saveCount = 0;
+    rx.askAccept = (_) async {
+      askCount++;
+      return true;
+    };
+    rx.save = (json) async {
+      saveCount++;
+      return (id: 1, name: (json['name'] as String?) ?? '无名');
+    };
+    rx.onArrived = null;
+    await rx.start(forceLoopback: true);
+    addTearDown(rx.stop);
+
+    final port = rx.port!;
+    final payload = jsonEncode({
+      'name': '慢请求',
+      'ingredients': [
+        {'name': '盐', 'qty': 1, 'unit': '克'},
+      ],
+      'steps': [
+        {'text': '撒'},
+      ],
+    });
+    final bytes = utf8.encode(payload);
+    final cut = bytes.length ~/ 2;
+
+    // 第一条请求只发一半 body，让接收端卡在 await _readBody(req)。
+    final slow = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    addTearDown(() => slow.destroy());
+    slow.add(utf8.encode(
+      'POST /recipe HTTP/1.1\r\n'
+      'Host: 127.0.0.1:$port\r\n'
+      'Content-Type: application/json; charset=utf-8\r\n'
+      'Content-Length: ${bytes.length}\r\n'
+      'Connection: close\r\n\r\n',
+    ));
+    slow.add(bytes.sublist(0, cut));
+    await slow.flush();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    // 第二条在第一条读完 body 前到达，必须被并发闸门挡掉。
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(
+        Uri.parse('http://127.0.0.1:$port/recipe'),
+      );
+      req.headers.contentType = ContentType.json;
+      req.write(payload);
+      final res = await req.close();
+      expect(res.statusCode, 429);
+      final body = jsonDecode(await res.transform(utf8.decoder).join())
+          as Map<String, dynamic>;
+      expect(body['error'], contains('正在接收另一条'));
+    } finally {
+      client.close(force: true);
+    }
+    expect(askCount, 0, reason: '第二条不该进入确认流程');
+    expect(saveCount, 0, reason: '第二条不该落库');
+
+    // 补完第一条 body：它应正常走完，且释放 _busy。
+    slow.add(bytes.sublist(cut));
+    await slow.flush();
+    final response = await utf8.decoder.bind(slow).join().timeout(
+      const Duration(seconds: 5),
+    );
+    expect(response, startsWith('HTTP/1.1 200'));
+    expect(askCount, 1, reason: '只有第一条进入确认流程');
+    expect(saveCount, 1, reason: '只有第一条落库');
+  });
 }

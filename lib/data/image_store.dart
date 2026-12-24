@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import '../core/paths.dart';
 
 /// 图片文件的唯一出口。
@@ -77,4 +79,118 @@ void deleteTempFile(String path) {
   try {
     File(path).deleteSync();
   } catch (_) {}
+}
+
+/// 图片目录里的临时残留：点开头的隐藏文件，或含 `.tmp.` 的中间产物。
+bool isTempImageName(String base) =>
+    base.startsWith('.') || base.contains('.tmp.');
+
+/// 图片目录占用统计（1.9.151）。
+///
+/// 口径和 [runOrphanCleanup]（core/image_migrate.dart）一致：
+/// - 被引用：文件名在当前 `recipes.image_path` / `steps.image_path` 里；
+/// - 孤儿：没被引用、也不是临时文件；
+/// - 临时残留：点开头或含 `.tmp.`；
+/// - 引用集为空时只允许清理临时文件，正常图一律算「受保护」不算可清理。
+class ImageStorageStats {
+  const ImageStorageStats({
+    required this.dirExists,
+    required this.totalFiles,
+    required this.totalBytes,
+    required this.referencedFiles,
+    required this.referencedBytes,
+    required this.orphanFiles,
+    required this.orphanBytes,
+    required this.tempFiles,
+    required this.tempBytes,
+    required this.referencesEmpty,
+  });
+
+  final bool dirExists;
+  final int totalFiles;
+  final int totalBytes;
+  final int referencedFiles;
+  final int referencedBytes;
+  final int orphanFiles;
+  final int orphanBytes;
+  final int tempFiles;
+  final int tempBytes;
+
+  /// 数据库里一条图片引用都没有（可能是刚清空、或读库异常）。
+  final bool referencesEmpty;
+
+  /// 按现有清理规则真正能删掉的文件数与字节数。
+  int get reclaimableFiles =>
+      referencesEmpty ? tempFiles : orphanFiles + tempFiles;
+  int get reclaimableBytes =>
+      referencesEmpty ? tempBytes : orphanBytes + tempBytes;
+
+  /// 因为引用集为空而受到保护、不敢删的正常文件数。
+  int get protectedFiles => referencesEmpty ? orphanFiles : 0;
+  int get protectedBytes => referencesEmpty ? orphanBytes : 0;
+}
+
+/// 扫描 [appImageDir] 并与当前引用集对账。同步读目录；图片目录一般只有
+/// 几十到几百个文件，页面进入时扫一次即可。
+ImageStorageStats scanImageStorage(Set<String> referenced) {
+  final refsEmpty = referenced.isEmpty;
+  final dir = appImageDir;
+  if (!dir.existsSync()) {
+    return ImageStorageStats(
+      dirExists: false,
+      totalFiles: 0,
+      totalBytes: 0,
+      referencedFiles: 0,
+      referencedBytes: 0,
+      orphanFiles: 0,
+      orphanBytes: 0,
+      tempFiles: 0,
+      tempBytes: 0,
+      referencesEmpty: refsEmpty,
+    );
+  }
+  var totalFiles = 0;
+  var totalBytes = 0;
+  var referencedFiles = 0;
+  var referencedBytes = 0;
+  var orphanFiles = 0;
+  var orphanBytes = 0;
+  var tempFiles = 0;
+  var tempBytes = 0;
+  try {
+    for (final entity in dir.listSync()) {
+      if (entity is! File) continue;
+      var size = 0;
+      try {
+        size = entity.lengthSync();
+      } catch (_) {}
+      final base = p.basename(entity.path);
+      totalFiles++;
+      totalBytes += size;
+      if (referenced.contains(base)) {
+        referencedFiles++;
+        referencedBytes += size;
+      } else if (isTempImageName(base)) {
+        tempFiles++;
+        tempBytes += size;
+      } else {
+        orphanFiles++;
+        orphanBytes += size;
+      }
+    }
+  } catch (_) {
+    // 目录读一半失败：返回已经扫到的部分，不把设置页抛崩。
+  }
+  return ImageStorageStats(
+    dirExists: true,
+    totalFiles: totalFiles,
+    totalBytes: totalBytes,
+    referencedFiles: referencedFiles,
+    referencedBytes: referencedBytes,
+    orphanFiles: orphanFiles,
+    orphanBytes: orphanBytes,
+    tempFiles: tempFiles,
+    tempBytes: tempBytes,
+    referencesEmpty: refsEmpty,
+  );
 }

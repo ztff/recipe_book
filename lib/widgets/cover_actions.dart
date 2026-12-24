@@ -86,18 +86,22 @@ Future<CoverAction?> showCoverActions(
 /// 1.9.132：步骤配图已有图时，点图片弹出的菜单：调整这张图 / 换一张 / 移除图片。
 enum StepImageAction { edit, replace, remove }
 
-Future<StepImageAction?> showStepImageActions(BuildContext context) {
+Future<StepImageAction?> showStepImageActions(
+  BuildContext context, {
+  bool allowEdit = true,
+}) {
   return M3EBottomSheet.show<StepImageAction>(
     context,
     builder: (c) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppListTile(
-            leading: const Icon(Icons.crop),
-            title: const Text('调整这张图'),
-            onTap: () => Navigator.pop(c, StepImageAction.edit),
-          ),
+          if (allowEdit)
+            AppListTile(
+              leading: const Icon(Icons.crop),
+              title: const Text('调整这张图'),
+              onTap: () => Navigator.pop(c, StepImageAction.edit),
+            ),
           AppListTile(
             leading: const Icon(Icons.photo_library_outlined),
             title: const Text('换一张'),
@@ -108,6 +112,16 @@ Future<StepImageAction?> showStepImageActions(BuildContext context) {
             title: const Text('移除图片'),
             onTap: () => Navigator.pop(c, StepImageAction.remove),
           ),
+          if (!allowEdit)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+              child: Text(
+                '动图会原样保留，不支持裁剪；可换一张或移除。',
+                style: Theme.of(c).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(c).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ),
         ],
       ),
     ),

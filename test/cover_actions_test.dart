@@ -88,4 +88,53 @@ void main() {
 
     expect(picked, <CoverAction?>[null]);
   });
+
+  testWidgets('动图步骤图菜单隐藏「调整这张图」并给出提示', (tester) async {
+    StepImageAction? picked;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (ctx) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () async {
+                picked = await showStepImageActions(ctx, allowEdit: false);
+              },
+              child: const Text('编辑步骤图'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('编辑步骤图'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('调整这张图'), findsNothing);
+    expect(find.text('换一张'), findsOneWidget);
+    expect(find.text('移除图片'), findsOneWidget);
+    expect(find.textContaining('不支持裁剪'), findsOneWidget);
+
+    await tester.tap(find.text('换一张'));
+    await tester.pumpAndSettle();
+    expect(picked, StepImageAction.replace);
+  });
+
+  testWidgets('静态步骤图菜单仍保留「调整这张图」', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (ctx) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showStepImageActions(ctx),
+              child: const Text('编辑步骤图'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('编辑步骤图'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('调整这张图'), findsOneWidget);
+    expect(find.textContaining('不支持裁剪'), findsNothing);
+  });
 }

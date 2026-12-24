@@ -6,6 +6,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../platform/material_bridge.dart';
 import '../../core/diag.dart';
+import '../../core/link_guards.dart';
 import '../../widgets/app_bars.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_controls.dart';
@@ -42,6 +43,17 @@ class _LinkVerifyPageState extends State<LinkVerifyPage> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) {
+            if (!request.isMainFrame) return NavigationDecision.navigate;
+            if (isAllowedRecipeWebUrl(request.url)) {
+              return NavigationDecision.navigate;
+            }
+            diag('verify.blockedNav url=' + request.url);
+            if (mounted) {
+              setState(() => _hint = '已拦截外部页面跳转；返回取消或重试一次');
+            }
+            return NavigationDecision.prevent;
+          },
           onPageFinished: (url) => _onPageFinished(url),
           onWebResourceError: (e) {
             // 子资源（图片、统计脚本）失败不影响验证，只报主页面
@@ -55,8 +67,20 @@ class _LinkVerifyPageState extends State<LinkVerifyPage> {
   }
 
   Future<void> _onPageFinished(String url) async {
-    diag('verify.pageFinished url=' + url + ' grabbing=' + _grabbing.toString() + ' mounted=' + mounted.toString());
+    diag(
+      'verify.pageFinished url=' +
+          url +
+          ' grabbing=' +
+          _grabbing.toString() +
+          ' mounted=' +
+          mounted.toString(),
+    );
     if (!mounted || _grabbing) return;
+    if (!isAllowedRecipeWebUrl(url)) {
+      diag('verify.blockedPage url=' + url);
+      setState(() => _hint = '已拦截外部页面跳转；返回取消或重试一次');
+      return;
+    }
     if (url.contains('humancheck_captcha')) {
       setState(() => _hint = '请滑动完成验证，通过后会自动读取菜谱');
       return;
@@ -71,7 +95,12 @@ class _LinkVerifyPageState extends State<LinkVerifyPage> {
         'document.documentElement.outerHTML',
       );
       final html = _jsString(raw);
-      diag('verify.jsDone len=' + html.length.toString() + ' mounted=' + mounted.toString());
+      diag(
+        'verify.jsDone len=' +
+            html.length.toString() +
+            ' mounted=' +
+            mounted.toString(),
+      );
       if (!mounted) return;
       if (_isRecipeHtml(html)) {
         popped = true;

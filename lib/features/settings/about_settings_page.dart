@@ -12,7 +12,7 @@ import '../../widgets/app_controls.dart';
 import '../../widgets/app_surfaces.dart';
 import '../../widgets/app_bars.dart';
 
-/// 关于：版本、获取更新、离线说明、数据路径。
+/// 关于：版本、获取更新、本地数据与联网说明、数据路径。
 class AboutSettingsPage extends StatefulWidget {
   const AboutSettingsPage({super.key});
 
@@ -67,7 +67,7 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
     });
   }
 
-  /// 应用自己不发网络请求：只是把发布页交给系统浏览器。
+  /// 获取更新只把发布页交给系统浏览器；应用自身不发起更新请求。
   Future<void> _openRelease() async {
     final ok = await openReleasePage();
     if (!mounted) return;
@@ -137,8 +137,9 @@ class _AboutSettingsPageState extends State<AboutSettingsPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '完全离线：不联网、无账号、无上传。所有菜谱、照片与记录都只保存在这台设备上。'
-                    '「获取更新」只是交给浏览器打开发布页，应用自己不联网。',
+                    '本地优先：所有菜谱、照片与记录默认只保存在这台设备上，无账号、无云同步、无后台上传。'
+                    '只有你主动使用链接导入时，应用才会访问对应菜谱站点和图片 CDN；'
+                    '「获取更新」只是交给系统浏览器打开发布页，应用自身不发起更新请求。',
                     style: sub,
                   ),
                   const SizedBox(height: AppSpace.pair),

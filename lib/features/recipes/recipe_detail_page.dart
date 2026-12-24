@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, SystemUiOverlayStyle;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../platform/material_bridge.dart';
@@ -17,6 +18,8 @@ import '../../core/pick_image.dart';
 import '../../core/servings_scale.dart';
 import '../../core/recipe_type.dart';
 import '../../core/keep_awake.dart';
+import '../../core/recipe_share_text.dart';
+import '../../core/system_share.dart';
 import '../../core/theme.dart';
 import '../../data/db.dart';
 import '../../data/db_holder.dart';
@@ -40,11 +43,15 @@ import '../../widgets/dish_glyph.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/staggered_enter.dart';
 
-/// 详情页顶栏「更多」菜单的两条动作（1.9.127）。
+/// 详情页顶栏「更多」菜单的动作（1.9.127 收进菜单）。
 ///
 /// 分享和删除原来各占一颗顶栏圆钮，把标题挤到只剩五个字；
-/// 收进菜单后这两个动作的选中值用字符串常量，调用点和测试都引这里。
+/// 收进菜单后这几个动作的选中值用字符串常量，调用点和测试都引这里。
 const String kDetailActionShare = 'share';
+
+/// 1.9.151：把菜谱排成纯文本复制到剪贴板 / 交给系统分享。
+const String kDetailActionCopyText = 'copyText';
+const String kDetailActionSystemShare = 'systemShare';
 const String kDetailActionDelete = 'delete';
 
 class RecipeDetailPage extends StatefulWidget {
@@ -111,6 +118,31 @@ class _RecipeDetailPageState extends State<RecipeDetailPage>
     _reload();
   }
 
+  /// 1.9.151：详情页当前显示份量对应的菜谱纯文本；详情还没加载出来返回 null。
+  String? _shareText() {
+    final d = _detail;
+    if (d == null) return null;
+    return formatRecipeShareText(d, servings: _shownServings);
+  }
+
+  Future<void> _copyShareText() async {
+    final text = _shareText();
+    if (text == null) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    appSnack('已复制菜谱文本', context: context);
+  }
+
+  Future<void> _systemShareText() async {
+    final text = _shareText();
+    if (text == null) return;
+    final ok = await shareTextToSystem(text, title: _detail!.recipe.name);
+    if (!mounted) return;
+    if (!ok) {
+      appSnack('没能打开系统分享，可改用「复制菜谱文本」', context: context);
+    }
+  }
+
   void _onScroll() {
     final next = _sc.hasClients ? _sc.offset : 0.0;
     if (next != _scroll.value) _scroll.value = next;
@@ -135,7 +167,6 @@ class _RecipeDetailPageState extends State<RecipeDetailPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) KeepAwake.reapply();
   }
-
 
   @override
   void dispose() {
@@ -191,6 +222,25 @@ class _RecipeDetailPageState extends State<RecipeDetailPage>
   Future<void> _fixCover() async {
     final ok = await addCoverInline(context, widget.recipeId);
     if (ok && mounted) _reload();
+  }
+
+  /// 收藏 / 想做（1.9.151）：只刷新当前记录，不重置份量覆盖和已打勾步骤。
+  void _toggleFavorite() {
+    final d = _detail;
+    if (d == null) return;
+    final next = !d.recipe.isFavorite;
+    appDb.setFavorite(d.recipe.id, next);
+    setState(() => _detail = appDb.detail(widget.recipeId));
+    appSnack(next ? '已收藏' : '已取消收藏', context: context);
+  }
+
+  void _toggleWantToCook() {
+    final d = _detail;
+    if (d == null) return;
+    final next = !d.recipe.wantToCook;
+    appDb.setWantToCook(d.recipe.id, next);
+    setState(() => _detail = appDb.detail(widget.recipeId));
+    appSnack(next ? '已标记想做' : '已取消想做', context: context);
   }
 
   Future<void> _delete() async {
@@ -286,6 +336,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage>
                     recipeId: widget.recipeId,
                     recipeName: r.name,
                   ),
+                  onCopyText: _copyShareText,
+                  onSystemShare: _systemShareText,
                   onEdit: _edit,
                   onDelete: _delete,
                   // 16:9 反推：392.7dp 宽 → 220.9dp（原来写死 200，比比例矮 9%）。
@@ -414,6 +466,28 @@ class _RecipeDetailPageState extends State<RecipeDetailPage>
                               _Meta(
                                 icon: Icons.trending_up,
                                 text: difficultyLabel(r.difficulty),
+                              ),
+                              // 1.9.151：收藏 / 想做直接放在详情页，点一下切换。
+                              // 独立于「做过几次」，把常做和待尝试分开。
+                              AppFilterChip(
+                                label: const Text('收藏'),
+                                leading: Icon(
+                                  r.isFavorite ? Icons.star : Icons.star_border,
+                                  size: 18,
+                                ),
+                                selected: r.isFavorite,
+                                onSelected: (_) => _toggleFavorite(),
+                              ),
+                              AppFilterChip(
+                                label: const Text('想做'),
+                                leading: Icon(
+                                  r.wantToCook
+                                      ? Icons.bookmark
+                                      : Icons.bookmark_border,
+                                  size: 18,
+                                ),
+                                selected: r.wantToCook,
+                                onSelected: (_) => _toggleWantToCook(),
                               ),
                               // 1.9.69：份量不在这里写了。食材标题行右侧已经
                               // 是同一个数字（还带 ± 能改），一屏两个「4 人份」
@@ -652,6 +726,8 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.placeholder,
     required this.onBack,
     required this.onShare,
+    required this.onCopyText,
+    required this.onSystemShare,
     required this.onEdit,
     required this.onDelete,
     required this.cover,
@@ -680,6 +756,8 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Color placeholder;
   final VoidCallback onBack;
   final VoidCallback onShare;
+  final VoidCallback onCopyText;
+  final VoidCallback onSystemShare;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -1056,12 +1134,21 @@ class _CoverHeaderDelegate extends SliverPersistentHeaderDelegate {
                   AppMenuButton<String>(
                     icon: Icon(Icons.more_vert, color: iconColor),
                     tooltip: '更多',
-                    items: const [
+                    // 1.9.151：纯文本复制所有平台都有；系统分享面板目前只接了
+                    // Android（Windows 桌面端不显示这一项，避免点了没反应）。
+                    items: [
+                      (kDetailActionCopyText, '复制菜谱文本'),
+                      if (canShareTextToSystem)
+                        (kDetailActionSystemShare, '分享到其他应用'),
                       (kDetailActionShare, '发给附近设备'),
                       (kDetailActionDelete, '删除这道菜'),
                     ],
                     onSelected: (v) {
-                      if (v == kDetailActionShare) {
+                      if (v == kDetailActionCopyText) {
+                        onCopyText();
+                      } else if (v == kDetailActionSystemShare) {
+                        onSystemShare();
+                      } else if (v == kDetailActionShare) {
                         onShare();
                       } else if (v == kDetailActionDelete) {
                         onDelete();

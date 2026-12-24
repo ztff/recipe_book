@@ -7,7 +7,7 @@
          就生效），两个都留着：新系统走后者准时，旧系统仍靠前者。 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
-    <!-- 局域网分享：两台设备直连（UDP 广播找对方 + 本机 HTTP 收菜谱），不联外网 -->
+    <!-- 网络权限：菜谱链接导入按用户粘贴/分享的链接抓取对应站点；局域网分享用 UDP 广播找设备 + 本机 HTTP 收菜谱 -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
@@ -24,8 +24,8 @@
           usesCleartextTraffic 仍为 true：局域网收菜谱走的是 http://192.168.x.x:端口，
           而 Android 的 networkSecurityConfig 只能按域名放行、无法按私有网段放行
           （IP 字面量只会精确匹配），关掉就整体收不到菜谱。
-          代价是全局允许明文请求；本 App 除局域网外不发任何 http 请求（更新检查是
-          交给系统浏览器打开），所以实际暴露面只有内网。
+          代价是全局允许明文请求；本 App 只在用户主动导入菜谱链接和局域网分享时发起请求
+          （更新检查是交给系统浏览器打开），无后台联网和统计上报。
         -->
         <!-- 系统闹钟到点后在这里发通知，不经过界面 -->
         <receiver

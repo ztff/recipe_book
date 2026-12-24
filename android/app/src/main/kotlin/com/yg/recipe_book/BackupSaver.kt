@@ -1,5 +1,6 @@
 package com.yg.recipe_book
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.os.Build
@@ -90,6 +91,72 @@ object BackupSaver {
     } catch (t: Throwable) {
         emptyList()
     }
+
+    /**
+     * 把指定备份复制到应用缓存，返回本地路径供导入流程读取。
+     *
+     * 只接受 recipe_backup_*.zip 纯文件名，防止路径穿越；复制放在 cacheDir，
+     * 由 Dart 导入完删除，不动 Download 里的原备份。失败返回 null。
+     */
+    fun prepareRestore(ctx: Context, name: String): String? = try {
+        if (!isBackupName(name)) {
+            null
+        } else {
+            val dir = File(ctx.cacheDir, "backup_restore")
+            if (dir.exists()) dir.deleteRecursively()
+            dir.mkdirs()
+            val dst = File(dir, name)
+            val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uri = ctx.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    arrayOf(MediaStore.Downloads._ID),
+                    MediaStore.Downloads.DISPLAY_NAME + "=? AND " +
+                        MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                    arrayOf(name, "%" + SUBDIR + "%"),
+                    null,
+                )?.use { cur ->
+                    if (cur.moveToFirst()) {
+                        ContentUris.withAppendedId(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            cur.getLong(0),
+                        )
+                    } else {
+                        null
+                    }
+                }
+                uri?.let { u ->
+                    ctx.contentResolver.openInputStream(u)?.use { input ->
+                        dst.outputStream().use { out -> input.copyTo(out) }
+                        true
+                    } ?: false
+                } ?: false
+            } else {
+                val src = File(legacyDir(ctx), name)
+                if (!src.exists() || !src.isFile) {
+                    false
+                } else {
+                    src.inputStream().use { input ->
+                        dst.outputStream().use { out -> input.copyTo(out) }
+                    }
+                    true
+                }
+            }
+            if (!ok) {
+                dst.delete()
+                null
+            } else {
+                dst.absolutePath
+            }
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun isBackupName(name: String): Boolean =
+        name.startsWith("recipe_backup_") &&
+            name.endsWith(".zip") &&
+            !name.contains('/') &&
+            !name.contains('\\')
 
     /** 删掉指定的备份，返回真正删掉的个数。 */
     fun delete(ctx: Context, names: List<String>): Int {

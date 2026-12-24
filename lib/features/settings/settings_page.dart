@@ -233,7 +233,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               _Entry(
                 '关于',
-                '版本、获取更新、离线说明',
+                '版本、获取更新与数据说明',
                 () => _open(const AboutSettingsPage()),
               ),
             ]),
@@ -333,7 +333,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final scheme = Theme.of(context).colorScheme;
     // 1.9.115：每行自成一个语义容器。以前这些行只是裸的 Text，语义树里会被
     // 邻接节点吞掉——`uiautomator dump` 里「其他」分组标题和「关于」那行是
-    // 同一个节点，读屏念成「其他 关于 版本、获取更新、离线说明」，听不出
+    // 同一个节点，读屏念成「其他 关于 版本、获取更新与数据说明」，听不出
     // 哪是分组、哪是可点的行。整行一句 label + excludeSemantics 之后就分开
     // 了，和二级页 AppListTile 的语义写法一致。
     final row = InkWell(

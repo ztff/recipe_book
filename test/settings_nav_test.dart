@@ -63,7 +63,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('获取更新'), findsOneWidget);
-    expect(find.textContaining('完全离线'), findsOneWidget);
+    expect(find.textContaining('本地优先'), findsOneWidget);
+    expect(find.textContaining('只有你主动使用链接导入'), findsOneWidget);
+    expect(find.textContaining('完全离线'), findsNothing);
   });
 
   testWidgets('烹饪模式二级页能改开关', (tester) async {

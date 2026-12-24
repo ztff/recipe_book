@@ -1,6 +1,26 @@
-# 下个版本
+# 版本进度与待办
 
-## 1.9.150（去掉小红书视频识别功能）
+> 当前已发布：**1.9.151+2220**（2026-12-24）。本文按版本倒序保留验收清单；
+> 尚未排期的需求与判据记在 [docs/backlog.md](docs/backlog.md)，项目文档索引见 [docs/README.md](docs/README.md)。
+
+## 1.9.151（已发布 · 收藏/想做 · 步骤动图 · 多久没做 · 纯文本分享 · 图片占用与清理 · 审查修复）
+
+- [x] 第三轮审查修复 N1–N6：局域网接收并发闸门提前占位；链接 HTML 抓取 4MB 上限；链接图片下载主机/CDN 白名单与逐跳重定向校验；小红书导入/人机验证 WebView 导航白名单与当前 URL 复核；关于页与设置文案改为本地优先、按需联网；自动备份保留最近 10 份、超出删最旧
+
+- [x] 备份目录恢复点直接选：`从备份导入` 支持列出 `Download/recipe_book_backup` 自动备份并确认恢复，保留「选择其他文件」入口；Android `prepareRestore` 通过 MediaStore 复制到应用缓存，原备份不动
+- [x] 收藏 / 想做：schema v5 新增 `favorite` / `want_to_cook`；详情页切换、列表筛选、卡片元信息显示；老库/旧备份自动补列，编辑保存不丢标记
+- [x] 步骤配图动图：GIF / 动态 WebP 按内容识别后原样保存字节，保 `step_` 前缀与正确扩展名；编辑页动图隐藏裁剪入口并提示，`recropStepImage` 加保护；详情页/做菜页/大图由 `Image.file` 播放，备份原样保留
+- [x] `flutter analyze` 0 issue；全量 999 条测试通过（本轮新增 7 条）；Android x64 release APK 重新编译通过（34,191,042 字节）
+- [x] Android 16 模拟器手动验收：GIF / 动态 WebP 经系统照片选择器保存为 `step_*.gif` / `.webp`；编辑页菜单无「调整这张图」并提示不可裁剪；详情页、做菜页、大图查看器均循环播放；备份 zip 内动图与原始字节一致，恢复并重启后仍播放
+- [x] 列表按「多久没做」筛选 / 排序：筛选行新增「一个月没做」（从没做过或满 30 个自然日），排序菜单新增「最久没做」（没做过→最旧→较旧），复用 `lastCookedAt`，不动表结构
+- [x] analyze 0 issue；全量 1003 条测试通过（本次新增 4 条，`test/long_unmade_filter_test.dart`，日志 `build/test_full_stale.log`）
+- [x] 单条菜谱纯文本分享：新增纯文本格式化（按当前份量换算、分组用料、编号步骤、小贴士）；详情页「更多」新增「复制菜谱文本」与 Android「分享到其他应用」（`yg/share` `shareText` → 系统分享面板），Windows 隐藏系统分享
+- [x] analyze 0 issue；全量 1009 条测试通过（本次新增 6 条，`test/recipe_text_share_test.dart`，日志 `build/test_full_share.log`）；Android x64 release APK 重新编译通过（34,198,202 字节）
+- [x] Android 16 模拟器冒烟：「更多」菜单显示「复制菜谱文本 / 分享到其他应用 / 发给附近设备 / 删除这道菜」，点「分享到其他应用」打开系统分享面板，预览为格式化纯文本（`build/share_chooser.png`）
+- [x] 图片占用统计与清理入口：`data/image_store.dart` 新增 `ImageStorageStats` / `scanImageStorage` 统计 `images/` 总大小与被引用/孤儿/临时文件；数据与备份页新增「图片占用与清理」入口与明细页，确认后调 `runOrphanCleanup(force: true)`；引用集为空时只清临时文件、正常图保留保护
+- [x] analyze 0 issue；全量 1016 条测试通过（本次新增 7 条，`test/image_storage_page_test.dart`，日志 `build/test_full_imgstats.log`）
+
+## 1.9.150（已发布 · 去掉小红书视频识别功能）
 
 - [x] 删除 Android 原生抽帧 `VideoFrames.kt`、`MainActivity` 的 `yg/video` 通道与 Dart 侧 `core/video_frames.dart`
 - [x] 删除 `LinkRecipeDraft.videoUrl`、`_xhsVideoUrl` 视频流解析、`downloadLinkVideoToFile` 视频下载，以及 `ocrXiaohongshuVideo` / `applyXiaohongshuVideoOcr` 和整套视频字幕解析规则
@@ -14,8 +34,8 @@
 - [x] `parseXiaohongshuHtml` 从笔记正文抽取带「材料 / 食材 / 用料」与「步骤 / 做法」小节的用料和步骤（支持 `1、材料：`、`四个鸡蛋`、`两个番茄`、`1. 牛腩切块焯水` 等写法）；正文已给全用料+步骤时跳过图集 OCR，真机 17 图番茄炒蛋笔记 4 秒导入 3 条用料、6 步
 - [x] 修正小红书导入提示语：正文解析出用料/步骤时显示「正文里识别出 x 条用料、y 步」，不再误报「请手动补充」
 - [x] 补 404 拒绝、正文材料步骤抽取、真实夹具期望更新 2 条单测；analyze 0 issue；全量测试 973 条全绿；打包 arm64 release APK（1.9.148+2217 / versionCode 2217，33,039,592 字节）
-- [x] 真机（型号略）实测：刷新分享的图文笔记正常（3 料 6 步）；视频笔记「虾仁滑蛋」能下载抽帧并回填（16 帧全流程约 41 秒），但字幕是口语半句，只得到 0 条用料、3 步碎片（「清理干净了」「我们把焯好水的」「焖个1分钟」），视频 OCR 质量仍待改善
-- [ ] 视频 OCR 采样密度与口语字幕合并策略（16 帧 / 2分32秒间隔约 10 秒，片段不完整）
+- [x] 真机（型号略）实测：刷新分享的图文笔记正常（3 料 6 步）；视频笔记「虾仁滑蛋」能下载抽帧并回填（16 帧全流程约 41 秒），但字幕是口语半句，只得到 0 条用料、3 步碎片（「清理干净了」「我们把焯好水的」「焖个1分钟」），视频 OCR 质量仍待改善（该视频识别能力已在 1.9.150 整体移除）
+- [x] 视频 OCR 采样密度与口语字幕合并策略（已取消：1.9.150 移除小红书视频画面识别，视频笔记只保留标题/正文/封面）
 
 ## 1.9.145（小红书视频解析按帧改进 · 自动测试多链接）
 

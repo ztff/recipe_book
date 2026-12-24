@@ -23,8 +23,8 @@ const int kCoverStoreSide = 800;
 ///
 /// [preserveSize] 为 true 时原样保存——识别文字要靠原始像素，
 /// 缩过之后小字会糊。普通封面走缩略图。
-/// [forStep] 为步骤配图：等比缩到 [kStepMaxSide] 存 JPEG，不能像封面那样
-/// 从中心裁方块，否则竖图上下内容直接没了。
+/// [forStep] 为步骤配图：静态图等比缩到 [kStepMaxSide] 存 JPEG，不能像封面那样
+/// 从中心裁方块，否则竖图上下内容直接没了；GIF / 动态 WebP 原样保留字节，不重编码。
 Future<String?> pickAndStoreImage({
   bool fromCamera = false,
   File? prePicked,
@@ -36,11 +36,14 @@ Future<String?> pickAndStoreImage({
   }
   String? srcPath;
   if (Platform.isAndroid || Platform.isIOS) {
+    // 步骤图也不让 picker 预压缩：否则选中的 GIF / 动态 WebP 会先被转成静态 JPEG，
+    // 后面再怎么判定都救不回来。静态图由 _store 里的原生缩图统一处理。
+    final keepOriginal = preserveSize || forStep;
     final file = await ImagePicker().pickImage(
       source: fromCamera ? ImageSource.camera : ImageSource.gallery,
       // 长截图做文字识别时不能被压缩，否则字会被缩糊
-      maxWidth: preserveSize ? null : 1800,
-      imageQuality: preserveSize ? null : 85,
+      maxWidth: keepOriginal ? null : 1800,
+      imageQuality: keepOriginal ? null : 85,
     );
     if (file == null) return null;
     srcPath = file.path;
@@ -55,6 +58,74 @@ Future<String?> pickAndStoreImage({
   if (srcPath == null) return null;
   return _store(File(srcPath), asCover: !preserveSize && !forStep, asStep: forStep);
 }
+
+bool _matchesAscii(Uint8List bytes, int offset, String text) {
+  if (offset < 0 || offset + text.length > bytes.length) return false;
+  for (var i = 0; i < text.length; i++) {
+    if (bytes[offset + i] != text.codeUnitAt(i)) return false;
+  }
+  return true;
+}
+
+int _u32le(Uint8List b, int o) =>
+    b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
+
+/// 按文件内容判断是否动图，返回存储用扩展名；静态图返回 null。
+///
+/// 不看扩展名：链接导入的临时文件固定叫 `.jpg`，但字节可能是 GIF / WebP。
+/// GIF 一律按动图原样保留（单帧 GIF 也走这条路，显示仍正常）；WebP 认
+/// `VP8X` 的 animation 位或 `ANIM` / `ANMF` 块。
+String? animatedImageExtFromBytes(Uint8List bytes) {
+  if (bytes.length >= 6 &&
+      (_matchesAscii(bytes, 0, 'GIF87a') || _matchesAscii(bytes, 0, 'GIF89a'))) {
+    return '.gif';
+  }
+  if (bytes.length >= 12 &&
+      _matchesAscii(bytes, 0, 'RIFF') &&
+      _matchesAscii(bytes, 8, 'WEBP')) {
+    var off = 12;
+    while (off + 8 <= bytes.length) {
+      final fourcc = String.fromCharCodes(bytes.sublist(off, off + 4));
+      final size = _u32le(bytes, off + 4);
+      if (fourcc == 'VP8X' &&
+          off + 8 < bytes.length &&
+          (bytes[off + 8] & 0x02) != 0) {
+        return '.webp';
+      }
+      if (fourcc == 'ANIM' || fourcc == 'ANMF') return '.webp';
+      final next = off + 8 + size + (size & 1);
+      if (next <= off || next > bytes.length) break;
+      off = next;
+    }
+  }
+  return null;
+}
+
+const int _kAnimatedSniffBytes = 64 * 1024;
+
+/// 文件级动图判定，只读文件头，避免为大图整份读入内存。
+///
+/// 同步实现：编辑页点图要当场决定菜单项，异步 IO 在 widget 测试和快速连点里
+/// 还会带来一帧空窗。
+String? animatedImageExtOfFile(File file) {
+  RandomAccessFile? raf;
+  try {
+    raf = file.openSync();
+    final length = raf.lengthSync();
+    final n = length < _kAnimatedSniffBytes ? length : _kAnimatedSniffBytes;
+    final head = raf.readSync(n);
+    return animatedImageExtFromBytes(head);
+  } catch (_) {
+    return null;
+  } finally {
+    try {
+      raf?.closeSync();
+    } catch (_) {}
+  }
+}
+
+/// 已有步骤图是否为动图（编辑页菜单与裁剪保护用）。
+bool isAnimatedImageFile(File file) => animatedImageExtOfFile(file) != null;
 
 /// 时间戳命名会撞车：同一毫秒里连存两张（一次选多张图、连着点两次）会
 /// 直接覆盖前一张。落到磁盘前先探一下，重名就加 _1、_2。
@@ -79,6 +150,16 @@ Future<String?> _store(
   // 步骤图必须带 step_ 前缀：图片迁移靠这个前缀区分「封面」和「步骤图」，
   // 漏了会被当成封面再裁一次方块。
   if (asStep) {
+    // 动图先判再存：原生缩图 / JPEG 重编码只剩第一帧，必须原样复制字节。
+    final animExt = animatedImageExtOfFile(source);
+    if (animExt != null) {
+      final animName = uniqueImageName('step_' + stamp, animExt);
+      final animDest = p.join(appImageDir.path, animName);
+      final animBytes = await source.readAsBytes();
+      await File(animDest).writeAsBytes(animBytes, flush: true);
+      debugPrint('animated step image stored: ' + animDest);
+      return animName;
+    }
     final name = uniqueImageName('step_' + stamp, '.jpg');
     if (imageToolAvailable) {
       final dest = p.join(appImageDir.path, name);

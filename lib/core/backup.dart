@@ -30,14 +30,15 @@ class BackupOutcome {
 /// 自动备份：把库和配图打成一个 zip，放到用户自己能找到的地方。
 ///
 /// 只写本地文件，不联网。Android 10 起走 MediaStore 写 Download，
-/// 不需要任何存储权限。
+/// 不需要任何存储权限。自动备份只保留最近 [keep] 份，超出后删最旧的；
+/// 图片转成 JPEG 后一份只有几 MB。
 class BackupService {
   BackupService._();
 
   static const MethodChannel _ch = MethodChannel('yg/backup');
 
-  /// 保留几份；0 表示不删。图片转成 JPEG 后一份只有几 MB，不再限制数量。
-  static const int keep = 0;
+  /// 最多保留几份自动备份，超出后删最旧的。图片转成 JPEG 后一份只有几 MB。
+  static const int keep = 10;
 
   /// 距上次备份超过这么多天才自动跑。
   static const int intervalDays = 7;
@@ -135,6 +136,43 @@ class BackupService {
   static Future<int> totalSize() async {
     final items = await list();
     return items.fold<int>(0, (a, b) => a + b.size);
+  }
+
+  /// 把指定自动备份复制到应用缓存，返回可供导入读取的本地文件。
+  ///
+  /// 只接受日期时间格式的纯文件名；失败（文件被系统删了、通道报错）返回 null。
+  static Future<File?> openForRestore(String name) async {
+    if (!_isSafeBackupName(name)) return null;
+    try {
+      final path = await _ch.invokeMethod<String>('open', {'name': name});
+      if (path == null || path.isEmpty) return null;
+      final f = File(path);
+      return await f.exists() ? f : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _isSafeBackupName(String name) =>
+      name.startsWith(_prefix) &&
+      name.endsWith('.zip') &&
+      !name.contains('/') &&
+      !name.contains('\\');
+
+  /// 从备份文件名解析备份时间；老格式或异常名字返回 null。
+  static DateTime? timeFromName(String name) {
+    final m = RegExp(
+      r'^recipe_backup_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.zip$',
+    ).firstMatch(name);
+    if (m == null) return null;
+    return DateTime(
+      int.parse(m[1]!),
+      int.parse(m[2]!),
+      int.parse(m[3]!),
+      int.parse(m[4]!),
+      int.parse(m[5]!),
+      int.parse(m[6]!),
+    );
   }
 
   /// 只留最新的 [keep] 份；[keep] 为 0 时一份都不删。

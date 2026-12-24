@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/diag.dart';
+import '../../core/link_guards.dart';
 import '../../core/link_recipe.dart';
 import '../../platform/material_bridge.dart';
 import '../../widgets/app_bars.dart';
@@ -29,6 +30,7 @@ class _XiaohongshuImportPageState extends State<XiaohongshuImportPage> {
   String _hint = '正在打开小红书笔记…';
   bool _grabbing = false;
   bool _popped = false;
+  bool _navBlocked = false;
   int _attempts = 0;
   Timer? _retry;
 
@@ -40,6 +42,19 @@ class _XiaohongshuImportPageState extends State<XiaohongshuImportPage> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) {
+            if (!request.isMainFrame) return NavigationDecision.navigate;
+            if (isAllowedXiaohongshuWebUrl(request.url)) {
+              return NavigationDecision.navigate;
+            }
+            diag('xhs.blockedNav url=' + request.url);
+            _cancelRetry();
+            _navBlocked = true;
+            if (mounted && !_popped) {
+              setState(() => _hint = '已拦截外部页面跳转；点右上角「读取」重试或取消');
+            }
+            return NavigationDecision.prevent;
+          },
           onPageFinished: (url) => _onPageFinished(url),
           onWebResourceError: (e) {
             if (e.isForMainFrame != true || !mounted) return;
@@ -98,6 +113,14 @@ class _XiaohongshuImportPageState extends State<XiaohongshuImportPage> {
           mounted.toString(),
     );
     if (!mounted || _popped) return;
+    if (!isAllowedXiaohongshuWebUrl(url)) {
+      _cancelRetry();
+      _navBlocked = true;
+      diag('xhs.blockedPage url=' + url);
+      setState(() => _hint = '已拦截外部页面跳转；点右上角「读取」重试或取消');
+      return;
+    }
+    _navBlocked = false;
     if (_looksBlockedUrl(url)) {
       _cancelRetry();
       setState(() => _hint = '小红书要求登录或验证，先在页面里完成，再点右上角「读取」');
@@ -120,6 +143,7 @@ class _XiaohongshuImportPageState extends State<XiaohongshuImportPage> {
     if (manual) {
       _cancelRetry();
       _attempts = 0;
+      _navBlocked = false;
       if (mounted) setState(() => _hint = '正在读取笔记标题、正文和封面…');
     }
     try {
@@ -137,6 +161,14 @@ class _XiaohongshuImportPageState extends State<XiaohongshuImportPage> {
             mounted.toString(),
       );
       if (!mounted || _popped) return;
+      if (_navBlocked) return;
+      if (!isAllowedXiaohongshuWebUrl(current)) {
+        _cancelRetry();
+        _navBlocked = true;
+        diag('xhs.blockedCurrentUrl url=' + current);
+        setState(() => _hint = '已拦截外部页面跳转；点右上角「读取」重试或取消');
+        return;
+      }
       if (_looksUnavailable(html, current)) {
         _cancelRetry();
         diag('xhs.unavailable html url=' + current);

@@ -137,6 +137,17 @@ class MainActivity : FlutterActivity() {
                     val names = BackupSaver.list(applicationContext)
                     main.post { runCatching { result.success(names) } }
                 }
+                "open" -> {
+                    val name = call.argument<String>("name")
+                    if (name == null) {
+                        result.error("bad_args", "缺少备份文件名", null)
+                    } else {
+                        ioWorker.execute {
+                            val path = BackupSaver.prepareRestore(applicationContext, name)
+                            main.post { runCatching { result.success(path) } }
+                        }
+                    }
+                }
                 "delete" -> {
                     val names = call.argument<List<String>>("names") ?: emptyList()
                     ioWorker.execute {
@@ -267,6 +278,31 @@ class MainActivity : FlutterActivity() {
                         runCatching { intent?.removeExtra(Intent.EXTRA_TEXT) }
                     }
                     result.success(text)
+                }
+                // 1.9.151：把一道菜谱的纯文本交给系统分享选择器（ACTION_SEND）。
+                "shareText" -> {
+                    val text = call.argument<String>("text")?.trim()
+                    if (text.isNullOrEmpty()) {
+                        result.error("bad_args", "缺少分享文本", null)
+                        return@setMethodCallHandler
+                    }
+                    val title = call.argument<String>("title")?.trim().orEmpty()
+                    try {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            if (title.isNotEmpty()) putExtra(Intent.EXTRA_SUBJECT, title)
+                        }
+                        val chooser = Intent.createChooser(
+                            send,
+                            if (title.isEmpty()) "分享菜谱" else "分享「" + title + "」"
+                        )
+                        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(chooser)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("share_failed", e.message ?: "无法打开系统分享", null)
+                    }
                 }
                 else -> result.notImplemented()
             }

@@ -9,6 +9,16 @@ import 'package:sqlite3/sqlite3.dart';
 import '../core/paths.dart';
 import 'db.dart';
 
+/// 删除从 Download 复制到缓存的恢复点副本（1.9.151）。
+/// 只允许动 `cacheDir/backup_restore/` 下的文件，用户原备份和文件选择器选的文件一律不碰。
+Future<void> discardRestoreCopy(File? file) async {
+  if (file == null) return;
+  if (p.basename(p.dirname(file.path)) != 'backup_restore') return;
+  try {
+    if (await file.exists()) await file.delete();
+  } catch (_) {}
+}
+
 /// 打包数据库 + 图片成一个 zip，返回目标路径。
 ///
 /// 只打数据库里真正引用到的图片，和自动备份保持一致；目录里删菜谱留下的
@@ -122,11 +132,7 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
         '备份包太大（' + (zipBytes ~/ (1024 * 1024)).toString() + 'MB），不像一份菜谱备份',
       );
     }
-    await extractFileToDisk(
-      zipFile.path,
-      tmp.path,
-      maxSize: 512 * 1024 * 1024,
-    );
+    await extractFileToDisk(zipFile.path, tmp.path, maxSize: 512 * 1024 * 1024);
     final incoming = File(p.join(tmp.path, 'recipe_book.sqlite'));
     if (!await incoming.exists()) {
       throw Exception('备份包里没有 recipe_book.sqlite');
@@ -227,9 +233,7 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
         try {
           await f.delete();
         } catch (e) {
-          throw Exception(
-            '旧库的 $suffix 日志删不掉（$e），继续换库会让新库回放旧日志',
-          );
+          throw Exception('旧库的 $suffix 日志删不掉（$e），继续换库会让新库回放旧日志');
         }
       }
       if (await previous.exists()) {
@@ -283,9 +287,7 @@ Future<ImportResult> importBackup(File zipFile, AppDb db) async {
         rollbackError = re.toString();
       }
       if (rollbackError != null) {
-        throw Exception(
-          '备份里的库换上去后打不开（$e），回滚也没成功：$rollbackError',
-        );
+        throw Exception('备份里的库换上去后打不开（$e），回滚也没成功：$rollbackError');
       }
       throw Exception('备份里的库换上去后打不开，已回滚到原来的库：$e');
     }

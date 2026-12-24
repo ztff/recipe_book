@@ -32,6 +32,34 @@ import '../../widgets/staggered_enter.dart';
 import '../../widgets/empty_glow.dart';
 import '../../widgets/scroll_shade.dart';
 
+/// 「一个月没做」筛选的阈值（自然日，和卡片上的相对日期口径一致）。
+const int kStaleDays = 30;
+
+/// 这道菜是否算「一个月没做」（1.9.151）。
+///
+/// 从没做过的也算：没下过锅的菜等得只会更久，不该被筛掉；
+/// 有记录时按自然日满 30 天，不按 24 小时算——昨晚做的，今天卡片写「昨天」。
+bool isRecipeStale(RecipeRow r, {DateTime? now}) {
+  final last = r.lastCookedAt;
+  if (last == null) return true;
+  final at = now ?? DateTime.now();
+  final today = DateTime(at.year, at.month, at.day);
+  final that = DateTime(last.year, last.month, last.day);
+  return today.difference(that).inDays >= kStaleDays;
+}
+
+/// 「最久没做」排序（1.9.151）：从没做过的排最前（等待最久），其余按上次
+/// 做的时间从旧到新；并列按 id 兜底，和列表其他排序一样不抖。
+int compareOldestCooked(RecipeRow a, RecipeRow b) {
+  final la = a.lastCookedAt;
+  final lb = b.lastCookedAt;
+  if (la == null && lb == null) return a.id.compareTo(b.id);
+  if (la == null) return -1;
+  if (lb == null) return 1;
+  final byTime = la.compareTo(lb);
+  return byTime != 0 ? byTime : a.id.compareTo(b.id);
+}
+
 class RecipeListPage extends StatefulWidget {
   const RecipeListPage({super.key});
 
@@ -45,6 +73,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
   String? _cuisine;
   int? _maxMinutes;
   String? _tag;
+
+  /// 收藏 / 想做筛选（1.9.151）：'fav' = 只看收藏，'want' = 只看想做，null = 不限。
+  /// 两个书架互斥，和菜系/用时/标签是「且」关系。
+  String? _shelf;
+
+  /// 「一个月没做」筛选（1.9.151）：从没做过的也算，和其余筛选是「且」关系。
+  bool _stale = false;
   String _sort = appSettings.value.defaultSort;
 
   /// 「换一个」跳过的菜（1.9.55）。
@@ -205,6 +240,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
       _cuisine = null;
       _maxMinutes = null;
       _tag = null;
+      _shelf = null;
+      _stale = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -250,6 +287,9 @@ class _RecipeListPageState extends State<RecipeListPage> {
       if (_cuisine != null && r.cuisine != _cuisine) return false;
       if (_maxMinutes != null && r.minutes > _maxMinutes!) return false;
       if (_tag != null && !r.tags.contains(_tag)) return false;
+      if (_shelf == 'fav' && !r.isFavorite) return false;
+      if (_shelf == 'want' && !r.wantToCook) return false;
+      if (_stale && !isRecipeStale(r)) return false;
       return true;
     }).toList();
     // 1.9.99：每个比较器末尾都补 id 兜底。`List.sort` 不保证稳定，并列时
@@ -267,6 +307,8 @@ class _RecipeListPageState extends State<RecipeListPage> {
       );
     } else if (_sort == 'name') {
       out.sort((a, b) => tie(a.name.compareTo(b.name), a, b));
+    } else if (_sort == 'stale') {
+      out.sort(compareOldestCooked);
     } else {
       out.sort((a, b) => tie(b.updatedAt.compareTo(a.updatedAt), a, b));
     }
@@ -412,6 +454,7 @@ class _RecipeListPageState extends State<RecipeListPage> {
             selectedValue: _sort,
             items: const [
               ('recent', '最近更新'),
+              ('stale', '最久没做'),
               ('cook', '做得多'),
               ('fast', '用时短'),
               ('rating', '评分高'),
@@ -445,7 +488,11 @@ class _RecipeListPageState extends State<RecipeListPage> {
             // 「今天」卡只在这本菜谱"什么都没筛"的时候出现：一旦设了筛选条件，
             // 卡片里推的菜可能根本不在结果里，就成了干扰。
             final filtering =
-                _cuisine != null || _maxMinutes != null || _tag != null;
+                _cuisine != null ||
+                _maxMinutes != null ||
+                _tag != null ||
+                _shelf != null ||
+                _stale;
             var today = (searching || filtering) ? null : _pickToday(all);
             // 同一道菜不能在一屏出现两次（上面一张大卡、下面又一张一样的卡，
             // 看着像重复渲染的 bug）。今日卡把那道菜从列表里拿走；库里只有
@@ -559,7 +606,15 @@ class _RecipeListPageState extends State<RecipeListPage> {
                                 color: scheme.outline,
                               ),
                               const SizedBox(height: 12),
-                              Text(all.isEmpty ? '还没有菜谱' : '没有匹配的菜'),
+                              Text(
+                                all.isEmpty
+                                    ? '还没有菜谱'
+                                    : _shelf == 'fav'
+                                    ? '还没有收藏的菜'
+                                    : _shelf == 'want'
+                                    ? '还没有想做的菜'
+                                    : '没有匹配的菜',
+                              ),
                               const SizedBox(height: 12),
                               if (all.isEmpty)
                                 AppFilledButton.icon(
@@ -751,12 +806,38 @@ class _RecipeListPageState extends State<RecipeListPage> {
                 AppPill(
                   label: '全部',
                   selected:
-                      _cuisine == null && _maxMinutes == null && _tag == null,
+                      _cuisine == null &&
+                      _maxMinutes == null &&
+                      _tag == null &&
+                      _shelf == null &&
+                      !_stale,
                   onTap: () => setState(() {
                     _cuisine = null;
                     _maxMinutes = null;
                     _tag = null;
+                    _shelf = null;
+                    _stale = false;
                   }),
+                ),
+                const SizedBox(width: 4),
+                AppPill(
+                  label: '收藏',
+                  selected: _shelf == 'fav',
+                  onTap: () =>
+                      setState(() => _shelf = _shelf == 'fav' ? null : 'fav'),
+                ),
+                const SizedBox(width: 4),
+                AppPill(
+                  label: '想做',
+                  selected: _shelf == 'want',
+                  onTap: () =>
+                      setState(() => _shelf = _shelf == 'want' ? null : 'want'),
+                ),
+                const SizedBox(width: 4),
+                AppPill(
+                  label: '一个月没做',
+                  selected: _stale,
+                  onTap: () => setState(() => _stale = !_stale),
                 ),
                 const SizedBox(width: 4),
                 if (_tag != null) ...[

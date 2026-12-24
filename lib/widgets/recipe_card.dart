@@ -53,10 +53,7 @@ class RecipeCard extends StatelessWidget {
     final cover = !hasImage
         ? _placeholder(scheme)
         : recipe.coverIsShot
-        ? DishColorCover(
-            name: recipe.name,
-            cuisine: recipe.cuisine,
-          )
+        ? DishColorCover(name: recipe.name, cuisine: recipe.cuisine)
         // 和详情页大封面共用 Hero tag：点进去时这张图自己长大。
         : Hero(
             tag: AppMotion.coverTag(recipe.id),
@@ -601,6 +598,9 @@ String _metaLine(RecipeRow r) {
   ];
   final rating = r.lastRating ?? 0;
   if (rating > 0) parts.add(rating.toString());
+  // 收藏 / 想做（1.9.151）：跟着元信息一行显示，不新增行也不撑高卡片。
+  if (r.isFavorite) parts.add('收藏');
+  if (r.wantToCook) parts.add('想做');
   return parts.join(' · ');
 }
 

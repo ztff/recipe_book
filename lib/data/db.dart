@@ -36,6 +36,8 @@ class RecipeRow {
     required this.updatedAt,
     this.kind = '',
     this.coverKind,
+    this.isFavorite = false,
+    this.wantToCook = false,
   });
 
   final int id;
@@ -69,6 +71,11 @@ class RecipeRow {
   /// build 四张卡，放进去就是滚动掉帧；而且判完再切会让卡片"先糊一下再变色"。
   /// 存成列之后渲染路径只读一个字符串，零成本，也没有闪。
   final String? coverKind;
+
+  /// 收藏 / 想做（1.9.151）。两个独立标记：收藏是常做/爱做，想做是待尝试，
+  /// 都不参与更新时间，切换时不会把菜顶到「最近更新」最前面。
+  final bool isFavorite;
+  final bool wantToCook;
 
   /// 这张封面是不是截图裁的——是的话不铺图，直接画菜系色卡。
   ///
@@ -124,6 +131,8 @@ class RecipeRow {
     updatedAt: _dt(r['updated_at']) ?? DateTime.now(),
     kind: (r['kind'] as String?) ?? '',
     coverKind: r['cover_kind'] as String?,
+    isFavorite: ((r['favorite'] as int?) ?? 0) == 1,
+    wantToCook: ((r['want_to_cook'] as int?) ?? 0) == 1,
   );
 }
 
@@ -419,7 +428,9 @@ class StatsSummary {
 /// 4 = 1.9.126 给 `recipes` 加 `cover_kind`：这张封面是不是"截图裁的"。
 ///     NULL = 还没判过，`photo` = 照片，`shot` = 截图。判定要解一张缩略图，
 ///     放不进每帧布好的渲染路径里，所以判一次存下来，列表直接读列。
-const int kSchemaVersion = 4;
+/// 5 = 1.9.151 给 `recipes` 加 `favorite` / `want_to_cook`：收藏与想做分开，
+///     列表可按这两个标记筛选，详情页可直接切换；老库补两列默认 0。
+const int kSchemaVersion = 5;
 
 class AppDb {
   AppDb._(this._db) {
@@ -784,7 +795,9 @@ class AppDb {
         last_cooked_at INTEGER,
         last_rating INTEGER,
         created_at INTEGER,
-        updated_at INTEGER
+        updated_at INTEGER,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        want_to_cook INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS ingredients (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -853,6 +866,14 @@ class AppDb {
       _ensureColumn(db, 'shopping_items', 'note', 'TEXT');
       // v4：封面是不是"截图裁的"。NULL = 没判过（老库全是 NULL，靠后台扫一遍补）。
       _ensureColumn(db, 'recipes', 'cover_kind', 'TEXT');
+      // v5：收藏 / 想做两个独立标记，老库补默认 0。
+      _ensureColumn(db, 'recipes', 'favorite', 'INTEGER NOT NULL DEFAULT 0');
+      _ensureColumn(
+        db,
+        'recipes',
+        'want_to_cook',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       db.execute('''
       CREATE INDEX IF NOT EXISTS idx_step_recipe ON steps(recipe_id);
       CREATE INDEX IF NOT EXISTS idx_log_recipe ON cook_logs(recipe_id);
@@ -1216,6 +1237,24 @@ class AppDb {
     _ping();
   }
 
+  /// 收藏（1.9.151）：只改标记，不更新 updated_at，避免列表顺序莫名跳动。
+  void setFavorite(int id, bool value) {
+    _db.execute('UPDATE recipes SET favorite = ? WHERE id = ?', [
+      value ? 1 : 0,
+      id,
+    ]);
+    _ping();
+  }
+
+  /// 想做（1.9.151）：和收藏互相独立，可同时存在。
+  void setWantToCook(int id, bool value) {
+    _db.execute('UPDATE recipes SET want_to_cook = ? WHERE id = ?', [
+      value ? 1 : 0,
+      id,
+    ]);
+    _ping();
+  }
+
   /// 记下"这张封面是不是截图裁的"（1.9.126）。
   ///
   /// 只由后台扫描和封面体检页调用——它们手里已经解出像素、算过判据，
@@ -1374,8 +1413,7 @@ class AppDb {
       'SELECT i.id AS id, i.name AS name, r.name AS rname FROM ingredients i '
       'JOIN recipes r ON r.id = i.recipe_id ORDER BY i.recipe_id, i.position',
     );
-    bool nameless(Row r) =>
-        ((r['name'] as String?) ?? '').trim().isEmpty;
+    bool nameless(Row r) => ((r['name'] as String?) ?? '').trim().isEmpty;
     final bad = all.where(nameless).toList();
     if (bad.isEmpty) return (rows: 0, recipes: <String>[]);
     final names = <String>[];

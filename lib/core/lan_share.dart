@@ -291,13 +291,15 @@ class LanReceiver {
           await _reply(res, 429, {'ok': false, 'error': '对方正在接收另一条，稍后再试'});
           return;
         }
-        final bytes = await _readBody(req);
-        if (bytes == null) {
-          await _reply(res, 413, {'ok': false, 'error': '文件太大（上限 8MB）'});
-          return;
-        }
+        // 1.9.151：检查后立刻占位，再读请求体。原来 _busy 在 await _readBody
+        // 之后才置 true，两个并发 POST 可以同时通过上面的检查。
         _busy = true;
         try {
+          final bytes = await _readBody(req);
+          if (bytes == null) {
+            await _reply(res, 413, {'ok': false, 'error': '文件太大（上限 8MB）'});
+            return;
+          }
           final map = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
           final save = this.save;
           if (save == null) throw StateError('接收还没准备好');

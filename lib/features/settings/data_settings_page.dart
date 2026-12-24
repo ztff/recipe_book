@@ -13,7 +13,9 @@ import '../../data/db.dart';
 import '../../data/seed.dart';
 import '../../data/db_holder.dart';
 import '../../data/image_store.dart';
+import 'backup_points_page.dart';
 import 'cover_check_page.dart';
+import 'image_storage_page.dart';
 import 'missing_covers_page.dart';
 import 'settings_common.dart';
 import '../../widgets/app_buttons.dart';
@@ -56,6 +58,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     super.initState();
     _refreshBackup();
     _refreshMissingCover();
+    _refreshImageStats();
     detectDeviceName().then((n) {
       if (mounted) setState(() => _deviceName = n);
     });
@@ -87,6 +90,46 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
 
   /// 封面读不出来的菜（1.9.47）：只在名单非空时露一行入口。
   List<RecipeRow> _missingCover = const [];
+
+  /// 图片目录占用（1.9.151）：设置页入口上顺手带一句总大小与可清理数量。
+  ImageStorageStats? _imageStats;
+
+  void _refreshImageStats() {
+    ImageStorageStats? stats;
+    try {
+      stats = scanImageStorage(appDb.referencedImages());
+    } catch (_) {
+      // 导入中途连接关着：先空着，导完会再刷新
+      stats = null;
+    }
+    if (mounted) setState(() => _imageStats = stats);
+  }
+
+  String _imageSubtitle() {
+    final s = _imageStats;
+    if (s == null) return '统计占用、清理未引用的孤儿图';
+    if (!s.dirExists || s.totalFiles == 0) return '图片目录暂无文件';
+    final base = '共 ' + fmtSize(s.totalBytes);
+    if (s.reclaimableFiles > 0) {
+      return base +
+          ' · 可清理 ' +
+          s.reclaimableFiles.toString() +
+          ' 个（' +
+          fmtSize(s.reclaimableBytes) +
+          '）';
+    }
+    if (s.referencesEmpty && s.orphanFiles > 0) {
+      return base + ' · 引用为空，正常图已保护';
+    }
+    return base + ' · 没有可清理的孤儿图';
+  }
+
+  Future<void> _openImageStorage() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ImageStoragePage()));
+    _refreshImageStats();
+  }
 
   String _backupSubtitle() {
     if (_backupBusy) return '正在打包…';
@@ -204,6 +247,18 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     }
   }
 
+  Future<void> _openImport() async {
+    final picked = await Navigator.of(context).push<ImportPick>(
+      MaterialPageRoute(builder: (_) => const BackupPointsPage()),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.pickFile) {
+      await _import();
+      return;
+    }
+    await _restoreBackup(picked.item!);
+  }
+
   Future<void> _import() async {
     final res = await FilePicker.pickFiles(
       dialogTitle: '选择备份文件',
@@ -212,7 +267,52 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     );
     if (res.isEmpty) return;
     final picked = res.first.path;
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+    await _runImport(File(picked));
+  }
+
+  /// 选一份 Download 里的自动备份恢复（1.9.151）。
+  Future<void> _restoreBackup(BackupItem item) async {
+    if (!mounted) return;
+    final t = BackupService.timeFromName(item.name);
+    final label = t == null ? item.name : fmtTime(t);
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (c) => AppAlertDialog(
+        title: const Text('从这份备份恢复？'),
+        content: Text(
+          '会覆盖当前全部菜谱、记录、图片和设置。\n\n' + label + ' · ' + fmtSize(item.size),
+        ),
+        actions: [
+          AppTextButton(
+            muted: true,
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('取消'),
+          ),
+          AppFilledButton(
+            danger: true,
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('恢复'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final file = await BackupService.openForRestore(item.name);
+    if (file == null) {
+      if (!mounted) return;
+      await _refreshBackup();
+      if (mounted) showSnack(context, '读取备份失败，可能已被系统删掉');
+      return;
+    }
+    if (!mounted) {
+      await discardRestoreCopy(file);
+      return;
+    }
+    await _runImport(file, deleteAfter: true);
+  }
+
+  Future<void> _runImport(File file, {bool deleteAfter = false}) async {
     setState(() => _busy = true);
     // 导入过程中连接会短暂关闭再重开，这期间任何一次 rebuild 都可能读到
     // 「Database has been closed」。用一层不可关闭的遮罩把这几百毫秒挡在
@@ -240,12 +340,13 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       ),
     ).ignore();
     try {
-      final result = await importBackup(File(picked), appDb);
+      final result = await importBackup(file, appDb);
       if (!mounted) return;
       // 库已经重开，设置也换成备份里的那份，页面按新数据重画
       loadSettings();
       await _refreshBackup();
       _refreshMissingCover();
+      _refreshImageStats();
       if (!mounted) return;
       setState(() => _busy = false);
       final missing = result.missingImages.length;
@@ -260,6 +361,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       setState(() => _busy = false);
       showSnack(context, '导入失败：' + e.toString());
     } finally {
+      if (deleteAfter) await discardRestoreCopy(file);
       if (mounted) nav.pop();
     }
   }
@@ -289,6 +391,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     await reseed(appDb);
     await clearAllImages();
     _refreshMissingCover();
+    _refreshImageStats();
     if (mounted) {
       setState(() => _busy = false);
       showSnack(context, '已恢复示例数据');
@@ -319,6 +422,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     appDb.wipeAll();
     await clearAllImages();
     _refreshMissingCover();
+    _refreshImageStats();
     if (mounted) showSnack(context, '已清空');
   }
 
@@ -361,7 +465,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   title: const Text('从备份导入'),
                   subtitle: const Text('覆盖当前全部数据'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: _busy ? null : _import,
+                  onTap: _busy ? null : _openImport,
                   semanticLabel: '从备份导入，会覆盖当前全部数据',
                 ),
                 const M3EDivider(),
@@ -467,6 +571,18 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                         ? '对方会按设备名在列表里找这台'
                         : '本机名：' + _deviceName + '，对方按这个名字找这台')
                   : '打开后才占端口，系统也只在那一刻问防火墙。',
+            ),
+          ),
+          const SizedBox(height: AppSpace.cardGap),
+          AppCard(
+            color: scheme.surfaceContainerLow,
+            child: AppListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('图片占用与清理'),
+              subtitle: Text(_imageSubtitle()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _busy ? null : _openImageStorage,
+              semanticLabel: '图片占用与清理，' + _imageSubtitle(),
             ),
           ),
           if (_busy)
